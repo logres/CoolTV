@@ -24,6 +24,14 @@
 
 发行版会运行 R8 和资源收缩。用 `apksigner verify --print-certs` 检查实际产物。升级需保持同一应用 ID、签名和递增的版本号。发布者的私钥不随源码分发。二次开发优先使用调试包或独立的应用 ID。
 
+## 保留已有安装的配置
+
+已经用自己的签名维护过同源桌面时，可以在同一份源码上保留安装身份。只在构建进程里指定 `COOLTV_APPLICATION_ID` 为原应用 ID、`COOLTV_VERSION_CODE` 为比已安装包更大的正整数，签名使用原证书。默认构建仍使用发行版标识。构建前核实原安装的数据格式与本版兼容。不要更改其他应用的身份或尝试跨签名覆盖。
+
+先用 `apksigner verify --print-certs` 核对新旧签名，安装时使用 `adb -s TV_SERIAL install -r APK_PATH`。配置、预设、密钥和已缓存的媒体保存在原安装的应用目录。核对电视的桌面关联、快捷键服务和 `tv status`，不需要导出 OSS 密钥。系统提示签名冲突时停止操作，卸载可能导致数据丢失。
+
+自定义安装使用 [ADB 工具](adb.md)、`send-library.mjs` 和 `PairTv.java` 时，要在当前进程设置相同的 `COOLTV_APPLICATION_ID` 并明确传入 `--package`。只设置环境变量不会改变命令默认目标。配置和签名材料保存在仓库外。
+
 ## 电脑工具
 
 使用 Node.js 22+，FFmpeg 和 FFprobe 位于 PATH 时可运行媒体集成测试。构建工具之外没有 npm 运行时依赖。以下检查使用本地或合成数据。

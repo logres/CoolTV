@@ -2,6 +2,8 @@
 
 需要 Node.js 22+、Android SDK Platform-Tools，以及支持 Agent v1 的 CoolTV。电视需已授权这台电脑进行 ADB 调试。先找出目标序列号，再用它查询状态和图库。
 
+若使用自有签名和自定义应用 ID，先按[构建指南](build.md)指定进程环境和 `--package`，核对同一台电视上的目标安装。
+
 ```powershell
 node tools/cooltv.mjs tv devices --json
 node tools/cooltv.mjs tv status --serial TV_SERIAL --json

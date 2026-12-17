@@ -81,6 +81,11 @@ public final class PairTvTest {
     }
 
     private static void rejectsUnsafeInputs(PairTv.Options pairing, String publicKey) throws Exception {
+        require(PairTv.supportedApp("org.example.home", "org.example.home"), "configured app");
+        require(!PairTv.supportedApp("org.example.home", "org.example.other"), "mismatched app");
+        for (String invalid : List.of("org..test", "org.example;id", "org.a/b", "x", "org." + "a".repeat(200))) {
+            require(!PairTv.supportedApp(invalid, invalid), "unsafe app");
+        }
         rejects(PairTv.UsageError.class, () -> PairTv.Options.parse(new String[] {"status"}));
         rejects(PairTv.UsageError.class, () -> PairTv.Options.parse(new String[] {"status", "--serial", "dev;echo"}));
         rejects(PairTv.UsageError.class, () -> PairTv.Options.parse(new String[] {"status", "--serial", SERIAL,

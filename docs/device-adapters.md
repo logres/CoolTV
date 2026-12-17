@@ -6,6 +6,8 @@ CoolTV 可以作为普通应用启动。先确认方向键、确定、返回和�
 
 [AppAdapter](../app/src/main/java/com/gathin/tvhome/AppAdapter.java) 向 Android 查询可启动的应用，读取显示名并按设备设置排列。[PosterHome](../app/src/main/java/com/gathin/tvhome/PosterHome.java) 把这些应用放入桌面。应用图标可以用[单色图标清单](formats.md)替换。应用本身需要另外安装，第三方的内容与账号服务由相应应用提供。
 
+常用栏先匹配图库或订阅里的包名图标，再使用 [PosterPaint](../app/src/main/java/com/gathin/tvhome/PosterPaint.java) 内置的单色符号。两者都缺失时，尝试提取应用图标，最后用名称首字兜底。齿轮、全屏和全部应用等操作入口使用桌面自己的图形。图标清单无法安装应用或添加虚构的应用入口。
+
 项目图片和视频在 Android TV 14 模拟器录制。录制时在模拟器的 `config.json` 中用 `hidden_apps` 隐藏了预装内容应用，仅展示系统设置和应用入口。默认配置不会把这些应用隐藏，也不会下发演示用的设置。
 
 ## 桌面和快捷侧栏

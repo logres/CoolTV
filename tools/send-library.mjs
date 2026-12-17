@@ -14,7 +14,7 @@ const catalogName = '_catalog.v1.json';
 const iconsName = '_icons.v1.json';
 const id = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 const mediaName = /^([a-z0-9][a-z0-9_-]{0,79})\.(jpe?g|png|webp|mp4)$/i;
-const usage = '用法 node tools/send-library.mjs <图库根目录或 tv/live> --serial <序列号> [--dry-run] [--adb <程序>] [--adb-server-port <端口>] [--package io.github.logres.cooltv[.debug]]';
+const usage = '用法 node tools/send-library.mjs <图库根目录或 tv/live> --serial <序列号> [--dry-run] [--adb <程序>] [--adb-server-port <端口>] [--package <包名>]';
 const nextStep = '请在电视选择「图库 → 来源 → 本地导入 → 扫描导入目录」。';
 const occupied = '电视 inbox 已有其他文件或未完成的图库。请手动整理 inbox，或改用 U 盘目录选择或 OSS。';
 
@@ -41,7 +41,9 @@ export function deviceOptions(values, allowNoSerial = false) {
     throw Error('必须通过 --serial 指定 adb devices 显示的电视序列号');
   }
   const app = values.package ?? release;
-  if (![release, release + '.debug'].includes(app)) throw Error('不支持该应用包名');
+  const custom = app === process.env.COOLTV_APPLICATION_ID && app.length <= 200 &&
+    /^[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+$/.test(app);
+  if (!custom && ![release, release + '.debug'].includes(app)) throw Error('不支持该应用包名');
   const port = values['adb-server-port'] ?? '5037';
   if (!/^[0-9]{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw Error('ADB 端口无效');
   const adb = values.adb ?? 'adb';

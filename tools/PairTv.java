@@ -25,6 +25,11 @@ import javax.crypto.spec.PSource;
 
 public final class PairTv {
     static final String APP = "io.github.logres.cooltv";
+    static boolean supportedApp(String app, String configured) {
+        return APP.equals(app) || (APP + ".debug").equals(app) ||
+                (app != null && app.equals(configured) && app.length() <= 200 &&
+                 app.matches("[A-Za-z][A-Za-z0-9_]*([.][A-Za-z][A-Za-z0-9_]*)+"));
+    }
     static final String KEY_ID_ENV = "COOLTV_OSS_KEY_ID";
     static final String KEY_SECRET_ENV = "COOLTV_OSS_KEY_SECRET";
     private static final String RECEIVER = "com.gathin.tvhome.WallpaperPairReceiver";
@@ -48,7 +53,7 @@ public final class PairTv {
               java tools/PairTv.java refresh --serial SERIAL [options]
 
             Options:
-              --package io.github.logres.cooltv[.debug]
+              --package PACKAGE             Release, debug or explicit COOLTV_APPLICATION_ID
               --adb PATH                    ADB executable, defaults to adb on PATH
               --adb-server-port PORT        Local ADB server port, defaults to 5037
               --credentials-from-env        For pair only; use COOLTV_OSS_KEY_ID and COOLTV_OSS_KEY_SECRET
@@ -115,7 +120,7 @@ public final class PairTv {
                 }
             }
             if (!SERIAL.matcher(serial).matches()) throw new UsageError("Provide the target serial from adb devices.");
-            if (!Set.of(APP, APP + ".debug").contains(app)) throw new UsageError("Unsupported CoolTV package.");
+            if (!supportedApp(app, System.getenv("COOLTV_APPLICATION_ID"))) throw new UsageError("Unsupported CoolTV package.");
             if (adb.isBlank() || adb.chars().anyMatch(Character::isISOControl)) throw new UsageError("Invalid ADB executable path.");
             if (serverPort < 1 || serverPort > 65535) throw new UsageError("Invalid local ADB server port.");
             if (command.equals("pair")) {

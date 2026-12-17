@@ -112,6 +112,24 @@ function tvMock() {
   return { adb, nodes, calls };
 }
 
+test('custom application IDs require explicit configuration and an exact safe package', () => {
+  const saved = process.env.COOLTV_APPLICATION_ID;
+  const parse = value => optionsFor(['sample', '--serial', serial, '--package', value]);
+  try {
+    process.env.COOLTV_APPLICATION_ID = 'org.example.home';
+    assert.equal(parse('org.example.home').app, 'org.example.home');
+    assert.equal(optionsFor(['sample', '--serial', serial]).app, 'io.github.logres.cooltv');
+    assert.throws(() => parse('org.example.other'), /包名/);
+    for (const invalid of ['org..test', 'org.example;id', 'org.a/b', 'x', 'org.' + 'a'.repeat(200)]) {
+      process.env.COOLTV_APPLICATION_ID = invalid;
+      assert.throws(() => parse(invalid), /包名/);
+    }
+  } finally {
+    if (saved === undefined) delete process.env.COOLTV_APPLICATION_ID;
+    else process.env.COOLTV_APPLICATION_ID = saved;
+  }
+});
+
 test('requires explicit serial and limits the target, package, and server port', () => {
   assert.throws(() => optionsFor(['sample', '--dry-run']), /--serial/);
   assert.throws(() => optionsFor(['sample', '--serial', 'bad;other']), /--serial/);
