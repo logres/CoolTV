@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_sidebar">Quick sidebar</string>
+    <string name="quick_sidebar_desc">Press Menu twice to open the sidebar from other apps. The service handles remote keys without recording input or reading the screen.</string>
+    <string name="sidebar_display">Display and sound</string>
+    <string name="sidebar_network">Network</string>
+    <string name="sidebar_bluetooth">Bluetooth</string>
+    <string name="sidebar_lamp">Ambient lights</string>
+    <string name="sidebar_brightness">TV brightness</string>
+    <string name="sidebar_gamepad">Xiaomi gamepad</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "bucket": "your-private-wallpaper-bucket",
+  "region": "ap-southeast-1",
+  "profile": "cooltv",
+  "prefix": "tv/live/"
+}

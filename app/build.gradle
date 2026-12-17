@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.application'
+}
+
+def copyNotices = tasks.register('copyNotices', Sync) {
+    from(rootProject.projectDir) {
+        include 'LICENSE', 'THIRD_PARTY.md', 'Apache-2.0.txt', 'FONT-LICENSE-OFL.txt'
+        into 'licenses'
+    }
+    into layout.buildDirectory.dir('generated/cooltv/notices')
+}
+
+android {
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/cooltv/notices'))
+    namespace 'com.gathin.tvhome'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.logres.cooltv'
+        minSdk 26
+        targetSdk 34
+        versionCode 2
+        versionName '1.1.0'
+    }
+
+    // Debug has its own identity. Release signing material lives outside the checkout.
+    def keyFile = providers.environmentVariable('COOLTV_KEYSTORE').orNull
+    if (keyFile) {
+        signingConfigs {
+            distribution {
+                storeFile file(keyFile)
+                storePassword System.getenv('COOLTV_STORE_PASSWORD')
+                keyAlias System.getenv('COOLTV_KEY_ALIAS') ?: 'cooltv'
+                keyPassword System.getenv('COOLTV_KEY_PASSWORD') ?: storePassword
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keyFile) signingConfig signingConfigs.distribution
+        }
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['kotlin/**', 'META-INF/*.version', 'META-INF/*.kotlin_module', 'DebugProbesKt.bin']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn(copyNotices) }
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.3.1'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

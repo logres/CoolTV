@@ -1,0 +1,110 @@
+package com.gathin.tvhome;
+
+import org.json.JSONObject;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.Assert.*;
+import static org.junit.Assume.assumeNoException;
+
+public class WallpaperAgentProtocolTest {
+    private static final String TOKEN="abcdef0123456789abcdef0123456789";
+
+    @Rule public TemporaryFolder temp=new TemporaryFolder();
+
+    private static String raw(String value) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static WallpaperAgentProtocol.Request request(String value) throws WallpaperAgentProtocol.Invalid {
+        return WallpaperAgentProtocol.decode(raw(value));
+    }
+
+    @Test public void requestFramesAreBoundedAndHaveOperationSpecificArguments() throws Exception {
+        WallpaperAgentProtocol.Request list=request("{\"op\":\"list\",\"offset\":39}");
+        assertEquals(39,list.offset);
+        assertEquals(20,list.limit);
+        assertEquals(5,request("{\"op\":\"preset\",\"number\":5}").number);
+        String job="{\"op\":\"import\",\"token\":\""+TOKEN+"\"";
+        assertEquals(TOKEN+TOKEN,request(job+",\"fingerprint\":\""+TOKEN+TOKEN+"\"}").fingerprint);
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request(job+"}"));
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request(job+",\"fingerprint\":\"bad\"}"));
+        for (String invalid:Arrays.asList("{\"op\":\"status\",\"path\":\"/tmp/path\"}","{\"op\":\"result\"}",
+                "{\"op\":\"list\",\"limit\":51}","{\"op\":\"list\",\"limit\":\"20\"}","{\"op\":\"list\",\"offset\":-1}",
+                "{\"op\":\"preset\",\"number\":0}","{\"op\":\"use\",\"id\":\"shore\",\"source\":\"usb\"}",
+                "{\"op\":\"refresh\",\"token\":\"../../other\"}","{\"op\":\"status\"} suffix", "{'op':'status'}",
+                "{\"op\":\"status\",\"op\":\"list\"}","{\"op\":\"status\",}","{\"op\":\"status\"}"+(char)0)) {
+            assertThrows(WallpaperAgentProtocol.Invalid.class,()->request(invalid));
+        }
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->WallpaperAgentProtocol.decode(raw("{\"op\":\"status\"}")+"="));
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->WallpaperAgentProtocol.decode("_w"));
+    }
+
+    @Test public void repliesUseUnpaddedUnicodeFrames() throws Exception {
+        JSONObject expected=WallpaperAgentProtocol.object("ok",true,"message","刷新完成");
+        String frame=WallpaperAgentProtocol.encode(expected);
+        assertTrue(frame.matches("COOLTV1_[A-Za-z0-9_-]+"));
+        String json=new String(Base64.getUrlDecoder().decode(frame.substring(WallpaperAgentProtocol.PREFIX.length())),StandardCharsets.UTF_8);
+        assertEquals("刷新完成",new JSONObject(json).getString("message"));
+    }
+
+    @Test public void pagesAndSelectorsKeepCatalogIdentityWithoutExposingSourceScopeOrFiles() throws Exception {
+        WallpaperFeed.Item local=item("original",true,""), cloud=item("original",false,"server-scope"),
+                motion=item("motion",false,"server-scope");
+        motion.preferred=true;
+        motion.title="云端";
+        cloud.original="private-original.png";
+        List<WallpaperWorks.Work> works=WallpaperWorks.group(Arrays.asList(local,cloud,motion),Collections.emptyMap());
+        JSONObject response=WallpaperAgent.page(works,1,1);
+        JSONObject first=response.getJSONArray("items").getJSONObject(0);
+        assertEquals(3,response.getInt("total"));
+        assertEquals("shore",first.getString("id"));
+        assertEquals("oss",first.getString("source"));
+        assertFalse(response.toString().contains("server-scope"));
+        assertFalse(response.toString().contains("private-original.png"));
+        assertEquals(0,WallpaperAgent.page(works,10,20).getJSONArray("items").length());
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->WallpaperAgent.target(works,request("{\"op\":\"use\",\"id\":\"shore\"}")));
+        assertSame(motion,WallpaperAgent.target(works,request("{\"op\":\"use\",\"id\":\"shore\",\"source\":\"oss\"}")));
+        assertSame(cloud,WallpaperAgent.target(works,request("{\"op\":\"use\",\"id\":\"shore\",\"source\":\"oss\",\"variant\":\"original\"}")));
+    }
+
+    @Test public void importRequiresTheExactTokenDirectoryAndARegularCatalog() throws Exception {
+        File base=temp.newFolder("files");
+        assertThrows(IOException.class,()->ImportNodes.agentInboxRoot(base,"../"+TOKEN));
+        File root=new File(base,".cooltv-inbox/"+TOKEN+"/tv/live");
+        assertTrue(root.mkdirs());
+        assertThrows(ImportNodes.InboxMissing.class,()->ImportNodes.agentInboxRoot(base,TOKEN));
+        File catalog=new File(root,"_catalog.v1.json");
+        Files.write(catalog.toPath(),"{\"version\":1,\"works\":{}}".getBytes(StandardCharsets.UTF_8));
+        assertEquals(root.getCanonicalFile(),ImportNodes.agentInboxRoot(base,TOKEN));
+        assertNotNull(ImportNodes.agentInbox(base,TOKEN));
+        assertTrue(catalog.isFile());
+    }
+
+    @Test public void anInboxSymlinkCannotRedirectToAnotherDirectory() throws Exception {
+        File base=temp.newFolder("base"), outside=temp.newFolder("outside");
+        File live=new File(outside,"tv/live");
+        assertTrue(live.mkdirs());
+        assertTrue(new File(live,"_catalog.v1.json").createNewFile());
+        File parent=new File(base,".cooltv-inbox");
+        assertTrue(parent.mkdir());
+        File link=new File(parent,TOKEN);
+        try { Files.createSymbolicLink(link.toPath(),outside.toPath()); }
+        catch (IOException | UnsupportedOperationException unavailable) { assumeNoException(unavailable); }
+        assertThrows(ImportNodes.InboxMissing.class,()->ImportNodes.agentInboxRoot(base,TOKEN));
+    }
+
+    private static WallpaperFeed.Item item(String variant,boolean imported,String scope) {
+        return new WallpaperFeed.Item("tv/live/works/shore/"+variant+".png","\"synthetic\"",4,imported,scope);
+    }
+}

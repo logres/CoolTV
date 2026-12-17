@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "works": {
+    "coastal-light": {
+      "title": "海岸微光",
+      "collection": "远行",
+      "number": "01",
+      "order": 1,
+      "subscribed": true,
+      "variants": {
+        "original": "4K 原画"
+      },
+      "metadata": {
+        "original": {
+          "etag": "92fe63ddd0793e2b1d775969ae99d9ac",
+          "sha256": "3fdf1d027d23b3f3c3645b74cfa216fbc07584bd5eaffc332d7ed5b4e2e90220",
+          "width": 3840,
+          "height": 2160,
+          "audio": false,
+          "design": {
+            "layout": "left",
+            "foreground": "#FFFFFF",
+            "accent": "#40D3CF",
+            "shade": 54,
+            "mode": "auto",
+            "fit": "cover",
+            "tone": 100
+          }
+        }
+      },
+      "preferred": "original"
+    },
+    "star-watch": {
+      "title": "星环天文台",
+      "collection": "远行",
+      "number": "02",
+      "order": 2,
+      "subscribed": true,
+      "variants": {
+        "original": "4K 原画",
+        "motion": "星光 1080p"
+      },
+      "metadata": {
+        "original": {
+          "etag": "d26ac72936841ba7d2a009bc7f78a48c",
+          "sha256": "a10a47d6dd6733699c1bf0424afd7ca16882a17d04de68a8806348376f7fbf1e",
+          "width": 3840,
+          "height": 2160,
+          "audio": false,
+          "design": {
+            "layout": "bottom-right",
+            "foreground": "#FFFFFF",
+            "accent": "#83E7ED",
+            "shade": 46,
+            "mode": "auto",
+            "fit": "cover",
+            "tone": 100
+          }
+        },
+        "motion": {
+          "etag": "d4dc7350027c035ffd486b2b37e1a7bc",
+          "sha256": "d71e91c243156b5bc979e609164a6a47cc3770257ca2d8f7ce7312557181b7de",
+          "width": 1920,
+          "height": 1080,
+          "audio": true,
+          "design": {
+            "layout": "bottom-right",
+            "foreground": "#FFFFFF",
+            "accent": "#83E7ED",
+            "shade": 46,
+            "mode": "auto",
+            "fit": "cover",
+            "tone": 100
+          },
+          "codec": "h264",
+          "seconds": 8,
+          "fps": 24,
+          "audioCodec": "aac"
+        }
+      },
+      "preferred": "motion"
+    },
+    "snow-gate": {
+      "title": "雪山鸟居",
+      "collection": "远行",
+      "number": "03",
+      "order": 3,
+      "subscribed": true,
+      "variants": {
+        "original": "4K 原画"
+      },
+      "metadata": {
+        "original": {
+          "etag": "4d1f101ef2a5cdcc3fe255c741b458d3",
+          "sha256": "b9f731a935256412ecace8e4b6a828c46ca4fa1589c77c99db0fe70d1ba4ffb7",
+          "width": 3840,
+          "height": 2160,
+          "audio": false,
+          "design": {
+            "layout": "bottom-left",
+            "foreground": "#FFFFFF",
+            "accent": "#ED6942",
+            "shade": 66,
+            "mode": "auto",
+            "fit": "cover",
+            "tone": 100
+          }
+        }
+      },
+      "preferred": "original"
+    },
+    "fire-watch": {
+      "title": "日落瞭望塔",
+      "collection": "远行",
+      "number": "04",
+      "order": 4,
+      "subscribed": true,
+      "variants": {
+        "original": "4K 原画"
+      },
+      "metadata": {
+        "original": {
+          "etag": "34a6c42ba36ce70607cbee91052edeb8",
+          "sha256": "061aa503ae0bee1f40f548f10265fb6f1c8314b96f2a27595cbc6c46f8372450",
+          "width": 3840,
+          "height": 2160,
+          "audio": false,
+          "design": {
+            "layout": "right",
+            "foreground": "#FFFFFF",
+            "accent": "#FFB55E",
+            "shade": 55,
+            "mode": "auto",
+            "fit": "cover",
+            "tone": 98
+          }
+        }
+      },
+      "preferred": "original"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:GetBucketAcl",
+        "oss:GetBucketVersioning"
+      ],
+      "Resource": "acs:oss:*:*:your-private-wallpaper-bucket"
+    }
+  ]
+}

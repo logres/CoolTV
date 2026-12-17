@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 624" role="img" aria-labelledby="title description">
+<title id="title">SDR backlight curve</title>
+<desc id="description">The modeled command reaches the ceiling at 1015 lux. Four measured endpoints match the model in the 0–25 lux detail.</desc>
+<style>
+  text{font-family:system-ui,Arial,sans-serif;fill:#21344a;font-size:14px}
+  .title{font-size:28px;font-weight:720}.subtitle{font-size:15px;fill:#4c5e72}
+  .section{font-size:17px;font-weight:680}.tick,.caption{font-size:13px;fill:#526579}
+  .grid{stroke:#d8e2eb;stroke-width:1}.axis{stroke:#8b9db0;stroke-width:1}
+  .model{stroke:#2d61a1;stroke-width:2.4;fill:none}
+  .observed{fill:#b34a22;stroke:#fff;stroke-width:1.4}
+  .point-label{fill:#923611;font-size:13px;font-weight:640}
+  .sensor{fill:none;stroke:#a04d10;stroke-width:2.5;stroke-dasharray:7 5}
+  .accepted{fill:none;stroke:#087262;stroke-width:3}
+  .driver{fill:none;stroke:#2d61a1;stroke-width:2.8}
+</style>
+<rect width="840" height="624" rx="12" fill="#f8fafc"/>
+<text x="30" y="42" class="title" text-anchor="start">SDR backlight curve</text>
+<text x="30" y="68" class="subtitle" text-anchor="start">MiTV-MFFU1 · TV slider fixed at 26</text>
+<text x="30" y="106" class="section" text-anchor="start">Formula over 0–1200 lx · command</text>
+<line x1="68" y1="284" x2="808" y2="284" class="grid"/>
+<text x="56" y="288" class="tick" text-anchor="end">0</text>
+<line x1="68" y1="244.25" x2="808" y2="244.25" class="grid"/>
+<text x="56" y="248.25" class="tick" text-anchor="end">25</text>
+<line x1="68" y1="204.5" x2="808" y2="204.5" class="grid"/>
+<text x="56" y="208.5" class="tick" text-anchor="end">50</text>
+<line x1="68" y1="164.75" x2="808" y2="164.75" class="grid"/>
+<text x="56" y="168.75" class="tick" text-anchor="end">75</text>
+<line x1="68" y1="125" x2="808" y2="125" class="grid"/>
+<text x="56" y="129" class="tick" text-anchor="end">100</text>
+<line x1="68" y1="125" x2="68" y2="284" class="grid"/>
+<line x1="191.33" y1="125" x2="191.33" y2="284" class="grid"/>
+<line x1="314.67" y1="125" x2="314.67" y2="284" class="grid"/>
+<line x1="438" y1="125" x2="438" y2="284" class="grid"/>
+<line x1="561.33" y1="125" x2="561.33" y2="284" class="grid"/>
+<line x1="684.67" y1="125" x2="684.67" y2="284" class="grid"/>
+<line x1="808" y1="125" x2="808" y2="284" class="grid"/>
+<line x1="68" y1="284" x2="808" y2="284" class="axis"/>
+<text x="68" y="306" class="tick" text-anchor="middle">0</text>
+<text x="191.33" y="306" class="tick" text-anchor="middle">200</text>
+<text x="314.67" y="306" class="tick" text-anchor="middle">400</text>
+<text x="438" y="306" class="tick" text-anchor="middle">600</text>
+<text x="561.33" y="306" class="tick" text-anchor="middle">800</text>
+<text x="684.67" y="306" class="tick" text-anchor="middle">1000</text>
+<text x="808" y="306" class="tick" text-anchor="middle">1200</text>
+<path d="M68 256.97H68.62V255.38H69.23V253.79H69.85V250.61H70.47V249.02H71.08V247.43H71.7V245.84H72.32V244.25H72.93V242.66H73.55V241.07H74.17V239.48H74.78V237.89H75.4V236.3H78.48V234.71H82.8V233.12H85.88V231.53H89.58V229.94H94.52V228.35H97.6V226.76H101.92V225.17H107.47V223.58H114.87V221.99H122.27V220.4H129.67V218.81H135.22V217.22H142V215.63H147.55V214.04H153.1V212.45H159.88V210.86H165.43V209.27H172.22V207.68H179V206.09H186.4V204.5H193.18V202.91H198.73V201.32H207.37V199.73H214.77V198.14H221.55V196.55H228.33V194.96H235.73V193.37H244.37V191.78H251.77V190.19H260.4V188.6H269.03V187.01H276.43V185.42H285.07V183.83H293.7V182.24H302.33V180.65H311.58V179.06H320.22V177.47H328.85V175.88H339.33V174.29H348.58V172.7H357.22V171.11H367.7V169.52H376.33V167.93H387.43V166.34H397.92V164.75H408.4V163.16H418.88V161.57H427.52V159.98H439.85V158.39H450.33V156.8H461.43V155.21H471.92V153.62H482.4V152.03H494.73V150.44H505.22V148.85H517.55V147.26H529.88V145.67H540.37V144.08H552.7V142.49H565.03V140.9H577.37V139.31H589.7V137.72H602.03V136.13H614.37V134.54H628.55V132.95H640.88V131.36H653.22V129.77H667.4V128.18H679.73V126.59H693.92V125H808" class="model"/>
+<text x="693.92" y="149" class="caption" text-anchor="middle">100 at 1,015 lx</text>
+<text x="438" y="326" class="caption" text-anchor="middle">System-accepted illuminance (lx)</text>
+<text x="30" y="367" class="section" text-anchor="start">Low-light detail · command</text>
+<circle cx="620" cy="362" r="4.5" class="observed"/>
+<text x="632" y="367" class="caption" text-anchor="start">Recorded final command</text>
+<line x1="68" y1="560" x2="808" y2="560" class="grid"/>
+<text x="56" y="564" class="tick" text-anchor="end">15</text>
+<line x1="68" y1="518" x2="808" y2="518" class="grid"/>
+<text x="56" y="522" class="tick" text-anchor="end">20</text>
+<line x1="68" y1="476" x2="808" y2="476" class="grid"/>
+<text x="56" y="480" class="tick" text-anchor="end">25</text>
+<line x1="68" y1="434" x2="808" y2="434" class="grid"/>
+<text x="56" y="438" class="tick" text-anchor="end">30</text>
+<line x1="68" y1="392" x2="808" y2="392" class="grid"/>
+<text x="56" y="396" class="tick" text-anchor="end">35</text>
+<line x1="68" y1="392" x2="68" y2="560" class="grid"/>
+<line x1="216" y1="392" x2="216" y2="560" class="grid"/>
+<line x1="364" y1="392" x2="364" y2="560" class="grid"/>
+<line x1="512" y1="392" x2="512" y2="560" class="grid"/>
+<line x1="660" y1="392" x2="660" y2="560" class="grid"/>
+<line x1="808" y1="392" x2="808" y2="560" class="grid"/>
+<line x1="68" y1="560" x2="808" y2="560" class="axis"/>
+<text x="68" y="582" class="tick" text-anchor="middle">0</text>
+<text x="216" y="582" class="tick" text-anchor="middle">5</text>
+<text x="364" y="582" class="tick" text-anchor="middle">10</text>
+<text x="512" y="582" class="tick" text-anchor="middle">15</text>
+<text x="660" y="582" class="tick" text-anchor="middle">20</text>
+<text x="808" y="582" class="tick" text-anchor="middle">25</text>
+<path d="M68 543.2H97.6V534.8H127.2V526.4H156.8V509.6H186.4V501.2H216V492.8H245.6V484.4H275.2V476H304.8V467.6H334.4V459.2H364V450.8H393.6V442.4H423.2V434H571.2V425.6H778.4V417.2H808" class="model"/>
+<circle cx="571.2" cy="425.6" r="5.2" class="observed"/>
+<circle cx="97.6" cy="534.8" r="5.2" class="observed"/>
+<circle cx="600.8" cy="425.6" r="5.2" class="observed"/>
+<circle cx="275.2" cy="476" r="5.2" class="observed"/>
+<text x="109.6" y="538.8" class="point-label" text-anchor="start">18</text>
+<text x="265.2" y="466" class="point-label" text-anchor="middle">25</text>
+<text x="586" y="413.6" class="point-label" text-anchor="middle">31 at both points</text>
+<text x="438" y="607" class="caption" text-anchor="middle">System-accepted illuminance (lx)</text>
+</svg>

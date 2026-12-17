@@ -1,0 +1,10 @@
+<resources>
+    <style name="TVPageMotion">
+        <item name="android:windowEnterAnimation">@anim/tv_page_in</item>
+        <item name="android:windowExitAnimation">@anim/tv_page_out</item>
+    </style>
+    <style name="TVPreviewMotion">
+        <item name="android:windowEnterAnimation">@anim/tv_image_in</item>
+        <item name="android:windowExitAnimation">@anim/tv_image_out</item>
+    </style>
+</resources>

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inputs">ইনপুট</string>
+    <string name="settings">সেটিংস</string>
+    <string name="connected">কানেক্টেড</string>
+    <string name="not_connected">কোনো ডিভাইস নেই</string>
+    <string name="live_tv">লাইভ টিভি</string>
+    <string name="no_inputs">কোনো ইনপুট পাওয়া যায়নি</string>
+    <string name="not_available">এই টিভিতে এভাইলেবল নেই</string>
+    <string name="cant_open">%1$s খোলা যাচ্ছে না</string>
+    <!-- "মঙ্গলবার, ২০ অক্টোবর"; Android writes the numbers in Bangla digits. -->
+    <string name="date_format">EEEE, d MMMM</string>
+    <string name="dream_name">ঘড়ি</string>
+    <string name="home_settings">ডিফল্ট হোম বেছে নিন</string>
+    <string name="home_settings_help">ডিফল্ট হোম অ্যাপ হিসেবে CoolTV বা টিভির নিজস্ব লঞ্চার বেছে নিন।</string>
+    <string name="launcher_settings">লঞ্চার সেটিংস</string>
+    <string name="advanced_effects">এডভান্স ইফেক্টস</string>
+    <string name="advanced_effects_warning">এতে টাইল একটু উপরে উঠে আসে, আইকন জুম হয় এবং কালার স্মুথভাবে বদলায়। মেমরি বেশি লাগতে পারে; কতটা পার্থক্য হবে তা আপনার টিভির উপর নির্ভর করে।</string>
+    <string name="tv_settings">টিভির সিস্টেম সেটিংস</string>
+    <string name="quick_picture">ডিসপ্লে</string>
+    <string name="quick_network">নেটওয়ার্ক</string>
+    <string name="quick_apps">অ্যাপ</string>
+    <string name="quick_apps_hint">ইনস্টল করা অ্যাপ পরিচালনা করুন</string>
+    <string name="enable">চালু করুন</string>
+    <string name="reorder">অ্যাপ সাজান</string>
+    <string name="tile_move">সরান</string>
+    <string name="dock_edit_pick_app">ওই জায়গায় যে অ্যাপ রাখতে চান সেটি বেছে OK চাপুন। অন্য জায়গা বাছতে Back চাপুন।</string>
+    <string name="tile_add_to_dock">ডকে যোগ করুন</string>
+    <string name="tile_replace_in_dock">অন্য অ্যাপ দিয়ে বদলান</string>
+    <string name="dock_edit_pick_place">এই অ্যাপের জন্য ডকের একটি জায়গা বেছে OK চাপুন। বাতিল করতে Back চাপুন।</string>
+    <string name="reorder_hint">OK দিয়ে অ্যাপ তুলুন, তীর দিয়ে সরান, Back দিয়ে বসান। শেষ করতে আবার Back চাপুন।</string>
+    <string name="reorder_not_saved">নতুন ক্রম সেভ করা যায়নি</string>
+    <string name="app_library">অ্যাপ লাইব্রেরি</string>
+    <string name="library_empty">খোলার মতো কোনো অ্যাপ পাওয়া যায়নি</string>
+    <string name="library_on_home">হোমে আছে</string>
+    <string name="library_add_home">হোমে যোগ করুন</string>
+    <string name="library_remove_shortcut">হোম থেকে সরান</string>
+    <string name="library_open">খুলুন</string>
+    <string name="library_app_info">অ্যাপের তথ্য</string>
+    <string name="library_save_failed">শর্টকাটটি সেভ করা যায়নি</string>
+    <string name="library_recent">নতুন · হোমে যোগ করুন</string>
+    <string name="library_hint_add">হোমে যোগ করতে চাপুন · অপশনের জন্য চেপে ধরে রাখুন</string>
+    <string name="library_hint_open">খুলতে চাপুন · অপশনের জন্য চেপে ধরে রাখুন</string>
+    <plurals name="library_app_count">
+        <item quantity="one">%1$dটি অ্যাপ</item>
+        <item quantity="other">%1$dটি অ্যাপ</item>
+    </plurals>
+    <string name="quick_sidebar">দ্রুত সাইডবার</string>
+    <string name="quick_sidebar_desc">অন্য অ্যাপ থেকে সাইডবার খুলতে রিমোটের মেনু বোতাম দুবার চাপুন। পরিষেবাটি রিমোটের বোতামের সংকেত সামলায়, তবে কোনো ইনপুট রেকর্ড করে না বা স্ক্রিনের বিষয়বস্তু পড়ে না।</string>
+    <string name="sidebar_display">ডিসপ্লে ও শব্দ</string>
+    <string name="sidebar_network">নেটওয়ার্ক</string>
+    <string name="sidebar_bluetooth">ব্লুটুথ ডিভাইস</string>
+    <string name="sidebar_lamp">অ্যাম্বিয়েন্ট লাইট</string>
+    <string name="sidebar_brightness">টিভির উজ্জ্বলতা</string>
+    <string name="sidebar_gamepad">শাওমি গেমপ্যাড</string>
+    <string name="wallpaper_label">ওয়ালপেপার</string>
+</resources>

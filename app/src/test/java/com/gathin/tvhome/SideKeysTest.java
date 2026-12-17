@@ -1,0 +1,66 @@
+package com.gathin.tvhome;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class SideKeysTest {
+    @Test public void onlyASecondQuickTapOpensAndIsConsumedAsOnePair() {
+        SideKeys k = new SideKeys(400);
+        assertFalse(k.event(SideKeys.MENU,true,1000,0,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,false,1090,0,false,false).consume);
+        assertEquals(SideKeys.Reply.EAT,k.event(SideKeys.MENU,true,1250,0,false,false));
+        assertEquals(SideKeys.Reply.OPEN,k.event(SideKeys.MENU,false,1320,0,false,false));
+        assertTrue(SideKeys.Reply.OPEN.consume);
+        assertTrue(k.event(SideKeys.MENU,true,1390,0,false,true).consume);
+        assertEquals(SideKeys.Reply.BACK,k.event(SideKeys.MENU,false,1480,0,false,true));
+        assertFalse(k.event(SideKeys.MENU,true,1570,0,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,false,1620,0,false,false).consume);
+    }
+
+    @Test public void singlePressLongPressAndChordsKeepTheirOriginalBehavior() {
+        SideKeys k = new SideKeys(400);
+        assertFalse(k.event(SideKeys.MENU,true,100,0,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,true,600,1,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,false,790,0,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,true,900,0,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,false,930,0,false,false).consume);
+        assertFalse(k.event(android.view.KeyEvent.KEYCODE_VOLUME_UP,true,1000,0,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,true,1100,0,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,false,1210,0,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,true,1910,0,false,false).consume);
+        assertFalse(k.event(SideKeys.MENU,false,2020,0,false,false).consume);
+        assertTrue(k.event(SideKeys.MENU,true,2120,0,false,false).consume);
+        assertEquals(SideKeys.Reply.EAT,k.event(SideKeys.MENU,false,2190,0,true,false));
+        assertFalse(k.event(SideKeys.MENU,true,2310,0,false,false).consume);
+    }
+
+
+    @Test public void navigationStaysInThePanelButHomePowerVolumeAndOtherAppsAreFree() {
+        SideKeys k = new SideKeys(500);
+        int back = android.view.KeyEvent.KEYCODE_BACK;
+        int ok = android.view.KeyEvent.KEYCODE_DPAD_CENTER;
+        int down = android.view.KeyEvent.KEYCODE_DPAD_DOWN;
+        assertFalse(k.event(down,true,0,0,false,false).consume);
+        assertFalse(k.event(down,false,18,0,false,true).consume);
+        assertEquals(SideKeys.Op.NEXT,k.event(down,true,0,0,false,true).op);
+        assertTrue(k.event(down,false,31,0,false,true).consume);
+        assertTrue(k.event(ok,true,0,0,false,true).consume);
+        assertEquals(SideKeys.Op.CHOOSE,k.event(ok,false,32,0,false,true).op);
+        assertTrue(k.event(back,true,0,0,false,true).consume);
+        assertEquals(SideKeys.Op.BACK,k.event(back,false,71,0,false,true).op);
+        for (int code : new int[]{3,24,25,26,85,219}) assertFalse(k.event(code,true,0,0,false,true).consume);
+    }
+
+    @Test public void cancellationAndTimeoutCannotForwardHalfAPressOrRunTheNextAction() {
+        SideKeys k = new SideKeys(500);
+        int ok = android.view.KeyEvent.KEYCODE_DPAD_CENTER;
+        k.event(SideKeys.MENU,true,0,0,false,false);
+        k.event(SideKeys.MENU,false,45,0,true,false);
+        assertFalse(k.event(SideKeys.MENU,true,110,0,false,false).consume);
+        k.event(ok,true,0,0,false,true);
+        assertEquals(SideKeys.Reply.EAT,k.event(ok,false,35,0,false,false));
+        k.event(ok,true,0,0,false,true);
+        assertEquals(SideKeys.Reply.EAT,k.event(ok,false,35,0,true,true));
+        assertFalse(k.event(ok,false,74,0,false,false).consume);
+    }
+
+}

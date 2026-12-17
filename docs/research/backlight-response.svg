@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 490" role="img" aria-labelledby="title description">
+<title id="title">Automatic backlight response</title>
+<desc id="description">Raw light changes are accepted roughly two seconds later. The driver then steps from 31 to 18, then back to 31.</desc>
+<style>
+  text{font-family:system-ui,Arial,sans-serif;fill:#21344a;font-size:14px}
+  .title{font-size:28px;font-weight:720}.subtitle{font-size:15px;fill:#4c5e72}
+  .section{font-size:17px;font-weight:680}.tick,.caption{font-size:13px;fill:#526579}
+  .grid{stroke:#d8e2eb;stroke-width:1}.axis{stroke:#8b9db0;stroke-width:1}
+  .model{stroke:#2d61a1;stroke-width:2.4;fill:none}
+  .observed{fill:#b34a22;stroke:#fff;stroke-width:1.4}
+  .point-label{fill:#923611;font-size:13px;font-weight:640}
+  .sensor{fill:none;stroke:#a04d10;stroke-width:2.5;stroke-dasharray:7 5}
+  .accepted{fill:none;stroke:#087262;stroke-width:3}
+  .driver{fill:none;stroke:#2d61a1;stroke-width:2.8}
+</style>
+<rect width="840" height="490" rx="12" fill="#f8fafc"/>
+<text x="30" y="42" class="title" text-anchor="start">Automatic backlight response</text>
+<text x="30" y="68" class="subtitle" text-anchor="start">Nine-second extract · TV slider fixed at 26</text>
+<text x="30" y="107" class="section" text-anchor="start">Illuminance (lx)</text>
+<line x1="468" y1="101" x2="497" y2="101" class="sensor"/>
+<text x="507" y="106" class="caption" text-anchor="start">Sensor reading</text>
+<line x1="629" y1="101" x2="658" y2="101" class="accepted"/>
+<text x="668" y="106" class="caption" text-anchor="start">Accepted by system</text>
+<rect x="160.17" y="128" width="164.53" height="302" fill="#faecd6"/>
+<text x="242.43" y="124" class="caption" text-anchor="middle">≈2 s until accepted</text>
+<rect x="436.93" y="128" width="164.36" height="302" fill="#faecd6"/>
+<text x="519.11" y="124" class="caption" text-anchor="middle">≈2 s until accepted</text>
+<line x1="68" y1="240" x2="808" y2="240" class="grid"/>
+<text x="56" y="244" class="tick" text-anchor="end">0</text>
+<line x1="68" y1="215.45" x2="808" y2="215.45" class="grid"/>
+<text x="56" y="219.45" class="tick" text-anchor="end">5</text>
+<line x1="68" y1="190.91" x2="808" y2="190.91" class="grid"/>
+<text x="56" y="194.91" class="tick" text-anchor="end">10</text>
+<line x1="68" y1="166.36" x2="808" y2="166.36" class="grid"/>
+<text x="56" y="170.36" class="tick" text-anchor="end">15</text>
+<line x1="68" y1="141.82" x2="808" y2="141.82" class="grid"/>
+<text x="56" y="145.82" class="tick" text-anchor="end">20</text>
+<line x1="68" y1="240" x2="808" y2="240" class="axis"/>
+<path d="M68 141.82H160.17V235.09H436.93V151.64H713.53V141.82H808" class="sensor"/>
+<path d="M68 156.55H324.7V235.09H601.29V151.64H808" class="accepted"/>
+<text x="30" y="286" class="section" text-anchor="start">Recorded driver command</text>
+<line x1="68" y1="430" x2="808" y2="430" class="grid"/>
+<text x="56" y="434" class="tick" text-anchor="end">16</text>
+<line x1="68" y1="399.25" x2="808" y2="399.25" class="grid"/>
+<text x="56" y="403.25" class="tick" text-anchor="end">20</text>
+<line x1="68" y1="368.5" x2="808" y2="368.5" class="grid"/>
+<text x="56" y="372.5" class="tick" text-anchor="end">24</text>
+<line x1="68" y1="337.75" x2="808" y2="337.75" class="grid"/>
+<text x="56" y="341.75" class="tick" text-anchor="end">28</text>
+<line x1="68" y1="307" x2="808" y2="307" class="grid"/>
+<text x="56" y="311" class="tick" text-anchor="end">32</text>
+<line x1="68" y1="307" x2="68" y2="430" class="grid"/>
+<line x1="150.22" y1="307" x2="150.22" y2="430" class="grid"/>
+<line x1="232.44" y1="307" x2="232.44" y2="430" class="grid"/>
+<line x1="314.67" y1="307" x2="314.67" y2="430" class="grid"/>
+<line x1="396.89" y1="307" x2="396.89" y2="430" class="grid"/>
+<line x1="479.11" y1="307" x2="479.11" y2="430" class="grid"/>
+<line x1="561.33" y1="307" x2="561.33" y2="430" class="grid"/>
+<line x1="643.56" y1="307" x2="643.56" y2="430" class="grid"/>
+<line x1="725.78" y1="307" x2="725.78" y2="430" class="grid"/>
+<line x1="808" y1="307" x2="808" y2="430" class="grid"/>
+<line x1="68" y1="430" x2="808" y2="430" class="axis"/>
+<text x="68" y="452" class="tick" text-anchor="middle">0</text>
+<text x="150.22" y="452" class="tick" text-anchor="middle">1</text>
+<text x="232.44" y="452" class="tick" text-anchor="middle">2</text>
+<text x="314.67" y="452" class="tick" text-anchor="middle">3</text>
+<text x="396.89" y="452" class="tick" text-anchor="middle">4</text>
+<text x="479.11" y="452" class="tick" text-anchor="middle">5</text>
+<text x="561.33" y="452" class="tick" text-anchor="middle">6</text>
+<text x="643.56" y="452" class="tick" text-anchor="middle">7</text>
+<text x="725.78" y="452" class="tick" text-anchor="middle">8</text>
+<text x="808" y="452" class="tick" text-anchor="middle">9</text>
+<path d="M68 314.69H324.78V322.38H333.66V330.06H342.21V337.75H350.84V345.44H359.4V353.13H368.03V360.81H376.58V368.5H385.21V376.19H393.76V383.88H402.4V391.56H410.95V399.25H419.5V406.94H428.13V414.63H601.46V406.94H610.42V399.25H619.05V391.56H627.52V383.88H636.16V376.19H644.79V368.5H653.34V360.81H661.89V353.13H670.44V345.44H679.08V337.75H687.63V330.06H696.18V322.38H704.81V314.69H808" class="driver"/>
+<text x="438" y="478" class="caption" text-anchor="middle">Elapsed time (seconds)</text>
+</svg>

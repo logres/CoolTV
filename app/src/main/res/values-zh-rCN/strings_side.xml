@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_sidebar">快捷侧栏</string>
+    <string name="quick_sidebar_desc">在其他应用内双击遥控器菜单键即可打开快捷侧栏。服务处理遥控按键，不记录输入，不读取屏幕内容。</string>
+    <string name="sidebar_display">显示和声音</string>
+    <string name="sidebar_network">网络</string>
+    <string name="sidebar_bluetooth">蓝牙设备</string>
+    <string name="sidebar_lamp">氛围灯</string>
+    <string name="sidebar_brightness">电视亮度</string>
+    <string name="sidebar_gamepad">小米手柄</string>
+</resources>

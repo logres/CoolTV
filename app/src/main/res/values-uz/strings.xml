@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inputs">Manbalar</string>
+    <string name="settings">Sozlamalar</string>
+    <string name="connected">Ulangan</string>
+    <string name="not_connected">Qurilma yoʻq</string>
+    <string name="live_tv">TV kanallar</string>
+    <string name="no_inputs">Manbalar topilmadi</string>
+    <string name="not_available">Bu televizorda mavjud emas</string>
+    <string name="cant_open">%1$s ochilmadi</string>
+    <string name="date_format">EEEE  d-MMMM</string>
+    <string name="dream_name">Soat</string>
+    <string name="home_settings">Asosiy bosh ekranni tanlash</string>
+    <string name="home_settings_help">Standart bosh ekran ilovasi sifatida CoolTV yoki televizorning asl launcherini tanlang.</string>
+    <string name="launcher_settings">Launcher sozlamalari</string>
+    <string name="wallpaper_label">Fon rasmi</string>
+    <string name="advanced_effects">Qoʻshimcha effektlar</string>
+    <string name="advanced_effects_warning">Plitkani koʻtarish, belgini kattalashtirish va ranglarning silliq oʻtishini qoʻshadi. Xotira sarfi oshishi mumkin; farq televizoringizga bogʻliq.</string>
+    <string name="tv_settings">TV tizim sozlamalari</string>
+    <string name="quick_picture">Ekran</string>
+    <string name="quick_network">Tarmoq</string>
+    <string name="quick_apps">Ilovalar</string>
+    <string name="quick_apps_hint">O‘rnatilgan ilovalarni boshqarish</string>
+    <string name="enable">Yoqish</string>
+    <string name="dock_edit_pick_app">Endi u yerga qoʻyiladigan ilovani tanlab, OK ni bosing. Boshqa joy tanlash uchun Back.</string>
+    <string name="tile_add_to_dock">Dockga qoʻshish</string>
+    <string name="tile_replace_in_dock">Boshqa ilova bilan almashtirish</string>
+    <string name="dock_edit_pick_place">Bu ilova uchun dockdagi joyni tanlab, OK ni bosing. Bekor qilish uchun Back.</string>
+    <string name="reorder">Ilovalar tartibini oʻzgartirish</string>
+    <string name="tile_move">Koʻchirish</string>
+    <string name="reorder_hint">OK ilovani ushlaydi, strelkalar suradi, Back joyiga qoʻyadi. Tugatish uchun yana Back.</string>
+    <string name="reorder_not_saved">Yangi tartib saqlanmadi</string>
+    <string name="app_library">Ilovalar kutubxonasi</string>
+    <string name="library_empty">Ochiladigan ilovalar topilmadi</string>
+    <string name="library_on_home">Bosh ekranda</string>
+    <string name="library_add_home">Bosh ekranga qoʻshish</string>
+    <string name="library_remove_shortcut">Bosh ekrandan olib tashlash</string>
+    <string name="library_open">Ochish</string>
+    <string name="library_app_info">Ilova haqida</string>
+    <string name="library_save_failed">Yorliq saqlanmadi</string>
+    <string name="library_recent">Yangi · Bosh ekranga qoʻshish</string>
+    <string name="library_hint_add">Qoʻshish uchun bosing · Variantlar uchun bosib turing</string>
+    <string name="library_hint_open">Ochish uchun bosing · Variantlar uchun bosib turing</string>
+    <plurals name="library_app_count">
+        <item quantity="one">%1$d ta ilova</item>
+        <item quantity="other">%1$d ta ilova</item>
+    </plurals>
+    <string name="quick_sidebar">Tezkor yon panel</string>
+    <string name="quick_sidebar_desc">Boshqa ilovalarda yon panelni ochish uchun pultdagi Menyu tugmasini ikki marta bosing. Xizmat pult tugmalarining bosilishini qayta ishlaydi, kiritilgan maʼlumotni yozib olmaydi va ekran mazmunini o‘qimaydi.</string>
+    <string name="sidebar_display">Ekran va ovoz</string>
+    <string name="sidebar_network">Tarmoq</string>
+    <string name="sidebar_bluetooth">Bluetooth qurilmalari</string>
+    <string name="sidebar_lamp">Muhit yoritgichi</string>
+    <string name="sidebar_brightness">Televizor yorqinligi</string>
+    <string name="sidebar_gamepad">Xiaomi geympadi</string>
+</resources>

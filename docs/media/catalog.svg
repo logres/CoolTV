@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="500" viewBox="0 0 1240 500" role="img" aria-labelledby="title desc">
+  <title id="title">CoolTV 壁纸导入和订阅</title>
+  <desc id="desc">电视从本机文件或私有 OSS 获取媒体，校验后形成统一的本地索引。桌面和图库只读取已保存的副本。</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2="1">
+      <stop stop-color="#112945"/><stop offset="1" stop-color="#081525"/>
+    </linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#6ce1d1" stroke-width="1.6"/>
+    </marker>
+    <style>
+      text{font-family:Inter,"Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;fill:#f3f7ff}
+      .k{font-size:20px;letter-spacing:3px;fill:#87ebdf;font-weight:700}
+      .h{font-weight:700;font-size:28px}
+      .t{font-size:21px;fill:#c0d5ed}
+      .l{fill:none;stroke:#6ce1d1;stroke-width:3;stroke-linejoin:round;marker-end:url(#tip)}
+      .p{fill:#142f4d;stroke:#355577;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1240" height="500" rx="26" fill="url(#night)"/>
+  <text x="50" y="61" class="k">来源</text>
+  <text x="438" y="61" class="k">电视本机</text>
+  <text x="921" y="61" class="k">使用</text>
+  <g class="p">
+    <rect x="44" y="94" width="300" height="154" rx="20"/>
+    <rect x="44" y="290" width="300" height="154" rx="20"/>
+    <rect x="914" y="94" width="282" height="154" rx="20"/>
+    <rect x="914" y="290" width="282" height="154" rx="20"/>
+  </g>
+  <g transform="translate(74 147)">
+    <text class="h">本地导入</text><text class="t" y="45">文件、U 盘、ADB 传入</text><text class="t" y="78">缺少配置时自动生成</text>
+  </g>
+  <g transform="translate(74 343)">
+    <text class="h">私有 OSS</text><text class="t" y="45">电脑发布，电视只读</text><text class="t" y="78">按清单与 ETag 更新</text>
+  </g>
+  <path class="l" d="M345 171H419"/><path class="l" d="M345 367H419"/>
+  <rect x="432" y="94" width="395" height="350" rx="20" fill="#0e3647" stroke="#4bbfae" stroke-width="2"/>
+  <g transform="translate(471 154)">
+    <text class="h">校验并保存副本</text><text class="t" y="45">媒体文件与推荐配置</text>
+    <path class="l" d="M7 67V117"/>
+    <text class="h" y="165">本地索引</text>
+    <text class="t" y="208">来源 / 作品 ID / 版本 ID</text>
+    <text class="t" y="244">保留每个版本的手动调整</text>
+  </g>
+  <path class="l" d="M828 171H901"/><path class="l" d="M828 367H901"/>
+  <g transform="translate(945 147)">
+    <text class="h">图库</text><text class="t" y="45">预览与切换版本</text><text class="t" y="78">编辑轮换预设</text>
+  </g>
+  <g transform="translate(945 343)">
+    <text class="h">桌面</text><text class="t" y="45">固定或轮换</text><text class="t" y="78">播放时使用本地文件</text>
+  </g>
+</svg>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inputs">Entradas</string>
+    <string name="settings">Configurações</string>
+    <string name="connected">Conectado</string>
+    <string name="not_connected">Sem dispositivo</string>
+    <string name="live_tv">TV ao vivo</string>
+    <string name="no_inputs">Nenhuma entrada encontrada</string>
+    <string name="not_available">Não disponível nesta TV</string>
+    <string name="cant_open">Não foi possível abrir %1$s</string>
+    <string name="date_format">EEEE  d \'de\' MMMM</string>
+    <string name="dream_name">Relógio</string>
+    <string name="home_settings">Tela inicial padrão</string>
+    <string name="home_settings_help">Escolha uma tela inicial nas configurações do sistema e pressione Home.</string>
+    <string name="dock_edit_pick_app">Agora escolha a app a colocar lá e prima OK. Voltar para escolher outro lugar.</string>
+    <string name="tile_add_to_dock">Adicionar à dock</string>
+    <string name="tile_replace_in_dock">Substituir por outra app</string>
+    <string name="dock_edit_pick_place">Escolha o lugar da dock para esta app e prima OK. Voltar para cancelar.</string>
+    <string name="reorder">Reordenar apps</string>
+    <string name="tile_move">Mover</string>
+    <string name="reorder_hint">OK pega numa app, as setas movem-na, Voltar pousa-a. Voltar outra vez para terminar.</string>
+    <string name="reorder_not_saved">Não foi possível guardar a nova ordem</string>
+    <string name="app_library">Biblioteca de apps</string>
+    <string name="library_empty">Nenhum app disponível para abrir</string>
+    <string name="library_on_home">Na tela inicial</string>
+    <string name="library_add_home">Adicionar à tela inicial</string>
+    <string name="library_remove_shortcut">Remover da tela inicial</string>
+    <string name="library_open">Abrir</string>
+    <string name="library_app_info">Informações do app</string>
+    <string name="library_save_failed">Não foi possível salvar o atalho</string>
+    <string name="library_recent">Novo · Adicionar à tela inicial</string>
+    <string name="library_hint_add">Pressione para adicionar à tela inicial · Segure para ver opções</string>
+    <string name="library_hint_open">Pressione para abrir · Segure para ver opções</string>
+    <plurals name="library_app_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="many">%1$d de apps</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+
+    <!-- Launcher and quick settings. -->
+    <string name="launcher_settings">Configurações do launcher</string>
+    <string name="wallpaper_label">Papel de parede</string>
+    <string name="advanced_effects">Efeitos avançados</string>
+    <string name="advanced_effects_warning">Adiciona elevação do bloco, zoom no ícone e transições de cor suaves. Pode usar mais memória; a diferença real depende da sua TV.</string>
+    <string name="tv_settings">Configurações do sistema da TV</string>
+    <string name="quick_picture">Imagem</string>
+    <string name="quick_network">Rede</string>
+    <string name="quick_apps">Apps</string>
+    <string name="quick_apps_hint">Gerenciar apps instalados</string>
+    <string name="enable">Ativar</string>
+    <string name="quick_sidebar">Barra lateral rápida</string>
+    <string name="quick_sidebar_desc">Pressione duas vezes o botão Menu para abrir a barra lateral em outros apps. O serviço processa os botões do controle remoto sem registrar entradas nem ler o conteúdo da tela.</string>
+    <string name="sidebar_display">Tela e som</string>
+    <string name="sidebar_network">Rede</string>
+    <string name="sidebar_bluetooth">Dispositivos Bluetooth</string>
+    <string name="sidebar_lamp">Iluminação ambiente</string>
+    <string name="sidebar_brightness">Brilho da TV</string>
+    <string name="sidebar_gamepad">Controle de jogo Xiaomi</string>
+</resources>

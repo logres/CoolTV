@@ -1,0 +1,35 @@
+# 从文件到电视桌面
+
+![本地导入、OSS 订阅与电视索引](media/catalog.svg)
+
+## 数据怎么流动
+
+1. **本地导入**通过系统选择器取得一次性读取权限，或读取应用的导入目录。电脑运行 [tv push](adb.md) 会为这一批文件建立独立暂存目录，导入成功后按摘要清理。[LocalImport](../app/src/main/java/com/gathin/tvhome/LocalImport.java) 在暂存文件上校验摘要和媒体格式。有有效构图就沿用，否则从缩略图或视频代表帧生成配置。本地图库采用增量添加和更新，更新时不会因缺少旧文件而删除旧作品。
+2. **OSS 订阅**由电视主动请求。电脑上的命令行工具维护 `tv/live/` 下的作品和图标清单。电视用只读身份列对象，核对清单版本和媒体 ETag。[WallpaperFeed](../app/src/main/java/com/gathin/tvhome/WallpaperFeed.java) 检查本机副本，按需获取新文件或替换有变化的文件。同一版本的构图单独变更时，可复用原媒体。
+3. **本地索引**把标题、版本关系、缓存标识、媒体规格和推荐构图保存在应用私有设置里。媒体落在应用专属目录。导入和订阅共用一条写入队列，避免两个任务分别根据旧快照提交。媒体先写临时文件，再移动到正式位置，随后提交新索引。文件与设置分步落盘，断电时可能留下未引用的媒体副本。
+4. **播放**从索引中选择当前版本。桌面、图库和预设使用同一个作品模型。手动布局和明暗按版本另存。「恢复推荐」移除本机覆盖值。播放无需访问原 U 盘，断网时可使用已下载的内容。
+
+## 为什么同名作品会分开
+
+整理后的图库用作品 ID 归组，用版本 ID 区分同一构图的图片、视频、有字或无字版本。本地和每个 OSS 来源有各自的标识空间。同一套示例同时导入本地又订阅到电视，会形成两组独立内容。若只想显示一套，选择一种来源即可。
+
+单独导入文件时，默认采用 `file-` 加完整 SHA-256 作为作品 ID。标题可以相同，身份由内容确定。替换内容但保留手调时应使用固定作品和版本 ID 的 v1 图库。
+
+## 更新失败时
+
+- 清单缺失、版本不支持、列表不完整或云端暂时为空时，电视保留可用的离线内容。单个下载失败时尽量沿用已验证的旧版本。
+- [WallpaperRetirement](../app/src/main/java/com/gathin/tvhome/WallpaperRetirement.java) 记录失去索引引用的缓存副本。清理会检查保留引用和七天宽限期。原 U 盘文件不参与清理。
+- 电视上的移除只作用于本机。电脑用 `edit` 和 `sync` 退订时只修改作品清单，云端原件仍计入存储。已有本地导入不会随订阅移除。
+
+## 代码入口
+
+| 位置 | 负责的工作 |
+| --- | --- |
+| [MainActivity](../app/src/main/java/com/gathin/tvhome/MainActivity.java)、[PosterHome](../app/src/main/java/com/gathin/tvhome/PosterHome.java) | 应用、遥控器焦点、壁纸布局和系统页面返回 |
+| [WallpaperPlayer](../app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java)、[GalleryPreview](../app/src/main/java/com/gathin/tvhome/GalleryPreview.java) | 静态解码、视频播放、预览和声音 |
+| [WallpaperIndex](../app/src/main/java/com/gathin/tvhome/WallpaperIndex.java)、[WallpaperSubscription](../app/src/main/java/com/gathin/tvhome/WallpaperSubscription.java) | 来源隔离、清单合并、本地读取和增量刷新 |
+| [PosterSample](../app/src/main/java/com/gathin/tvhome/PosterSample.java)、[PosterStyle](../app/src/main/java/com/gathin/tvhome/PosterStyle.java) | 一次取样、位置选择和逐版覆盖 |
+| [命令行](../tools/cooltv.mjs)、[图库核心](../tools/core/library.cjs) | 在电脑归组、分析构图、编辑版本与图标、发布清单 |
+| [ADB 客户端](../tools/tv.mjs)、[Android 入口](../app/src/main/java/com/gathin/tvhome/WallpaperAgent.java) | 指定设备、查询、切换和提交导入任务 |
+| [任务回执](../app/src/main/java/com/gathin/tvhome/WallpaperAgentTasks.java) | 按令牌跟踪进度，记录最近 32 个任务 |
+| [设备适配](device-adapters.md) | 系统入口探测、厂商差异和快捷侧栏 |

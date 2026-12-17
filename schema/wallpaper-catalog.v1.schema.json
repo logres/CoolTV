@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CoolTV wallpaper catalog v1",
+  "type": "object",
+  "required": ["version", "works"],
+  "properties": {
+    "version": { "const": 1 },
+    "works": {
+      "type": "object",
+      "propertyNames": {
+        "allOf": [
+          { "$ref": "#/$defs/id" },
+          { "not": { "enum": ["constructor", "prototype"] } }
+        ]
+      },
+      "additionalProperties": { "$ref": "#/$defs/work" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$" },
+    "work": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "number": { "type": "string", "pattern": "^[0-9]+$" },
+        "collection": { "type": "string", "maxLength": 40 },
+        "order": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "preferred": { "$ref": "#/$defs/id" },
+        "preferenceRevision": { "type": "string" },
+        "subscribed": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "excludedVariants": {
+          "type": "array",
+          "maxItems": 500,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "variants": {
+          "type": "object",
+          "maxProperties": 500,
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 70 }
+        },
+        "metadata": {
+          "type": "object",
+          "maxProperties": 500,
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/metadata" }
+        },
+        "page": { "type": "string", "pattern": "^https?://" },
+        "source": { "type": "string" },
+        "original": { "type": "string" },
+        "alias": { "type": "string" }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "etag": { "type": "string", "pattern": "^(?:[a-fA-F0-9]{32}(?:-[0-9]+)?|\"[a-fA-F0-9]{32}(?:-[0-9]+)?\")$" },
+        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "width": { "type": "integer", "minimum": 1, "maximum": 16384 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 16384 },
+        "audio": { "type": "boolean" },
+        "seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "fps": { "type": "number", "exclusiveMinimum": 0 },
+        "codec": { "type": "string" },
+        "audioCodec": { "type": "string" },
+        "source": { "type": "string" },
+        "page": { "type": "string", "pattern": "^https?://" },
+        "design": { "$ref": "#/$defs/design" }
+      },
+      "dependentRequired": { "design": ["etag"] }
+    },
+    "design": {
+      "type": "object",
+      "required": ["layout", "foreground", "accent", "shade", "fit", "mode"],
+      "properties": {
+        "layout": { "enum": ["left", "right", "bottom-left", "bottom-right"] },
+        "foreground": { "enum": ["#FFFFFF", "#161C2C"] },
+        "accent": { "type": "string", "pattern": "^#[a-fA-F0-9]{6}$" },
+        "shade": { "type": "integer", "minimum": 0, "maximum": 90 },
+        "fit": { "enum": ["cover", "contain", "paper"] },
+        "mode": { "enum": ["auto", "manual"] },
+        "desktopScale": { "type": "integer", "minimum": 70, "maximum": 100 },
+        "tone": { "type": "integer", "minimum": 20, "maximum": 100 }
+      }
+    }
+  }
+}
