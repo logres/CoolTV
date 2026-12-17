@@ -9,33 +9,33 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 
 public class DockHistoryTest {
-    @Test public void favoritesLeadThenRecentThenConfiguredFallback() {
+    @Test public void pinsLeadInUserOrderThenRecentThenConfiguredFallback() {
         List<String> chosen = DockHistory.choose(
                 Arrays.asList("files", "moonlight", "settings", "video", "music"),
-                new HashSet<>(Arrays.asList("video", "files")),
+                Arrays.asList("video", "files"),
                 Arrays.asList("moonlight", "files", "music"),
                 Arrays.asList("settings", "video", "files", "moonlight"), 4);
 
-        assertEquals(Arrays.asList("files", "video", "moonlight", "music"), chosen);
+        assertEquals(Arrays.asList("video", "files", "moonlight", "music"), chosen);
     }
 
-    @Test public void relaunchPromotesANonStarAheadOfPreviouslySavedPlaces() {
+    @Test public void relaunchPromotesAnUnpinnedAppAheadOfPreviouslySavedPlaces() {
         List<String> available = Arrays.asList("video", "music", "files", "game", "tv", "settings");
-        HashSet<String> stars = new HashSet<>(Arrays.asList("music", "video"));
+        List<String> pins = Arrays.asList("video", "music");
         List<String> old = Arrays.asList("files", "music", "game", "tv");
         List<String> next = DockHistory.afterLaunch(old, "tv");
         assertEquals(Arrays.asList("video", "music", "tv", "files"),
-                DockHistory.choose(available, stars, next, available, 4));
+                DockHistory.choose(available, pins, next, available, 4));
         assertEquals(Arrays.asList("video", "music", "tv", "files"),
-                DockHistory.choose(available, stars, DockHistory.afterLaunch(next, "music"), available, 4));
+                DockHistory.choose(available, pins, DockHistory.afterLaunch(next, "music"), available, 4));
         assertEquals(Arrays.asList("tv", "files", "music", "game"),
-                DockHistory.choose(available, new HashSet<>(), next, available, 4));
+                DockHistory.choose(available, java.util.Collections.emptyList(), next, available, 4));
         assertEquals(Arrays.asList("files", "music", "game", "tv"), old);
     }
 
-    @Test public void aFullStarRowNeverShiftsWhenOpeningAnotherApp() {
+    @Test public void aFullPinnedRowNeverShiftsWhenOpeningAnotherApp() {
         List<String> available = Arrays.asList("video", "music", "files", "game", "tv");
-        assertEquals(available.subList(0,4), DockHistory.choose(available,new HashSet<>(available),
+        assertEquals(available.subList(0,4), DockHistory.choose(available,available.subList(0,4),
                 Arrays.asList("tv","video"),available,4));
         List<String> history = new java.util.ArrayList<>();
         for (int i=0; i<40; i++) history=DockHistory.afterLaunch(history,"app"+i);
@@ -43,9 +43,15 @@ public class DockHistoryTest {
         assertEquals("app8",history.get(31));
     }
 
+    @Test public void frequentCountsRepeatsAndBreaksTiesByRecency() {
+        assertEquals(Arrays.asList("c","a","b"),DockHistory.frequent(
+                Arrays.asList("a","b","c","x","x","c","b","a","d","c"),
+                new HashSet<>(Arrays.asList("a","b","c","d"))));
+    }
+
     @Test public void ignoresMissingAndDuplicatePackages() {
         List<String> chosen = DockHistory.choose(
-                Arrays.asList("a", "b", "c"), new HashSet<>(Arrays.asList("missing", "b")),
+                Arrays.asList("a", "b", "c"), Arrays.asList("missing", "b"),
                 Arrays.asList("missing", "b", "a", "a"), Arrays.asList("c"), 4);
 
         assertEquals(Arrays.asList("b", "a", "c"), chosen);

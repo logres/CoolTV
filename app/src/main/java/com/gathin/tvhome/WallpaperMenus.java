@@ -49,9 +49,8 @@ final class WallpaperMenus {
                 link("network","网络"),link("gear","电视设置")));
     }
 
-    static WallpaperMenu desktop(boolean reorder,String remote,boolean sidebar) {
+    static WallpaperMenu desktop(String remote,boolean sidebar) {
         List<Row> rows=new ArrayList<>();
-        if(reorder)rows.add(link("order","应用排序"));
         rows.add(link("remote","菜单键",remote));
         rows.add(link("layout","快捷侧栏",sidebar?"跨应用":"仅桌面"));
         rows.add(link("filters","高级"));

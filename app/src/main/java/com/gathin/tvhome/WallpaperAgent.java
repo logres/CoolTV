@@ -46,11 +46,11 @@ final class WallpaperAgent {
     }
 
     private static JSONObject dock(Context app) {
-        java.util.Set<String> stars=DockHistory.favorites(app);
+        List<String> pins=DockHistory.pins(app);
         List<String> recent=DockHistory.recent(app);
         JSONArray slots=new JSONArray();
         for (AppAdapter.Entry entry:AppAdapter.currentDock(app)) {
-            String reason=stars.contains(entry.pkg)?"star":recent.contains(entry.pkg)?"recent":"fallback";
+            String reason=pins.contains(entry.pkg)?"pinned":recent.contains(entry.pkg)?"recent":"fallback";
             slots.put(object("label",BuiltinAppIcons.friendlyName(entry.pkg,entry.label),
                     "package",entry.pkg,"reason",reason));
         }

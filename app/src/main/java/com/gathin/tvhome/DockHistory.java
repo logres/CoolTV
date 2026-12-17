@@ -5,51 +5,90 @@ import android.content.SharedPreferences;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-/** Shared favorite and launch-history state used to build the four app slots in the Home dock. */
+/** Ordered home pins, launch recency and the small on-device frequency window. */
 final class DockHistory {
+    static final int SLOTS = 4;
     static final String PREFS = "all_apps";
-    static final String FAVORITES = "favorites";
-    private static final String RECENT = "recent_apps";
-    private static final String REVISION = "dock_revision";
-    private static final int HISTORY_LIMIT = 32;
+    private static final String LEGACY = "favorites", PINS = "pinned_apps";
+    private static final String RECENT = "recent_apps", USES = "launch_window", REVISION = "dock_revision";
+    private static final int HISTORY_LIMIT = 32, WINDOW = 64;
 
-    private DockHistory() { }
+    private DockHistory() {}
 
-    static Set<String> favorites(Context context) {
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getStringSet(FAVORITES, Collections.emptySet());
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    static List<String> recent(Context context) {
-        String saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(RECENT, "");
+    private static List<String> read(SharedPreferences prefs, String key) {
         List<String> result = new ArrayList<>();
-        if (saved.isEmpty()) return result;
-        for (String pkg : saved.split("\\n")) if (!pkg.isEmpty() && !result.contains(pkg)) result.add(pkg);
+        for (String pkg : prefs.getString(key, "").split("\n")) if (!pkg.isEmpty()) result.add(pkg);
         return result;
     }
 
-    static long revision(Context context) {
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(REVISION, 0);
+    static List<String> pins(Context context) {
+        SharedPreferences p = prefs(context);
+        if (p.contains(PINS)) return read(p, PINS);
+        return new ArrayList<>(p.getStringSet(LEGACY, Collections.emptySet()));
     }
 
-    static void saveFavorites(Context context, Set<String> favorites) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        prefs.edit().putStringSet(FAVORITES, new HashSet<>(favorites))
-                .putLong(REVISION, prefs.getLong(REVISION, 0) + 1).apply();
+    /** Legacy stars had no order. Preserve the exact visible order supplied by the 1.2 adapter. */
+    static List<String> orderedPins(Context context, List<String> available, boolean migrate) {
+        SharedPreferences p = prefs(context);
+        if (p.contains(PINS)) return pins(context);
+        Set<String> old = p.getStringSet(LEGACY, Collections.emptySet());
+        List<String> ordered = new ArrayList<>();
+        for (String pkg : available) if (old.contains(pkg) && ordered.size()<SLOTS) ordered.add(pkg);
+        if (migrate && (old.isEmpty() || !ordered.isEmpty())) savePins(context,ordered);
+        return ordered;
     }
 
-    /** Records only launches which Android accepted, newest first. */
+    static void savePins(Context context, List<String> pins) {
+        if (pins.size()>SLOTS || new HashSet<>(pins).size()!=pins.size()) throw new IllegalArgumentException();
+        SharedPreferences p = prefs(context);
+        p.edit().putString(PINS,String.join("\n",pins)).remove(LEGACY)
+                .putLong(REVISION,revision(context)+1).apply();
+    }
+
+    static List<String> recent(Context context) { return read(prefs(context),RECENT); }
+    static long revision(Context context) { return prefs(context).getLong(REVISION, 0); }
+
+    /** Every successful launch counts. Reopening the first app need not rebuild Home. */
     static void record(Context context, String pkg) {
-        List<String> previous = recent(context);
-        if (!previous.isEmpty() && previous.get(0).equals(pkg)) return;
-        List<String> history = afterLaunch(previous, pkg);
-        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        prefs.edit().putString(RECENT, android.text.TextUtils.join("\n", history))
-                .putLong(REVISION, prefs.getLong(REVISION, 0) + 1).apply();
+        SharedPreferences p = prefs(context);
+        List<String> window = read(p, USES);
+        window.add(0, pkg);
+        if (window.size()>WINDOW) window.subList(WINDOW,window.size()).clear();
+        SharedPreferences.Editor edit = p.edit().putString(USES,String.join("\n",window));
+        List<String> old = recent(context);
+        if (old.isEmpty() || !old.get(0).equals(pkg)) {
+            edit.putString(RECENT,String.join("\n",afterLaunch(old,pkg)))
+                    .putLong(REVISION,revision(context)+1);
+        }
+        edit.apply();
+    }
+
+    static List<String> frequent(Context context, Set<String> installed) {
+        return frequent(read(prefs(context), USES), installed);
+    }
+
+    /** Stable ties by last launch. Do not infer frequency from the old de-duplicated history. */
+    static List<String> frequent(List<String> newestFirst, Set<String> installed) {
+        Map<String,Integer> count = new HashMap<>();
+        List<String> result = new ArrayList<>();
+        for (String pkg : newestFirst) {
+            if (!installed.contains(pkg)) continue;
+            if (!count.containsKey(pkg)) result.add(pkg);
+            count.put(pkg, count.getOrDefault(pkg,0)+1);
+        }
+        result.removeIf(pkg -> count.get(pkg)<2);
+        result.sort((a,b) -> Integer.compare(count.get(b),count.get(a)));
+        return result.subList(0,Math.min(10,result.size()));
     }
 
     static List<String> afterLaunch(List<String> previous, String pkg) {
@@ -62,23 +101,16 @@ final class DockHistory {
         return history;
     }
 
-    /**
-     * The adapter supplies saved order then label order for stars.
-     * Favorites win, recent launches fill remaining places, and the configured dock remains the cold-start fallback.
-     */
-    static List<String> choose(List<String> availableInFavoriteOrder, Set<String> favorites,
+    static List<String> choose(List<String> available, List<String> pins,
                                List<String> recent, List<String> fallback, int limit) {
-        Set<String> available = new HashSet<>(availableInFavoriteOrder);
+        Set<String> remaining = new HashSet<>(available);
         List<String> result = new ArrayList<>();
-        for (String pkg : availableInFavoriteOrder) {
-            if (favorites.contains(pkg)) add(result, available, pkg, limit);
+        for (List<String> group : java.util.Arrays.asList(pins,recent,fallback)) {
+            for (String pkg : group) {
+                if (result.size() >= limit) return result;
+                if (remaining.remove(pkg)) result.add(pkg);
+            }
         }
-        for (String pkg : recent) add(result, available, pkg, limit);
-        for (String pkg : fallback) add(result, available, pkg, limit);
         return result;
-    }
-
-    private static void add(List<String> result, Set<String> available, String pkg, int limit) {
-        if (result.size() < limit && available.contains(pkg) && !result.contains(pkg)) result.add(pkg);
     }
 }

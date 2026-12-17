@@ -12,7 +12,6 @@ import android.widget.Toast;
 
 /** Remote-friendly settings owned by the launcher; system settings stay one row away. */
 public final class LauncherSettingsActivity extends Activity {
-    static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
     static final String MENU_SHORT_PRESS_KEY = "remote_menu_short_press";
     static final int MENU_DEFAULT = 0;
     static final int MENU_WALLPAPER_LIBRARY = 1;
@@ -48,14 +47,8 @@ public final class LauncherSettingsActivity extends Activity {
 
     private void mainPage() {
         int remote=menuAction();
-        rootPage=WallpaperMenus.desktop(true,MENU_ACTIONS[remote],SidebarService.running());
-        IntConsumer action=which -> {
-            if(which==0) {
-                setResult(RESULT_OK,new Intent().putExtra(EXTRA_REORDER,true));
-                finish();
-                return;
-            }
-            int option=which-1;
+        rootPage=WallpaperMenus.desktop(MENU_ACTIONS[remote],SidebarService.running());
+        IntConsumer action=option -> {
             if(option==0) {
                 choose("菜单键短按","remote",MENU_ACTIONS,remote,index ->
                         choices.edit().putInt(MENU_SHORT_PRESS_KEY,index).apply(),this::mainPage);

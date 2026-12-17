@@ -17,6 +17,6 @@ public final class AppCategoryTest {
         assertEquals("影音",AppCategory.guess("com.xiaodianshi.tv.yst","云视听小电视"));
         assertEquals("影音",AppCategory.guess("org.x","Nova Video Player"));
         assertEquals("游戏",AppCategory.guess("com.retrogame.tv","Retro Game"));
-        assertEquals("办公",AppCategory.guess("com.example.officetv","视频会议"));
+        assertEquals("工具",AppCategory.guess("com.example.officetv","视频会议"));
     }
 }

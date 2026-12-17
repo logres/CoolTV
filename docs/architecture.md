@@ -18,7 +18,7 @@
 
 ## 应用与壁纸的边界
 
-[DockHistory](../app/src/main/java/com/gathin/tvhome/DockHistory.java) 保存星标和最近从桌面或应用列表打开的 32 个不同包名。首页最多四个应用，星标在前，其他按最近打开时间倒序。历史手排记录用于星标排序和空位补充。`tv dock` 调用与桌面相同的选择逻辑，跳过图标加载。
+[DockHistory](../app/src/main/java/com/gathin/tvhome/DockHistory.java) 保留最多 4 个有序固定项、32 个最近使用的不同包名，以及最近 64 次成功启动的包名。固定项靠前，最近使用依次补位。首次升级按原桌面顺序迁移可见星标，旧手排记录继续用于补位。桌面与全部应用共用 [AppActionMenu](../app/src/main/java/com/gathin/tvhome/AppActionMenu.java)。`tv dock` 调用与桌面相同的选择逻辑，跳过图标加载。
 
 [PosterIcon](../app/src/main/java/com/gathin/tvhome/PosterIcon.java) 按包名依次查本地图标包、启用的 OSS 图标、内置图形和应用自身图标。图标包与 OSS 图标保存在两份缓存里，和作品 ID 无关。壁纸配置只控制布局和视觉效果。
 

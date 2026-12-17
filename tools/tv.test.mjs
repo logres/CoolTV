@@ -87,7 +87,7 @@ test('写命令预演不会启动 ADB，参数错误会在设备调用前返回'
 });
 
 test('dock reads only visible positions and their sources', async () => {
-  const slots = [{ label: '示例', package: 'org.cool.demo', reason: 'star' }];
+  const slots = [{ label: '示例', package: 'org.cool.demo', reason: 'pinned' }];
   const client = agentCalls(() => ({ ok: true, slots }));
   assert.deepEqual((await runTv(['dock', ...options], client)).slots, slots);
   assert.deepEqual(client.requests, [{ op: 'dock' }]);

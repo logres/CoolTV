@@ -18,7 +18,7 @@ description: Manage CoolTV on Android TV. Use for organizing local wallpapers, g
 ## 用户说「直接帮我上电视」
 
 1. 确认本机有 Android SDK Platform-Tools，执行 `node tools/cooltv.mjs tv devices --json`。按已授权目标匹配状态为 `device` 的设备。多台且有歧义时让用户指定。后续每条命令显式传 `--serial SERIAL`。不要扫描局域网或替用户批准调试。
-2. 用 `tv status` 读取 `paired`、`active`、`presets`、`busy` 和最近任务，用 `tv list` 读取 `source`、`scope`、`id`、`variant`。需要看桌面应用时执行 `tv dock --serial SERIAL --json`，`star` 优先，其余按最近从 CoolTV 打开的时间排列，最后是补位。`active` 和 `last` 在尚未选择或没有任务时可能省略。已安装应用可从后台响应，除非需要打开桌面，不抢占画面。
+2. 用 `tv status` 读取 `paired`、`active`、`presets`、`busy` 和最近任务，用 `tv list` 读取 `source`、`scope`、`id`、`variant`。需要看桌面应用时执行 `tv dock --serial SERIAL --json`，1.3 起 `pinned` 为手动固定项，其余依次是 `recent` 最近使用和 `fallback` 补位。1.2 会返回 `star`。在桌面或「全部应用」长按确定可调整固定项，「常用」自动统计启动次数。`active` 和 `last` 在尚未选择或没有任务时可能省略。已安装应用可从后台响应，除非需要打开桌面，不抢占画面。
 3. 全新安装或出现 `next=open` 时，确认可以切换画面，运行 `tv open --serial SERIAL --apply`。安装必须已获授权，使用指定设备和核对过的 APK。不要卸载旧应用、清数据或更改默认桌面来解决签名冲突。
 4. 先检查图库，再执行需要的命令。下面是从推送到选定视频的完整示例，替换目录和序列号。若壁纸已在电视上，直接使用 `tv list` 返回的标识。
 

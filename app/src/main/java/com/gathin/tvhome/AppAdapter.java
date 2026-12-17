@@ -138,7 +138,6 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** The focus zoom may overshoot (config.xml, focus_overshoot). */
     private final boolean focusOvershoot;
     /** Hold OK opens the activity's tile menu (config.xml, tile_menu); false opens App info, as before. */
-    private final boolean tileMenu;
     /** Tile names and bundled banners that replace the app's own (config.xml, app_labels and app_banners). */
     private final Map<String, String> appLabels, appBanners;
     private final List<Entry> items = new ArrayList<>();
@@ -158,7 +157,6 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.focusOvershoot = cfg.focusOvershoot;
         this.dockRow = cfg.dockRow;
         this.restNameAlpha = cfg.alwaysShowNames ? 0.75f : 0f;
-        this.tileMenu = cfg.tileMenu;
         this.appLabels = cfg.appLabels;
         this.appBanners = cfg.appBanners;
         // Tiles keep their identity across reload(), so a focused tile stays on its app instead of
@@ -199,11 +197,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         for (ResolveInfo ri : found) if (ri.activityInfo != null) tvPackages.add(ri.activityInfo.packageName);
         leanbackPackages = tvPackages;
         Set<String> added = new HashSet<>(LibraryApps.load(ctx));
-        Set<String> stars = DockHistory.favorites(ctx);
+        List<String> pins = DockHistory.pins(ctx);
         List<String> history = DockHistory.recent(ctx);
-        added.addAll(stars);
+        added.addAll(pins);
         added.addAll(history);
-        Set<String> removed = LibraryApps.loadRemoved(ctx);
+        Set<String> removed = new HashSet<>(LibraryApps.loadRemoved(ctx));
+        removed.removeAll(pins);
         if (!added.isEmpty()) {
             Set<String> seen = new HashSet<>(tvPackages);
             for (ResolveInfo ri : pm.queryIntentActivities(
@@ -240,7 +239,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
             return a.label.compareToIgnoreCase(b.label);
         });
-        // Manual order is a tie-breaker among stars and a fallback for spare positions.
+        // Manual order seeds the migration once and fills spare positions thereafter.
         // Sorting the combined result by previous rank would undo most-recent-first.
         List<Entry> available = new ArrayList<>(fresh);
         available.sort((a, b) -> {
@@ -260,7 +259,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         fallback.addAll(favourites);
         if (fillDock) fallback.addAll(availablePackages);
         int limit = dockSlotCount();
-        List<String> dockPackages = DockHistory.choose(availablePackages, stars, history, fallback, limit);
+        pins = DockHistory.orderedPins(ctx, availablePackages, artwork != null);
+        List<String> dockPackages = DockHistory.choose(availablePackages, pins, history, fallback, limit);
         List<Entry> displayed = new ArrayList<>();
         for (String pkg : dockPackages) displayed.add(byPackage.get(pkg));
         if (artwork == null) return displayed;
@@ -450,17 +450,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         h.card.setOnClickListener(v -> launch(e));
         h.card.setOnLongClickListener(v -> {
-            if (tileMenu) {
-                int pos = h.getBindingAdapterPosition();
-                if (pos != RecyclerView.NO_POSITION) listener.onTileLongPress(pos, v);
-                return true;
-            }
-            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + e.pkg));
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            try {
-                ctx.startActivity(i);
-            } catch (ActivityNotFoundException ignored) {
-            }
+            int pos = h.getBindingAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION) listener.onTileLongPress(pos, v);
             return true;
         });
     }
@@ -584,7 +575,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     int dockSlotCount() {
-        return Math.min(4, dockSize);
+        return Math.min(DockHistory.SLOTS, dockSize);
     }
 
     /** Number of Dock shortcuts currently on Home. */

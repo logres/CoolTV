@@ -135,7 +135,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if(posterHome!=null) posterHome.showQuickPanel(visible);
     }
 
-    boolean allowsQuickPanel() { return !reordering && posterPicker == null && posterChannels == null && !dockEditing; }
+    boolean allowsQuickPanel() { return !reordering && posterPicker == null && posterChannels == null && settingsControls == null; }
     private PosterLayoutView posterPicker;
     private int posterCommand, fullCommand;
     private boolean agentPlaybackResumed;
@@ -197,8 +197,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         restartIdleClock();
     }
     private final Runnable showIdleClock = () -> startActivity(new Intent(this, ClockActivity.class));
-    /** The app library is on (config.xml, app_library): only then can the tile menu take an app off Home. */
-    private boolean appLibraryEnabled;
     private AppAdapter adapter;
     private RecyclerView grid;
     private FrameLayout root;
@@ -252,9 +250,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean dockRow;
     /** The highlight springs past its target (config.xml, focus_overshoot); false goes straight there. */
     private boolean focusOvershoot;
-    /** The tiles have loaded, so a reorder request from settings can start. */
-    private boolean tilesReady;
-    private boolean settingsRecreationPending;
     /** Between onStop and onStart: Home was fully covered by an app, not just by the translucent quick panel. */
     private boolean stopped;
     /** Between onStart and onStop: Home is (at least partly) on screen. */
@@ -284,12 +279,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private List<String> dockApps;
     /** fill_dock false: the dock can have empty slots, which reorder mode leaves out and restores afterwards. */
     private boolean fillDockLeavesSlots;
-    /** Edit-dock mode (Settings menu): a reorder session that swaps one chosen app into one dock place. */
-    private boolean dockEditing;
-    /** Dock place being changed in edit-dock mode, or -1 while the place is still being chosen. */
-    private int dockEditSlot = -1;
-    /** Tile menu's "Add to dock": the app waiting for a dock place in edit-dock mode, or null. */
-    private String dockEditAppKey;
     private AppLibraryDialog appLibrary;
     private boolean libraryFocusPending;
     private RecyclerView.OnScrollListener pendingFocusScroll;
@@ -340,7 +329,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         dockRow = cfg.dockRow;
         focusOvershoot = cfg.focusOvershoot;
         idleClockMs = cfg.homeIdleClockMinutes * MINUTE_MS;
-        appLibraryEnabled = cfg.appLibrary;
         root = findViewById(R.id.root);
         root.setBackgroundColor(cfg.backgroundColor);
         // root fills the window with an opaque colour (Config keeps background_color opaque), so the window's own
@@ -813,17 +801,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
         TileRefresh.Action refresh = tileRefresh.onResume(packagesChangedSinceRebuild());
         if (dockRevision != DockHistory.revision(this)) {
-            // A launch or a star change can reorder the four dock apps while Home is covered.
-            tilesReady = false;
+            // A launch or a pin change can reorder the four dock apps while Home is covered.
             reloadApps(true);
         } else switch (refresh) {
             case REBUILD:
-                tilesReady = false;
                 reloadApps(true);
                 break;
             case REFOCUS:
                 // The same tiles: only the focus goes back, as after a rebuild, without replaying the entrance.
-                tilesReady = false;
                 reloadApps(true, false, false);
                 break;
             default:
@@ -879,21 +864,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return;
         }
         if (requestCode == LAUNCHER_SETTINGS_REQUEST && resultCode == RESULT_OK) {
-            if (data != null && data.getBooleanExtra(LauncherSettingsActivity.EXTRA_REORDER, false)) {
-                getIntent().putExtra(LauncherSettingsActivity.EXTRA_REORDER, true);
-            }
-            // The old activity must not consume the pending action while recreation is queued.
-            settingsRecreationPending = true;
-            // Reload saved layout choices before entering the existing Home reorder mode.
             recreate();
         }
-    }
-
-    private void startPendingSettingsReorder() {
-        if (settingsRecreationPending || !tilesReady || !hasWindowFocus() || isFinishing()
-                || !getIntent().getBooleanExtra(LauncherSettingsActivity.EXTRA_REORDER, false)) return;
-        getIntent().removeExtra(LauncherSettingsActivity.EXTRA_REORDER);
-        toggleReorder();
     }
 
     /** Rebuilds the tiles, then puts focus back where it was. */
@@ -943,8 +915,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             lastFocused = Math.max(0, Math.min(pos >= 0 ? pos : returnSlot, adapter.appCount() - 1));
             lastFocusedKey = adapter.keyAt(lastFocused);
             if (pos < 0) hideDockGlow();
-            tilesReady = true;
-            startPendingSettingsReorder();
         }
     }
 
@@ -984,8 +954,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             int pos = adapter.positionOf(returnKey);
             if (returnToLibrary || libraryFocusPending) focusLibrary();
             else focusTile(pos >= 0 ? pos : returnSlot);
-            tilesReady = true;
-            startPendingSettingsReorder();
         });
     }
 
@@ -1075,7 +1043,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             cancelLocalMenu();
         }
         if (hasFocus) {
-            startPendingSettingsReorder();
             if (libraryFocusPending && appLibrary == null) focusLibrary();
         }
     }
@@ -1163,7 +1130,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private boolean canCustomizeMenuShortPress() {
-        return hasWindowFocus() && !isFinishing() && !reordering && !dockEditing
+        return hasWindowFocus() && !isFinishing() && !reordering
                 && settingsControls == null && posterChannels == null && homeQuickPanel == null
                 && !wallpaperOnly && appLibrary == null
                 && (openPopup == null || !openPopup.isShowing());
@@ -1285,7 +1252,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (!posterHome.hasFocus()) posterHome.restore();
         }
         if (!reordering) return super.dispatchKeyEvent(event);
-        if (dockEditing) return dispatchDockEdit(event);
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         int code = event.getKeyCode();
         boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
@@ -1334,128 +1300,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return grid.getChildAdapterPosition((View) f.getParent());
     }
 
-    /** The reorder button: turns the mode on (focus goes back to the last tile), or off again. */
-    private void toggleReorder() {
-        if (reordering) {
-            endReorder();
-            return;
-        }
-        if (!beginReorder()) return;
-        focusTile(Math.max(0, Math.min(lastFocused, adapter.movableCount() - 1)));
-        Toast.makeText(this, R.string.reorder_hint, Toast.LENGTH_LONG).show();
-    }
-
-    /** The start shared by reorder and edit-dock mode. False when there is nothing to move. */
-    private boolean beginReorder() {
-        adapter.setReordering(true);
-        adapter.reload();
-        if (adapter.movableCount() == 0 && !adapter.isLibraryAt(0)) {
-            adapter.setReordering(false);
-            adapter.reload();
-            return false;
-        }
-        dockInSession = new HashSet<>();
-        for (int i = 0; i < adapter.dockFilled(); i++) dockInSession.add(adapter.keyAt(i));
-        dockAtStart = new HashSet<>(dockInSession);
-        reordering = true;
-        posterHome.setVisibility(View.INVISIBLE);
-        findViewById(R.id.appOrderPanel).setVisibility(View.VISIBLE);
-        orderAtStart = adapter.movableKeys();
-        glass.setAccent(REORDER_ACCENT);
-        return true;
-    }
-
-    /**
-     * Keys in edit-dock mode. First OK on a dock tile chooses that place (the other dock tiles dim) and focus moves
-     * to the grid; then OK on any tile swaps that app into the place, saves the order and ends the mode. Back goes
-     * one step back: from choosing the app to choosing the place, and from there out of the mode.
-     */
-    private boolean dispatchDockEdit(KeyEvent event) {
-        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
-        int code = event.getKeyCode();
-        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
-                || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
-        boolean back = code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE;
-        if (back) {
-            if (!down) {
-                if (dockEditAppKey != null) {
-                    endReorder();   // "Add to dock" cancelled before a place was chosen
-                } else if (dockEditSlot >= 0) {
-                    int slot = dockEditSlot;
-                    dockEditSlot = -1;
-                    dimOthers();
-                    focusTile(slot);
-                } else {
-                    endReorder();
-                }
-            }
-            return true;
-        }
-        int pos = focusedTilePosition();
-        if (ok && pos >= 0) {
-            if (!down) {
-                int n = adapter.movableCount();
-                if (dockEditAppKey != null) {
-                    if (pos < Math.min(adapter.dockSlotCount(), n)) {
-                        int from = adapter.positionOf(dockEditAppKey);
-                        if (from >= 0) swapIntoDock(pos, from);
-                        else endReorder();
-                    }
-                } else if (dockEditSlot < 0) {
-                    if (pos < Math.min(adapter.dockSlotCount(), n)) {
-                        dockEditSlot = pos;
-                        dimOthers();
-                        focusTile(Math.min(adapter.dockSlotCount(), n - 1));
-                        Toast.makeText(this, R.string.dock_edit_pick_app, Toast.LENGTH_LONG).show();
-                    }
-                } else if (pos < n) {
-                    swapIntoDock(dockEditSlot, pos);
-                }
-            }
-            return true;   // never opens the app while editing
-        }
-        return super.dispatchKeyEvent(event);   // arrows navigate as usual
-    }
-
-    /**
-     * Edit-dock mode started from the tile menu. A dock app: its place is already chosen, so focus goes to the grid
-     * for the app to put there. A grid app: it is already chosen, so focus goes to the dock for the place.
-     */
-    private void startDockEditFor(String key, boolean inDock) {
-        if (reordering) endReorder();
-        if (!beginReorder()) return;
-        dockEditing = true;
-        int pos = adapter.positionOf(key);   // beginReorder can rebuild the tiles
-        int n = adapter.movableCount();
-        if (pos < 0) {
-            endReorder();
-        } else if (inDock) {
-            dockEditSlot = pos;
-            dimOthers();
-            focusTile(Math.min(adapter.dockSlotCount(), n - 1));
-            Toast.makeText(this, R.string.dock_edit_pick_app, Toast.LENGTH_LONG).show();
-        } else {
-            dockEditAppKey = key;
-            focusTile(0);
-            Toast.makeText(this, R.string.dock_edit_pick_place, Toast.LENGTH_LONG).show();
-        }
-    }
-
-    /** Puts the app at pos into dock place slot, and the app that was there where the chosen one was; then saves. */
-    private void swapIntoDock(int slot, int pos) {
-        String slotKey = adapter.keyAt(slot);
-        if (pos != slot) {
-            keepScroll(() -> {
-                adapter.move(pos, slot);
-                adapter.move(adapter.positionOf(slotKey), pos);
-            });
-            dockInSession.add(adapter.keyAt(slot));
-            if (pos >= adapter.dockSlotCount()) dockInSession.remove(slotKey);
-        }
-        endReorder();
-        refocusAfterLayout(slot);
-    }
-
     private void pickUp(int pos) {
         if (pos >= adapter.movableCount()) return;   // the "Default home" tile stays put
         movingKey = adapter.keyAt(pos);
@@ -1476,21 +1320,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
-    /** A tile's alpha: dim unless it is the carried one, or, in edit-dock mode, a dock tile other than the chosen place. */
+    /** A tile's alpha: dim unless it is the carried one. */
     private float tileAlpha(int pos) {
         if (movingKey != null) {
             return pos != RecyclerView.NO_POSITION && movingKey.equals(adapter.keyAt(pos)) ? 1f : 0.45f;
         }
-        if (dockEditSlot >= 0 && pos >= 0 && pos < adapter.dockSlotCount() && pos != dockEditSlot) return 0.45f;
         return 1f;
     }
 
     /** Ends the mode and saves the order if it changed since the mode started. */
     private void endReorder() {
         if (!reordering) return;
-        dockEditing = false;
-        dockEditSlot = -1;
-        dockEditAppKey = null;
         drop();
         reordering = false;
         adapter.setReordering(false);
@@ -2237,87 +2077,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- launcher settings and application menu ---------------------------------------------------
 
-    /**
-     * Hold OK on a tile: a glass menu next to it. Move starts reorder mode with this tile already picked up;
-     * Remove from Home takes the shortcut off (only with the app library on, where one press adds it back);
-     * App info opens the TV's page for the app, which is what holding OK used to do.
-     */
-    @Override
-    public void onTileLongPress(int position, View card) {
-        if (reordering) return;
-        String key = adapter.keyAt(position);
-        String pkg = adapter.packageAt(position);
-        // Empty dock slots and the Default-home tile carry the launcher's own package: no menu for them.
-        if (key == null || pkg == null || pkg.equals(getPackageName())) return;
-        View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
-        LinearLayout rows = panel.findViewById(R.id.rows);
-        PopupWindow popup = glassPopup(panel, (int) (200 * density));
-        if (dockRow && position < adapter.movableCount()) {
-            boolean inDock = position < adapter.dockSlotCount();
-            addSettingsMenuRow(rows, popup, inDock ? R.string.tile_replace_in_dock : R.string.tile_add_to_dock,
-                    () -> startDockEditFor(key, inDock));
-        }
-        if (position < adapter.movableCount()) addSettingsMenuRow(rows, popup, R.string.tile_move, () -> {
-            if (!beginReorder()) return;
-            int at = adapter.positionOf(key);   // beginReorder can rebuild the tiles
-            if (at < 0) return;
-            focusTile(at);
-            pickUp(at);
-            Toast.makeText(this, R.string.reorder_hint, Toast.LENGTH_LONG).show();
-        });
-        if (appLibraryEnabled) addSettingsMenuRow(rows, popup, R.string.library_remove_shortcut, () -> {
-            if (LibraryApps.save(this, pkg, false)) reloadApps(false);
-            else Toast.makeText(this, R.string.library_save_failed, Toast.LENGTH_LONG).show();
-        });
-        addSettingsMenuRow(rows, popup, R.string.library_app_info, () -> open(new Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))));
-        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
-        // Dock tiles sit near the bottom of the screen: open the menu above the tile when it would not fit below.
-        int[] at = new int[2];
-        card.getLocationInWindow(at);
-        int gap = (int) (10 * density), height = panel.getMeasuredHeight();
-        if (at[1] + card.getHeight() + gap + height <= root.getHeight()) {
-            dropIn(popup, panel, card, Gravity.START);
-        } else {
-            panel.setAlpha(0f);
-            panel.setPivotY(height);
-            panel.setScaleY(0.92f);
-            panel.setTranslationY(8 * density);
-            popup.showAtLocation(root, Gravity.NO_GRAVITY, at[0], Math.max(0, at[1] - gap - height));
-            panel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(220)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
-        }
-        rows.getChildAt(0).requestFocus();
+    @Override public void onTileLongPress(int position, View card) {
+        if (settingsControls!=null || isFinishing() || isDestroyed()) return;
+        String pkg=adapter.packageAt(position);
+        if (pkg==null || getPackageName().equals(pkg)) return;
+        String label=BuiltinAppIcons.friendlyName(pkg,adapter.labelAt(position));
+        int accent=posterHome==null ? PosterRibbon.SKY : posterHome.menuStyle().marker;
+        root.removeCallbacks(showIdleClock);
+        settingsControls=AppActionMenu.open(this,card,pkg,label,accent,
+                () -> { if (dockRevision!=DockHistory.revision(this)) reloadApps(false); },
+                () -> {
+                    settingsControls=null;
+                    if (posterHome!=null && !wallpaperOnly) posterHome.restore();
+                    restartIdleClock();
+                });
     }
-
-    private void addSettingsMenuRow(LinearLayout rows, PopupWindow popup, int title, Runnable action) {
-        View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
-        row.findViewById(R.id.icon).setVisibility(View.GONE);
-        row.findViewById(R.id.dot).setVisibility(View.GONE);
-        row.findViewById(R.id.status).setVisibility(View.GONE);
-        ((TextView) row.findViewById(R.id.title)).setText(title);
-        row.setOnClickListener(v -> {
-            popup.dismiss();
-            action.run();
-        });
-        // The OK-up after opening the menu must not activate its first row.
-        final boolean[] pressed = {false};
-        row.setOnKeyListener((v, code, event) -> {
-            if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER) return false;
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                if (event.getRepeatCount() == 0) pressed[0] = true;
-                return true;
-            }
-            boolean activate = pressed[0];
-            pressed[0] = false;
-            if (activate) {
-                popup.dismiss();
-                action.run();
-            }
-            return true;
-        });
-        rows.addView(row);
-    }
-
 }

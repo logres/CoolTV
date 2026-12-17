@@ -13,7 +13,7 @@ node tools/cooltv.mjs tv list --serial TV_SERIAL --json
 
 `devices` 显示本机 ADB 服务看到的设备。其余命令须明确指定 `--serial`，并选择状态为 `device` 的电视。默认使用 PATH 中的 `adb`、本机 ADB 端口 `5037` 和正式包 `io.github.logres.cooltv`。可分别通过 `--adb`、`--adb-server-port` 和 `--package io.github.logres.cooltv.debug` 选择本机的其他配置。
 
-`tv dock` 从后台读取最多四个应用位，依次返回显示名、包名和入选原因。`star` 是收藏，`recent` 是从 CoolTV 打开的应用，`fallback` 是手排或配置补位。命令不会启动应用，也不需要系统使用记录权限。
+`tv dock` 从后台读取最多四个应用位，依次返回显示名、包名和入选原因。`pinned` 对应固定项，`recent` 是从 CoolTV 打开的应用，`fallback` 是手排或配置补位。CLI 也能识别 1.2 设备返回的 `star`。命令不会启动应用，也不需要系统使用记录权限。
 
 ## 安装与首次打开
 

@@ -28,6 +28,14 @@ final class WallpaperSheet extends Dialog {
     WallpaperSheet(Activity activity, PosterStyle style) { this(activity,style,null); }
 
     WallpaperSheet(Activity activity, PosterStyle style, Dialog parent) {
+        this(activity,style,parent,style!=null && style.right,style==null ? PosterRibbon.SKY : style.marker);
+    }
+
+    WallpaperSheet(Activity activity, boolean right, int accent) {
+        this(activity,null,null,right,accent);
+    }
+
+    private WallpaperSheet(Activity activity, PosterStyle style, Dialog parent, boolean right, int accent) {
         super(activity,android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         Window w = getWindow();
@@ -42,7 +50,7 @@ final class WallpaperSheet extends Dialog {
         motion = parent == null && activity instanceof MainActivity ? ((MainActivity) activity).panelMotion
                 : activity instanceof WallpaperLibraryActivity ? ((WallpaperLibraryActivity) activity).panelMotion
                 : new EdgeMotion();
-        panel = new Panel(activity,style);
+        panel = new Panel(activity,right,accent);
         setContentView(panel);
     }
 
@@ -155,13 +163,12 @@ final class WallpaperSheet extends Dialog {
         final boolean right;
         String[] notes = new String[0];
 
-        Panel(Activity activity, PosterStyle style) {
+        Panel(Activity activity, boolean alignRight, int color) {
             super(activity);
             setWillNotDraw(false);
             setOnClickListener(v -> onBackPressed());
             pen = new PosterPaint(activity);
-            right = style != null && style.right;
-            int color = style == null ? PosterRibbon.SKY : style.marker;
+            right = alignRight;
             accent = Color.rgb(102+Color.red(color)*3/5,116+Color.green(color)/2,127+Color.blue(color)/2);
             returnKey = new View(activity);
             returnKey.setContentDescription("返回");

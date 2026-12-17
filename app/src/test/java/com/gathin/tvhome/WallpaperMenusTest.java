@@ -44,11 +44,11 @@ public class WallpaperMenusTest {
         WallpaperMenu menu=WallpaperMenus.gear();
         assertEquals(Arrays.asList("输入源","壁纸预设","桌面设置","网络","电视设置"),names(menu));
         assertTrue(menu.current().opens);
-        WallpaperMenu home=WallpaperMenus.desktop(true,"壁纸预设",true);
-        assertEquals(Arrays.asList("应用排序","菜单键","快捷侧栏","高级"),names(home));
-        assertEquals("壁纸预设",home.rows.get(1).value);
-        assertEquals("跨应用",home.rows.get(2).value);
-        assertEquals(Arrays.asList("菜单键","快捷侧栏","高级"),names(WallpaperMenus.desktop(false,"默认",false)));
+        WallpaperMenu home=WallpaperMenus.desktop("壁纸预设",true);
+        assertEquals(Arrays.asList("菜单键","快捷侧栏","高级"),names(home));
+        assertEquals("壁纸预设",home.rows.get(0).value);
+        assertEquals("跨应用",home.rows.get(1).value);
+        assertEquals(Arrays.asList("菜单键","快捷侧栏","高级"),names(WallpaperMenus.desktop("默认",false)));
         WallpaperMenu extra=WallpaperMenus.advanced(true,false);
         assertEquals(Arrays.asList("动画","增强效果","默认桌面","电视设置","恢复主题"),names(extra));
         assertEquals("开",extra.rows.get(0).value);

@@ -367,7 +367,7 @@ function display(options, data) {
     if (!data.devices.length) console.log('未找到 ADB 设备');
     for (const item of data.devices) console.log(`${item.serial}  ${item.state}${item.model ? '  ' + item.model : ''}`);
   } else if (options.command === 'dock') {
-    const reasons = { star: '星标', recent: '最近使用', fallback: '补位' };
+    const reasons = { pinned: '固定', star: '旧版星标', recent: '最近使用', fallback: '补位' };
     data.slots.forEach((slot, i) => console.log((i+1)+'  '+reasons[slot.reason]+'  '+JSON.stringify(slot.label)+'  '+slot.package));
   } else if (options.command === 'list') {
     for (const item of data.items) console.log(`${item.source}  ${item.id}  ${item.variant}  ${JSON.stringify(item.title)}  ${JSON.stringify(item.label)}`);
@@ -402,7 +402,7 @@ export async function runTv(argv, { adb = runAdb, delay = sleep } = {}) {
   else if (command === 'dock') {
     data = requireOk(await broadcast(options, { op: 'dock' }, adb));
     requireValue(Array.isArray(data.slots) && data.slots.length <= 4 && data.slots.every(slot =>
-      slot && ['star','recent','fallback'].includes(slot.reason) && typeof slot.label === 'string' &&
+      slot && ['pinned','star','recent','fallback'].includes(slot.reason) && typeof slot.label === 'string' &&
       typeof slot.package === 'string' && /^[a-zA-Z0-9_.]+$/.test(slot.package)), '无法读取桌面应用');
   }
   else if (command === 'list') data = await list(options, adb);

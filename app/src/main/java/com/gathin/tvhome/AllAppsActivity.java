@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -36,12 +37,7 @@ import java.util.Set;
 
 /** Full-screen, remote-friendly library for every launchable TV application. */
 public final class AllAppsActivity extends Activity {
-    private static final String PREFS = DockHistory.PREFS;
-    private static final String FAVORITES = DockHistory.FAVORITES;
-    private static final String CATEGORY_PREFIX = "category.";
-    private static final String[] TABS = {"全部", "收藏", "影音", "游戏", "办公", "工具"};
-    private static final String[] CATEGORIES = {"影音", "游戏", "办公", "工具"};
-
+    private static final String[] TABS = {"全部", "常用", "影音", "游戏", "工具"};
     private final List<AppEntry> apps = new ArrayList<>();
     private static final int COLUMNS = 5;
     private final List<LinearLayout> tabViews = new ArrayList<>();
@@ -53,7 +49,8 @@ public final class AllAppsActivity extends Activity {
         if (CloudIconSubscription.CHANGE.equals(key)) refreshIcons();
     };
     private CloudIconSubscription.Snapshot iconSnapshot;
-    private SharedPreferences prefs;
+    private WallpaperSheet actions;
+    private PosterPaint pen;
     private GridLayout grid;
     private TextView empty;
     private String selectedTab = "全部";
@@ -63,7 +60,7 @@ public final class AllAppsActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(10, 12, 17));
         getWindow().setNavigationBarColor(Color.rgb(10, 12, 17));
-        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        pen = new PosterPaint(this);
         buildUi();
     }
 
@@ -83,6 +80,15 @@ public final class AllAppsActivity extends Activity {
     @Override protected void onStop() {
         CloudIconSubscription.prefs(this).unregisterOnSharedPreferenceChangeListener(iconListener);
         super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        if (actions!=null) {
+            actions.setOnDismissListener(null);
+            actions.dismiss();
+            actions=null;
+        }
+        super.onDestroy();
     }
 
     private void buildUi() {
@@ -231,17 +237,23 @@ public final class AllAppsActivity extends Activity {
         visibleIcons.clear();
         scroll.scrollTo(0,0);
         iconSnapshot = CloudIconSubscription.snapshot(this);
-        Set<String> favorites = prefs.getStringSet(FAVORITES, Collections.emptySet());
+        List<String> pins = DockHistory.pins(this);
+        Map<String,AppEntry> installed = new LinkedHashMap<>();
         int[] counts = new int[TABS.length];
         for (AppEntry app : apps) {
-            boolean favorite = favorites.contains(app.pkg);
-            String category = categoryOf(app);
-            counts[0]++;
-            if (favorite) counts[1]++;
-            for (int i=2;i<TABS.length;i++) if (TABS[i].equals(category)) counts[i]++;
-            if (!("全部".equals(tab) || ("收藏".equals(tab) && favorite) || tab.equals(category))) continue;
+            installed.put(app.pkg,app);
+            app.category = AppCategory.current(this,app.pkg,app.label);
+            for (int i=2;i<TABS.length;i++) if (TABS[i].equals(app.category)) counts[i]++;
+        }
+        List<String> frequent=DockHistory.frequent(this,installed.keySet());
+        counts[0]=apps.size();
+        counts[1]=frequent.size();
+        boolean common="常用".equals(tab);
+        for (String pkg : common ? frequent : installed.keySet()) {
+            AppEntry app=installed.get(pkg);
+            if (!common && !"全部".equals(tab) && !tab.equals(app.category)) continue;
             if (app.pkg.equals(previous)) cursor=grid.getChildCount();
-            View card = createCard(app,favorite);
+            View card = createCard(app,pins.contains(app.pkg));
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             int mx=px(6), my=px(17);
             lp.width=px(262)-mx*2;
@@ -255,14 +267,24 @@ public final class AllAppsActivity extends Activity {
             v.setContentDescription(TABS[i]+" "+counts[i]);
             styleTab(v,v.hasFocus());
         }
-        empty.setText("收藏".equals(tab) ? "暂无收藏" : "暂无应用");
+        empty.setText(common ? "暂无常用应用" : "暂无应用");
         empty.setVisibility(grid.getChildCount()==0 ? View.VISIBLE : View.GONE);
         updatePosition();
         if (restore) enterGrid();
     }
 
-    private View createCard(AppEntry app, boolean favorite) {
-        LinearLayout card = new LinearLayout(this);
+    private View createCard(AppEntry app, boolean pinned) {
+        LinearLayout card = new LinearLayout(this) {
+            @Override protected void dispatchDraw(Canvas canvas) {
+                super.dispatchDraw(canvas);
+                if (!pinned) return;
+                canvas.save();
+                float scale=getWidth()/250f;
+                canvas.scale(scale,scale);
+                pen.icon(canvas,"pin",209,37,36,isFocused() ? PosterStyle.INK : Color.WHITE);
+                canvas.restore();
+            }
+        };
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         card.setPadding(px(14),px(12),px(11),px(5));
@@ -281,13 +303,12 @@ public final class AllAppsActivity extends Activity {
         card.addView(icon,new LinearLayout.LayoutParams(px(134),px(134)));
 
         String name=BuiltinAppIcons.friendlyName(app.pkg,app.label);
-        String value=(favorite ? "★ " : "") + name;
-        TextView label=text(value,32,Color.WHITE);
+        TextView label=text(name,32,Color.WHITE);
         label.setGravity(Gravity.CENTER);
         label.setMaxLines(2);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         label.setAutoSizeTextTypeUniformWithConfiguration(px(28),px(33),1,android.util.TypedValue.COMPLEX_UNIT_PX);
-        card.setContentDescription(value);
+        card.setContentDescription(name+(pinned ? "，已固定" : ""));
         LinearLayout.LayoutParams textLp=new LinearLayout.LayoutParams(-1,px(71));
         textLp.topMargin=px(8);
         card.addView(label,textLp);
@@ -299,10 +320,10 @@ public final class AllAppsActivity extends Activity {
             icon.animate().scaleX(focused ? 1.055f : 1f).scaleY(focused ? 1.055f : 1f).setDuration(130).start();
         });
         card.setOnClickListener(v -> launch(app));
-        card.setOnLongClickListener(v -> { showMenu(app); return true; });
+        card.setOnLongClickListener(v -> { showMenu(app,v); return true; });
         card.setOnKeyListener((v,key,event) -> {
             if (key == KeyEvent.KEYCODE_MENU) {
-                if (event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled()) showMenu(app);
+                if (event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled()) showMenu(app,v);
                 return true;
             }
             int x = key==KeyEvent.KEYCODE_DPAD_LEFT ? -1 : key==KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
@@ -366,53 +387,10 @@ public final class AllAppsActivity extends Activity {
         }
     }
 
-    private void showMenu(AppEntry app) {
-        boolean favorite = prefs.getStringSet(FAVORITES, Collections.emptySet()).contains(app.pkg);
-        String[] choices = {favorite ? "取消收藏" : "收藏", "设置分类", "查看包名"};
-        TvStyle.dialog(this).setTitle(app.label).setItems(choices, (dialog, which) -> {
-            if (which == 0) toggleFavorite(app.pkg);
-            else if (which == 1) chooseCategory(app);
-            else showPackageName(app);
-        }).show();
-    }
-
-    private void showPackageName(AppEntry app) {
-        CharSequence label = app.label;
-        PackageManager pm = getPackageManager();
-        try { label = pm.getApplicationLabel(pm.getApplicationInfo(app.pkg, 0)); }
-        catch (PackageManager.NameNotFoundException ignored) { }
-        TextView packageName = text(app.pkg, 43, Color.WHITE);
-        packageName.setTypeface(Typeface.MONOSPACE);
-        packageName.setTextDirection(View.TEXT_DIRECTION_LTR);
-        packageName.setPadding(0, dp(8), 0, dp(8));
-        TvStyle.dialog(this).setTitle(label).setView(packageName).setPositiveButton("关闭", null).show();
-    }
-
-    private void toggleFavorite(String pkg) {
-        Set<String> set = new HashSet<>(prefs.getStringSet(FAVORITES, Collections.emptySet()));
-        if (!set.add(pkg)) set.remove(pkg);
-        DockHistory.saveFavorites(this, set);
-        showTab(selectedTab);
-    }
-
-    private void chooseCategory(AppEntry app) {
-        String[] choices = {"自动分类", "影音", "游戏", "办公", "工具"};
-        String current = prefs.getString(CATEGORY_PREFIX + app.pkg, null);
-        int checked = 0;
-        if (current != null) for (int i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].equals(current)) checked = i + 1;
-        TvStyle.dialog(this).setTitle(app.label + " 的分类")
-                .setSingleChoiceItems(choices, checked, (dialog, which) -> {
-                    SharedPreferences.Editor edit = prefs.edit();
-                    if (which == 0) edit.remove(CATEGORY_PREFIX + app.pkg);
-                    else edit.putString(CATEGORY_PREFIX + app.pkg, choices[which]);
-                    edit.apply(); dialog.dismiss(); showTab(selectedTab);
-                }).show();
-    }
-
-    private String categoryOf(AppEntry app) {
-        String manual = prefs.getString(CATEGORY_PREFIX + app.pkg, null);
-        if (manual != null) return manual;
-        return AppCategory.guess(app.pkg,app.label);
+    private void showMenu(AppEntry app,View card) {
+        if (actions!=null || isFinishing() || isDestroyed()) return;
+        actions=AppActionMenu.open(this,card,app.pkg,BuiltinAppIcons.friendlyName(app.pkg,app.label),
+                accent,()->showTab(selectedTab),()->actions=null);
     }
 
     private void styleTab(LinearLayout tab, boolean focused) {
@@ -438,12 +416,11 @@ public final class AllAppsActivity extends Activity {
         return Math.round(units*Math.min(metrics.widthPixels/1920f,metrics.heightPixels/1080f));
     }
 
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
-
     private static final class AppEntry {
         final String pkg;
         final ComponentName component;
         final String label;
+        String category;
         AppEntry(String pkg, ComponentName component, String label) {
             this.pkg = pkg;
             this.component = component;
