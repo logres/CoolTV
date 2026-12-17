@@ -23,7 +23,9 @@ final class HttpsWallpaperSource implements WallpaperFeed.Source {
     interface Transport { void read(URI url, OutputStream target, long limit) throws Exception; }
     interface Publish { void commit(List<WallpaperFeed.Item> complete) throws Exception; }
 
-    static URI address(String input) throws WallpaperFeed.Failure {
+    static URI address(String input) throws WallpaperFeed.Failure { return address(input,false); }
+
+    static URI address(String input,boolean icons) throws WallpaperFeed.Failure {
         try {
             URI supplied = new URI(input.trim());
             String host = supplied.getHost();
@@ -36,11 +38,14 @@ final class HttpsWallpaperSource implements WallpaperFeed.Source {
                 throw new IllegalArgumentException();
             for (String part : path.split("/")) if ("..".equals(part) || ".".equals(part))
                 throw new IllegalArgumentException();
-            if (!path.endsWith(".json")) path += (path.endsWith("/") ? "" : "/") + "index.json";
+            if (icons && !path.endsWith(".coolicons") && !path.endsWith(".json"))
+                throw new WallpaperFeed.Failure("请输入 .coolicons 或 .json 的 HTTPS 链接");
+            if (!icons && !path.endsWith(".json")) path += (path.endsWith("/") ? "" : "/") + "index.json";
             URI value = new URI("https", null, host.toLowerCase(Locale.ROOT), port == 443 ? -1 : port, path, null, null);
             if (value.toString().length() > 600) throw new IllegalArgumentException();
             return value;
-        } catch (Exception invalid) {
+        } catch (WallpaperFeed.Failure issue) { throw issue; }
+        catch (Exception invalid) {
             throw new WallpaperFeed.Failure("请输入不含账号、参数和片段的 HTTPS 地址");
         }
     }
@@ -60,6 +65,11 @@ final class HttpsWallpaperSource implements WallpaperFeed.Source {
     }
 
     private static void fetch(URI url, OutputStream target, long limit) throws Exception {
+        read(url,target,limit,null);
+    }
+
+    /** A conditional request is sent only when the corresponding verified body is available. */
+    static String read(URI url,OutputStream target,long limit,String previous) throws Exception {
         HttpsURLConnection connection = (HttpsURLConnection) url.toURL().openConnection();
         try {
             connection.setInstanceFollowRedirects(false);
@@ -67,7 +77,9 @@ final class HttpsWallpaperSource implements WallpaperFeed.Source {
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(20000);
             connection.setRequestProperty("Accept-Encoding","identity");
+            if (previous!=null) connection.setRequestProperty("If-None-Match",previous);
             int code = connection.getResponseCode();
+            if (previous!=null && code==304) return null;
             if (code != 200) throw new WallpaperFeed.Failure(code >= 300 && code < 400
                     ? "请使用重定向后的 HTTPS 地址" : "订阅站点返回 " + code);
             if (connection.getContentLengthLong() > limit)
@@ -75,6 +87,8 @@ final class HttpsWallpaperSource implements WallpaperFeed.Source {
             try (InputStream input = connection.getInputStream()) {
                 WallpaperFeed.copy(input, target, limit);
             }
+            String tag=connection.getHeaderField("ETag");
+            return tag==null?"":tag;
         } finally { connection.disconnect(); }
     }
 

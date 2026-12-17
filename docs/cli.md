@@ -62,6 +62,7 @@ node tools/cooltv.mjs sync-icons ./Icons.coolicons --config ./cloud.json --json
 ## 交给电视
 
 - [直接推送](adb.md)用 `node tools/cooltv.mjs tv push ./library --serial TV_SERIAL --apply --json`。完成后以 `tv list` 核对，再用 `tv use` 选择版本。
+- [订阅链接](sharing.md)用 `node tools/cooltv.mjs tv subscribe https://example.org/art/ --serial TV_SERIAL` 接入壁纸。图标用 `node tools/cooltv.mjs tv subscribe https://example.org/pixel.coolicons --icons --serial TV_SERIAL`。先检查预演，再加 `--apply`。两类订阅独立更新。
 - [U 盘](local.md)复制整个 `tv` 文件夹，授权 CoolTV 读取一次。
 - [OSS 首发](oss.md)用 `seed`，后续用 [sync](sync.md)。`node tools/cooltv.mjs list --config ./cloud.json --json` 读取 OSS 仓库，`tv list` 读取电视本机，两者可能在下次刷新前不同。
 

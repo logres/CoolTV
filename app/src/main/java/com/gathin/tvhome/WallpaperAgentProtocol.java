@@ -39,7 +39,8 @@ final class WallpaperAgentProtocol {
                 case "setIcons": allowed=Arrays.asList("op","source"); break;
                 case "list": allowed=Arrays.asList("op","offset","limit"); break;
                 case "import": allowed=Arrays.asList("op","token","fingerprint","name"); break;
-                case "subscribe": allowed=Arrays.asList("op","token","url","source"); break;
+                case "stopIcons": allowed=Arrays.asList("op","scope","token"); break;
+                case "subscribeIcons": case "subscribe": allowed=Arrays.asList("op","token","url","source"); break;
                 case "unsubscribe": allowed=Arrays.asList("op","source","scope"); break;
                 case "oss": allowed=Arrays.asList("op","token","source","library"); break;
                 case "refresh": allowed=Arrays.asList("op","token","source"); break;
@@ -73,16 +74,16 @@ final class WallpaperAgentProtocol {
                     throw new Invalid("OSS 操作无效");
                 if (library!=null && (!source.matches("icons-(?:once|replace|update)") || !IconLibrary.remote(library)))
                     throw new Invalid("图标库无效");
-            } else if ("subscribe".equals(op) && source!=null && !"oss".equals(source))
+            } else if (("subscribe".equals(op) || "subscribeIcons".equals(op)) && source!=null && !"oss".equals(source))
                 throw new Invalid("订阅类型无效");
             else if (source!=null && !source.equals("local") && !source.equals("oss") && !source.equals("https"))
                 throw new Invalid("来源无效");
             if ("refresh".equals(op) && "local".equals(source)) throw new Invalid("本地图库不支持远程刷新");
             if ("unsubscribe".equals(op) && !"https".equals(source)) throw new Invalid("仅能停止 HTTPS 订阅");
-            scope=text(fields,"scope",true);
+            scope=text(fields,"scope",!"stopIcons".equals(op));
             if (scope!=null && !scope.matches("[0-9a-f]{64}")) throw new Invalid("来源编号无效");
-            if ("subscribe".equals(op)) {
-                try { url=HttpsWallpaperSource.address(text(fields,"url",false)).toASCIIString(); }
+            if ("subscribe".equals(op) || "subscribeIcons".equals(op)) {
+                try { url=HttpsWallpaperSource.address(text(fields,"url",false),"subscribeIcons".equals(op)).toASCIIString(); }
                 catch (WallpaperFeed.Failure invalid) { throw new Invalid(invalid.getMessage()); }
             } else url=null;
             offset=integer(fields,"offset",0,0,Integer.MAX_VALUE);

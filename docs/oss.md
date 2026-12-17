@@ -40,7 +40,20 @@ node tools/cooltv.mjs list --config ./cloud.json --json
 
 首次和增量发布默认只处理壁纸。需要图标时另用 [sync-icons](sync.md)，也可以在同一批发布时显式加 `--icons`。电视上「图标 → 自动更新」控制图标库同步。普通 HTTPS 订阅和本地包不会改变私有配对。
 
-## 4. 为电视配对
+## 4. 在电视添加 OSS
+
+在「图库」或「图标」打开「来源 → OSS → 添加 OSS」。可同时使用多个地址。
+
+| 访问方式 | 填写内容 | 同步范围 |
+| --- | --- | --- |
+| 公开链接 | 壁纸填 `https://example.org/art/index.json`，图标填 `https://example.org/pixel.coolicons` | 仅该链接 |
+| 添加访问凭证 | 填桶的外网域名，如 `my-bucket.oss-cn-hangzhou.aliyuncs.com`，再填只读 AccessKey ID 和 Secret | 同一个桶在两页共用授权，读取 `tv/live/` |
+
+仅在可信的电视和输入法中输入电视专用只读凭证。电视先校验桶的访问权限，再保存加密后的凭证。已有配对会继续使用。单从图标页添加带凭证的桶时，只先下载图标，新桶的壁纸自动更新保持关闭。想看该桶的壁纸，可到「图库 → 来源 → OSS」点「更新」或打开自动更新。图标使用全局自动更新开关。
+
+### 从电脑配对
+
+也可在电脑上通过 ADB 配置只读凭证。
 
 电脑需要 JDK 17+ 和 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)。在电视安装 CoolTV 并打开一次，打开系统开发者选项下的 ADB 调试并授权自己的电脑。按设备支持的方式连接 USB 或无线调试，用 `adb devices` 确认目标状态是 `device`，记下该行左侧的序列号。[Android ADB 文档](https://developer.android.com/tools/adb#devicestatus)
 
@@ -62,7 +75,7 @@ java tools/PairTv.java add --serial TV_SERIAL --bucket another-private-bucket --
 
 追加时 `--manual` 关闭新桶的壁纸自动更新。图标沿用全局自动更新设置。如需暂缓所有图标同步，先关闭「图标 → 自动更新」。
 
-对于公开的 OSS 静态站点，用 [export](sharing.md) 生成 `index.json` 和相对路径媒体，再打开「图库 → 来源 → OSS 仓库 → 添加链接」。公开链接使用 HTTPS，不接收 AccessKey 或带签名参数的临时地址。
+对于公开的 OSS 静态站点，用 [export](sharing.md) 生成 `index.json` 和相对路径媒体，再打开「图库 → 来源 → OSS → 添加 OSS」。公开链接使用 HTTPS，不接收 AccessKey 或带签名参数的临时地址。
 
 配对会向指定电视取得一次公钥，在终端隐藏输入电视的只读 AccessKey ID 和 Secret，再把加密信封交给该电视，由 Android Keystore 保管解密密钥。请在已授权且确认序列号的电视上执行。无交互终端时，才显式使用 `--credentials-from-env`，由可信进程为该次调用设置 `COOLTV_OSS_KEY_ID` 和 `COOLTV_OSS_KEY_SECRET`，用完清除。子进程启动前会移除这两个环境变量。
 
@@ -70,7 +83,7 @@ java tools/PairTv.java add --serial TV_SERIAL --bucket another-private-bucket --
 
 ## 5. 在电视上更新
 
-「壁纸 → 图库 → 来源 → OSS 仓库」列出所有已配对和已订阅的 OSS。打开一行可查看该仓库的壁纸。右侧可核对地址、手动更新、开关自动更新或解绑。自动更新关闭后允许手动更新，已下载的壁纸继续可用。
+「壁纸 → 图库 → 来源 → OSS」按封面列出已添加的图集。打开一行可只看该来源的壁纸。「管理」中可核对地址、改名或断开。自动更新关闭后仍可手动更新。
 
 「图标」展示所有可用库。库内可单独更新或「存到本地」，外层可「全部更新」和切换「自动更新」。多库发布用 [sync-icons --name](sync.md)。若沿用早期 RAM 策略，发布命名库前先核对 `tv/live/icons/*.coolicons` 的读写范围。默认库仍用 `tv/live/_icons.v1.json`。
 
@@ -80,7 +93,7 @@ java tools/PairTv.java add --serial TV_SERIAL --bucket another-private-bucket --
 
 ## 6. 更换密钥或解绑
 
-在阿里云 RAM 停用该电视专用的 AccessKey，然后在电视选择「壁纸 → 图库 → 来源 → OSS 仓库 → 对应仓库 → 解绑」。电视将移除读取凭据并保留已下载的壁纸。轮换密钥时只解绑对应仓库，再用 `add` 重新配对。新增其他桶可直接用 `add`。电视遗失时，可直接在 RAM 停用对应密钥。[停用 RAM AccessKey](https://www.alibabacloud.com/help/en/ram/user-guide/disable-an-accesskey-pair-of-a-ram-user)
+在阿里云 RAM 停用该电视专用的 AccessKey，然后在电视选择「壁纸 → 图库 → 来源 → OSS → 管理 → 断开」。这会停止该桶的壁纸和图标同步，移除访问凭证，保留已下载的壁纸、预设与独立本地图标库。需要保留该桶中的图标时，先到「图标」打开这套库并选择「存到本地」。轮换密钥时只解绑对应仓库，再用 `add` 重新配对。新增其他桶可直接用 `add`。电视遗失时，可直接在 RAM 停用对应密钥。[停用 RAM AccessKey](https://www.alibabacloud.com/help/en/ram/user-guide/disable-an-accesskey-pair-of-a-ram-user)
 
 ## 离线测试配对工具
 

@@ -18,6 +18,8 @@ final class IconLibrary {
     }
 
     static boolean local(String id) { return family(id,IconPlan.LOCAL); }
+    static boolean web(String id) { return id!=null && id.matches("https@[0-9a-f]{64}"); }
+    static boolean online(String id) { return web(id) || remote(id); }
     static boolean remote(String id) {
         return family(id,IconPlan.OSS) || id!=null && id.startsWith("oss@") && id.length()>=68
                 && id.substring(4,68).matches("[0-9a-f]{64}") && family(id,id.substring(0,68));
@@ -57,9 +59,10 @@ final class IconLibrary {
 
     static String title(String id) {
         if (IconPlan.ORIGINAL.equals(id)) return "应用原图";
-        if (IconPlan.BUILTIN.equals(id)) return "CoolTV";
+        if (IconPlan.BUILTIN.equals(id)) return "CoolTV 内置";
         if (IconPlan.LOCAL.equals(id)) return "本地图标";
-        if (remote(id) && name(id).isEmpty()) return "默认图标库";
+        if (remote(id) && name(id).isEmpty()) return "OSS 图标库";
+        if (web(id)) return "订阅图标库";
         return name(id);
     }
 }

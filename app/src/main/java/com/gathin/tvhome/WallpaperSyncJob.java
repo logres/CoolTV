@@ -19,9 +19,9 @@ public final class WallpaperSyncJob extends JobService {
     private JobParameters agent,periodic;
 
     static boolean wanted(Context context) {
-        return WallpaperPairReceiver.paired(context) && (OssRepositories.automatic(context)
-                    || CloudIconSubscription.useOss(context))
-                || HttpsSubscription.enabled(context) && HttpsSubscription.automatic(context);
+        return OssRepositories.automatic(context)
+                || CloudIconSubscription.connected(context) && CloudIconSubscription.automatic(context)
+                || HttpsSubscription.automatic(context);
     }
 
     static synchronized void reconcile(Context context) {

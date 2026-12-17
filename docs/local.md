@@ -18,9 +18,25 @@ node tools/cooltv.mjs tv push ./Landscapes.cooltv --name 山海 --serial TV_SERI
 
 也可以从文件管理器选择「打开方式」或「分享」，再选择 CoolTV，在电视上确认导入。文件管理器需要能授予应用临时读取权限。系统没有可用选择器时，可用[ADB 直接导入](adb.md)。
 
+## 用两套本地样例试用
+
+在项目根目录运行。`examples/library` 有四幅 4K 插画，其中《星环天文台》有静态和动态两个版本。`examples/pixel` 是独立的十枚像素图标。示例不随应用安装。
+
+```sh
+node tools/cooltv.mjs pack examples/library --out ./Travel.cooltv --apply
+node tools/cooltv.mjs pack-icons examples/pixel --out ./Pixel.coolicons --apply
+node tools/cooltv.mjs tv push ./Travel.cooltv --name 远行 --serial TV_SERIAL
+node tools/cooltv.mjs tv push ./Pixel.coolicons --name 像素 --serial TV_SERIAL
+```
+
+前两条生成文件，后两条预演导入。确认电视与名称后，在两条 `tv push` 末尾分别加 `--apply`。同名图集增量合并，同名图标库会替换。导入不会自动切换主用图标或修改已有预设。
+
+- 在「图库 → 来源 → 本地图集 → 远行」只看这套样例。选「全部壁纸」回到合并的图库。
+- 在「图标 → 像素」预览全套图标，选择「设为主用」才会切换。选「应用原图」可以恢复。
+
 ## 导入壁纸包
 
-下载 [CoolTV-Samples.cooltv](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv)。在「本地图集 → 文件导入 → 壁纸包」直接选该文件。包里有四幅 4K 插画，《星环天文台》另有一版带音轨的 1080p 循环视频。媒体独立于安装包。图标包单独用 [CoolTV CLI 或 OSS](sharing.md) 发送和更新。
+下载 [CoolTV-Samples.cooltv](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv)。在「本地图集 → 文件导入 → 壁纸包」直接选该文件。包里有四幅 4K 插画，《星环天文台》另有一版带音轨的 1080p 循环视频。媒体独立于安装包。图标包单独用 [CoolTV CLI、HTTPS 或 OSS](sharing.md) 发送和更新。
 
 ## 导入一个文件夹
 

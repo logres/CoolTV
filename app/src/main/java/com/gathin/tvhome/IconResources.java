@@ -34,16 +34,7 @@ final class IconResources {
     }
 
     static List<Glyph> builtin(Context app) {
-        List<Glyph> out=vector(BuiltinAppIcons.refined(app));
-        String[][] extra={{"com.android.tv","电视"},{"com.google.android.play.games","游戏"},
-                {"com.android.vending","应用商店"},{"com.android.tv.settings","系统设置"},
-                {"com.google.android.youtube.tvmusic","音乐"}};
-        for (String[] generic:extra) {
-            CloudIconArtwork art=BuiltinAppIcons.find(app,generic[0],generic[1]);
-            if (art!=null && !BuiltinAppIcons.refined(app).containsKey(generic[0]))
-                out.add(new Glyph(generic[0],generic[1],PosterIcon.vector(art)));
-        }
-        return out;
+        return vector(BuiltinAppIcons.refined(app));
     }
 
     static LibraryBrowser.Sample strip(List<Glyph> glyphs) {

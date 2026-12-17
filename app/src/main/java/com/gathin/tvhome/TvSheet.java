@@ -57,6 +57,11 @@ final class TvSheet extends AlertDialog {
             addButton(actions,BUTTON_NEGATIVE,spec.negative,spec.negativeClick);addButton(actions,BUTTON_NEUTRAL,spec.neutral,spec.neutralClick);addButton(actions,BUTTON_POSITIVE,spec.positive,spec.positiveClick);panel.addView(actions);
         }
         setContentView(panel);Window window=getWindow();if(window!=null){window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setDimAmount(.64f);window.setLayout(Math.min(dp(460),getContext().getResources().getDisplayMetrics().widthPixels-dp(80)),-2);}
+        // AlertDialog installs its default content before our custom form is attached.
+        if (window!=null && spec.custom!=null) {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+        }
         if(list!=null){list.requestFocus();list.setSelection(Math.max(0,spec.single));}
         else if(spec.custom!=null)spec.custom.requestFocus();else if(buttons.get(BUTTON_NEGATIVE)!=null && spec.negativeClick==null)buttons.get(BUTTON_NEGATIVE).requestFocus();else if(buttons.get(BUTTON_POSITIVE)!=null)buttons.get(BUTTON_POSITIVE).requestFocus();
     }

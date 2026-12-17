@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Each source owns its cache. The automatic switch controls network access, never rendering. */
 final class CloudIconSubscription {
     static final String CHANGE="appIconGeneration", LOCAL_SOURCE="local";
-    static final String CHECKED="icons.checked", FAILED="icons.failed", USE_OSS="appIconsUseOss";
+    static final String CHECKED="icons.checked", FAILED="icons.failed", AUTOMATIC="appIconsUseOss";
     static final String MODE="icon.mode", TAG="TvHome.Icons";
     private static final Object STATE=new Object();
     private static final AtomicBoolean QUEUED=new AtomicBoolean();
@@ -42,7 +42,7 @@ final class CloudIconSubscription {
         int count(boolean local) {
             int n=0;
             for (Map.Entry<String,Revision> item:packs.entrySet())
-                if (local==IconLibrary.local(item.getKey())) n+=item.getValue().enabled.size();
+                if (local?IconLibrary.local(item.getKey()):IconLibrary.remote(item.getKey())) n+=item.getValue().enabled.size();
             return n;
         }
 
@@ -73,10 +73,12 @@ final class CloudIconSubscription {
     }
 
     static SharedPreferences prefs(Context context) { return WallpaperSubscription.prefs(context); }
-    static boolean useOss(Context context) { return prefs(context).getBoolean(USE_OSS,true); }
+    static boolean connected(Context context) { return WallpaperPairReceiver.paired(context) || HttpsIconFeeds.enabled(context); }
 
-    static void useOss(Context context,boolean automatic) {
-        prefs(context).edit().putBoolean(USE_OSS,automatic).apply();
+    static boolean automatic(Context context) { return prefs(context).getBoolean(AUTOMATIC,true); }
+
+    static void automatic(Context context,boolean automatic) {
+        prefs(context).edit().putBoolean(AUTOMATIC,automatic).apply();
         WallpaperSyncJob.reconcile(context);
     }
 
@@ -136,6 +138,21 @@ final class CloudIconSubscription {
             Map<String,Revision> all=new TreeMap<>();
             loadGroup(app,LOCAL_SOURCE,IconPlan.LOCAL,all);
             for (OssRepositories.Repo r:OssRepositories.all(app)) loadGroup(app,r.scope,r.iconId,all);
+            for (HttpsIconFeeds.Feed f:HttpsIconFeeds.all(app)) {
+                try {
+                    Revision rev=new Revision(CloudIconCache.read(f.file(app)));
+                    if (!rev.enabled.isEmpty()) all.put(f.id,rev);
+                } catch (Exception | OutOfMemoryError unavailable) { /* A future refresh can repair a missing file. */ }
+            }
+            publish(app,all);
+        }
+    }
+
+    static void updateWeb(Context app,String id,Revision revision) {
+        if (!IconLibrary.web(id)) throw new IllegalArgumentException();
+        synchronized (STATE) {
+            Map<String,Revision> all=new TreeMap<>(ready(app).packs);
+            if (revision==null) all.remove(id); else all.put(id,revision);
             publish(app,all);
         }
     }
@@ -195,6 +212,13 @@ final class CloudIconSubscription {
     }
 
     static int importOnce(Context context,String id,boolean replace) throws Exception {
+        if (IconLibrary.web(id)) {
+            HttpsIconFeeds.Feed f=HttpsIconFeeds.find(context,id);
+            if (f==null) throw new WallpaperFeed.Failure("找不到这个图标库");
+            String target=HttpsIconFeeds.offline(context,f);
+            installLocal(context,CloudIconCache.read(f.file(context)).bytes,target,replace);
+            return ready(context).pack(target).size();
+        }
         OssRepositories.Repo repo=OssRepositories.owner(context,id);
         if (repo==null) throw new WallpaperFeed.Failure("未找到 OSS 仓库");
         OssWallpaperSource source=WallpaperPairReceiver.source(context,repo);

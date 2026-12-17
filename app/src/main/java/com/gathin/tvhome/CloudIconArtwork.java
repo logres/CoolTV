@@ -23,11 +23,6 @@ final class CloudIconArtwork {
         for (int i = 0; i < layers.length; i++) layers[i] = new Layer(vector.get(i));
     }
 
-    CloudIconArtwork(Path path, float stroke) {
-        label="";
-        layers = new Layer[]{new Layer(path, false, stroke, Paint.Cap.ROUND, Paint.Join.ROUND)};
-    }
-
     static Map<String, CloudIconArtwork> compile(CloudIconCatalog catalog) {
         Map<String, CloudIconArtwork> icons = new LinkedHashMap<>();
         for (Map.Entry<String, List<CloudIconCatalog.VectorPath>> icon : catalog.enabled.entrySet()) {
@@ -65,14 +60,6 @@ final class CloudIconArtwork {
         final float stroke;
         final Paint.Cap cap;
         final Paint.Join join;
-
-        Layer(Path path, boolean filled, float stroke, Paint.Cap cap, Paint.Join join) {
-            this.path = path;
-            this.filled = filled;
-            this.stroke = stroke;
-            this.cap = cap;
-            this.join = join;
-        }
 
         Layer(CloudIconCatalog.VectorPath vector) {
             path = new Path();

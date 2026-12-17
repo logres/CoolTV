@@ -26,7 +26,20 @@ node tools/cooltv.mjs tv icons --source builtin --serial TV_SERIAL --json
 node tools/cooltv.mjs tv icons --source original --serial TV_SERIAL --json
 ```
 
-从 `libraries` 查看每个库的 `id`、`name`、`count`、`active` 和 `updatable`。从 `available` 复制一个库 ID，传给 `--source`，核对后加 `--apply`。`selected` 是主用库。`--app` 仅供查询，`effective` 表示某应用匹配的来源。主用库缺少图标时回退到应用原图。详见[图标库](sharing.md)。
+从 `libraries` 查看每个库的 `id`、`name`、`count`、`active` 和 `updatable`。从 `available` 复制一个库 ID，传给 `--source`，核对后加 `--apply`。`selected` 是主用库。`--app` 仅供查询，`effective` 表示某应用匹配的来源。主用库缺少图标时回退到应用原图。默认是 `original`，`builtin` 对应「CoolTV 内置」，`oss` 是首个已授权桶下的 `_icons.v1.json`。以 `https@` 开头的 ID 对应单独的链接，按完整 ID 选择。详见[图标库](sharing.md)。
+
+### 订阅一个图标链接
+
+从 1.8 起，指定 `--icons` 后直接读取 `.coolicons` 或 v1 `.json`。可选 `--source oss` 把公开链接归入 OSS。必须使用无账号、无查询参数的 HTTPS 最终地址。下列写操作先预演，再按需加 `--apply`。
+
+```sh
+node tools/cooltv.mjs tv subscribe https://example.org/pixel.coolicons --icons --serial TV_SERIAL
+node tools/cooltv.mjs tv status --serial TV_SERIAL --json
+node tools/cooltv.mjs tv icons --serial TV_SERIAL --json
+node tools/cooltv.mjs tv unsubscribe icons --scope SCOPE --serial TV_SERIAL
+```
+
+`status.iconSubscriptions` 列出链接的名称、主机名、`scope` 和缓存状态。退订时使用对应的 64 位 `scope`。可用缓存转为本地副本，保留用户的主用选择。`unsubscribe https` 只处理壁纸。单独更新一套图标时也可在电视进入该库按「更新」。
 
 ## 从已配对的 OSS 取资源
 
@@ -44,13 +57,13 @@ node tools/cooltv.mjs tv oss wallpapers --mode once --serial TV_SERIAL --json
 | 模式 | 图标 | 壁纸 |
 | --- | --- | --- |
 | `once` | 另存为本地包，已有包时须明确加 `--replace` | 按当前仓库更新离线图库，复用已下载文件 |
-| `update` | 立即刷新所有在线库或指定库，保留自动更新开关 | 用 `tv refresh` |
+| `update` | 立即刷新已授权桶内的全部图标库或指定库，保留自动更新开关 | 用 `tv refresh` |
 | `sync` | 启用图标自动更新并立即检查 | 启用持续同步并立即检查 |
 | `pause` | 暂停自动更新，保留缓存和当前选择 | 停止自动更新，保留现有内容 |
 
-`once` 保留此前的订阅开关。图标可用 `--library` 指定 OSS 库，省略时取首个配对的默认库。`sync` 和 `pause` 作用于该类的全部私有仓库。若只调一个仓库的壁纸开关，在电视「图库 → 来源」操作。
+`once` 保留此前的订阅开关。图标可用 `--library` 指定 OSS 库，省略时取首个已授权桶的 `_icons.v1.json`。壁纸的 `sync` 和 `pause` 作用于全部已授权桶。图标的 `sync` 和 `pause` 使用全局自动更新开关，也影响 HTTPS 图标后续的自动更新。若只调一个桶的壁纸开关，在电视「图库 → 来源」操作。
 
-`tv status --json` 的 `ossWallpapers` 和 `httpsSync` 表示该类至少有一条自动更新，`ossIcons` 表示私有 OSS 图标的全局开关。`scheduled` 列出是否已安排后台检查，`intervalMinutes` 为申请的分钟数。`ossChecked`、`iconsChecked` 是主私有仓库壁纸和图标库最近一次全量检查成功的 Unix 毫秒时间，零表示尚无记录。`iconsFailed` 表示上一次图标检查失败。
+`tv status --json` 的 `ossWallpapers` 和 `httpsSync` 表示该类至少有一条自动更新，`ossIcons` 表示已配置带凭证的桶且开启图标同步。`iconFeeds` 是图标链接数，`iconSync` 表示有图标来源且已启用自动更新。`scheduled` 列出是否已安排后台检查，`intervalMinutes` 为申请的分钟数。`ossChecked`、`iconsChecked` 是主私有仓库壁纸和图标库最近一次全量检查成功的 Unix 毫秒时间，零表示尚无记录。`iconsFailed` 表示上一次图标检查失败。
 
 ## 安装与首次打开
 
@@ -78,7 +91,7 @@ node tools/cooltv.mjs tv push './我的图库' --name 群像 --serial TV_SERIAL 
 
 ## 刷新订阅与选择壁纸
 
-`refresh` 默认刷新已连接的 OSS 和 HTTPS。指定 `--source oss` 或 `--source https` 只更新其一。`use` 可使用 `list` 中的作品 ID、来源和版本 ID。省略版本时沿用电视的首选规则。`preset` 选择编号为 1–5 的预设。写入命令均可去掉 `--apply` 预演。
+`refresh` 默认刷新已连接的 OSS 和 HTTPS。`--source oss` 只检查已授权的桶，图标跟随自动更新开关。`--source https` 检查全部公开壁纸与图标链接，含归入 OSS 的公开链接。`use` 可使用 `list` 中的作品 ID、来源和版本 ID。省略版本时沿用电视的首选规则。`preset` 选择编号为 1–5 的预设。写入命令均可去掉 `--apply` 预演。
 
 ```powershell
 node tools/cooltv.mjs tv refresh --serial TV_SERIAL --apply --json
@@ -90,7 +103,7 @@ node tools/cooltv.mjs tv preset 2 --serial TV_SERIAL --apply
 
 ## 独立资源包和 HTTPS
 
-以下示例以 1.7 为准。示例地址须替换为自己的[静态站点](sharing.md)。
+以下示例以 1.8 为准。示例地址须替换为自己的[静态站点](sharing.md)。
 
 ```sh
 node tools/cooltv.mjs tv push ./Travel.cooltv --serial TV_SERIAL --apply
@@ -106,7 +119,7 @@ node tools/cooltv.mjs tv unsubscribe https --scope SCOPE --serial TV_SERIAL --ap
 
 ## 查询或恢复任务
 
-`push`、`subscribe` 和 `refresh` 会等待电视完成任务。默认等待 120 秒，`--timeout <秒>` 支持 1–3600 秒。超时时电视可能仍在处理，使用命令返回的令牌查询。
+`push`、`subscribe`、`unsubscribe icons`、`oss` 和 `refresh` 会等待电视完成任务。默认等待 120 秒，`--timeout <秒>` 支持 1–3600 秒。超时时电视可能仍在处理，使用命令返回的令牌查询。
 
 ```powershell
 node tools/cooltv.mjs tv result TOKEN --serial TV_SERIAL --json

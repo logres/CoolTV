@@ -9,7 +9,7 @@ final class IconPlan {
     private IconPlan(String mode) { this.mode=mode; }
 
     static boolean whole(String id) {
-        return ORIGINAL.equals(id) || BUILTIN.equals(id) || IconLibrary.local(id) || IconLibrary.remote(id);
+        return ORIGINAL.equals(id) || BUILTIN.equals(id) || IconLibrary.local(id) || IconLibrary.online(id);
     }
 
     static IconPlan read(String stored,String legacyBase) {

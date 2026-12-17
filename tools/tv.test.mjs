@@ -151,6 +151,25 @@ test('HTTPS commands scope refresh and stop without changing OSS', async () => {
   assert.deepEqual(tv.requests,[{ op: 'unsubscribe', source: 'https' }]);
 });
 
+test('icon subscriptions use direct files and a scoped asynchronous stop', async () => {
+  const client = { adb() { assert.fail('dry run must not call ADB'); } };
+  const scope = '3'.repeat(64);
+  const url = 'https://site.org/pixel.coolicons';
+  const plan = await runTv(['subscribe', url, '--icons', '--source', 'oss', ...options], client);
+  assert.equal(plan.request.op, 'subscribeIcons');
+  assert.equal(plan.request.url, url);
+  assert.equal(plan.request.source, 'oss');
+  const id = 'https@' + scope;
+  assert.equal((await runTv(['icons', '--source', id, ...options], client)).request.source, id);
+  await assert.rejects(runTv(['subscribe','https://site.org/folder/', '--icons', ...options], client), /coolicons/);
+  await assert.rejects(runTv(['unsubscribe','icons', ...options], client), /scope/);
+  await assert.rejects(runTv(['refresh','--icons', ...options], client), /icons/);
+  const tv = deviceFixture();
+  const result = await runTv(['unsubscribe','icons','--scope',scope,'--apply','--token',token,...options], tv);
+  assert.equal(result.state, 'done');
+  assert.deepEqual(tv.requests.find(row => row.op === 'stopIcons'), { op: 'stopIcons', scope, token });
+});
+
 test('open requires --apply and targets only CoolTV for the current user', async () => {
   let calls = 0;
   const client = { async adb(config, args) {

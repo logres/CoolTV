@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
 
-const help = `CoolTV 1.7.0    node tools/cooltv.mjs <命令> [参数]
+const version = '1.8.0';
+const help = `CoolTV ${version}    node tools/cooltv.mjs <命令> [参数]
 
 电视
   tv devices                                 列出已连接设备
@@ -10,10 +11,12 @@ const help = `CoolTV 1.7.0    node tools/cooltv.mjs <命令> [参数]
   tv icons [--app 包名]                      查看全部图标库或某应用实际使用的图标
   tv icons --source <图标库 ID>               设置唯一主用库，缺图优先用应用原图
   tv oss <icons|wallpapers> --mode <once|sync|pause>  导入一次、持续同步或暂停
-  tv oss icons --mode update [--library ID]  立即更新指定库或所有在线库
+  tv oss icons --mode update [--library ID]  更新指定库或已授权桶内的全部图标库
   tv push <目录或单个资源包> [--name 名称]     发送图库、.cooltv 或 .coolicons
-  tv subscribe <HTTPS 地址> [--source oss]    添加一个长期订阅
-  tv unsubscribe https [--scope 来源编号]     停止指定订阅，保留缓存
+  tv subscribe <HTTPS 地址> [--source oss]    长期订阅壁纸
+  tv subscribe <图标包链接> --icons [--source oss]   长期订阅一套图标
+  tv unsubscribe icons --scope 来源编号        停止该套订阅并保留图标
+  tv unsubscribe https [--scope 来源编号]     停止壁纸订阅，保留缓存
   tv use <作品 ID> | preset <编号>            固定壁纸或切换预设
   tv refresh | result <任务 ID>              刷新订阅或查询进度
   除 devices 外均需 --serial <序列号>。私有 OSS 配对用 java tools/PairTv.java pair，追加用 add。
@@ -39,7 +42,7 @@ const help = `CoolTV 1.7.0    node tools/cooltv.mjs <命令> [参数]
 export async function run(args) {
   const [command, ...rest] = args;
   if (!command || command === '--help' || command === '-h') return console.log(help);
-  if (command === '--version') return console.log('1.7.0');
+  if (command === '--version') return console.log(version);
   switch (command) {
     case 'pack': case 'export': case 'pack-icons':
       return (await import('./pack.mjs')).runPack(args);

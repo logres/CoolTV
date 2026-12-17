@@ -16,7 +16,7 @@ import static com.gathin.tvhome.LibraryBrowser.*;
 /** The catalogue is flat by default. These are alternate views of the same local index. */
 final class GallerySources {
     private static final int OSS=0, WEB=1, LOCAL=2;
-    private static final String[] NAMES={"OSS 仓库","HTTPS 订阅","本地图集"};
+    private static final String[] NAMES={"OSS","HTTPS 订阅","本地图集"};
     private final WallpaperLibraryActivity activity;
     private final UnifiedWallpaperLibrary gallery;
     private final LibraryBrowser ui;
@@ -28,7 +28,9 @@ final class GallerySources {
     static String key(WallpaperFeed.Item item) { return item.source()+":"+item.sourceScope; }
 
     static final class Group {
-        final String id,title;
+        final String id;
+        String title;
+        final java.util.Set<String> topics=new java.util.LinkedHashSet<>();
         final int type;
         final OssRepositories.Repo repo;
         final HttpsSubscription.Feed feed;
@@ -40,9 +42,21 @@ final class GallerySources {
         }
         void add(WallpaperWorks.Work work) {
             count++;
+            WallpaperFeed.Item item=work.selected;
+            String title=item.collection.trim();
+            if (title.isEmpty() || title.equals("全部") || title.equals("未分类")) title=item.title.trim();
+            if (!title.isEmpty() && topics.size()<3) topics.add(title);
             versions+=work.variants.size();
             for (WallpaperFeed.Item version:work.variants) bytes+=version.size;
             if (art.size()<4) art.add(work.selected);
+        }
+        String suggestedTitle() {
+            if (!title.isEmpty()) return title;
+            if (topics.isEmpty()) return type==OSS?"OSS 图集":type==WEB?"订阅图集":"本地图集";
+            List<String> names=new ArrayList<>(topics);
+            String name=names.get(0);
+            if (names.size()>1 && name.length()<=14) name+="、"+names.get(1);
+            return name+(names.size()>2?"…":"");
         }
         String stats() {
             return count+" 件    "+versions+" 版"+(bytes==0?"":"    "+UnifiedWallpaperLibrary.formatBytes(bytes));
@@ -54,23 +68,27 @@ final class GallerySources {
         Map<String,Group> all=new LinkedHashMap<>();
         for (OssRepositories.Repo r:OssRepositories.all(activity)) {
             String key="oss:"+r.scope;
-            all.put(key,new Group(key,r.label(),OSS,r,null));
+            all.put(key,new Group(key,"",OSS,r,null));
         }
         for (HttpsSubscription.Feed f:HttpsSubscription.all(activity)) {
             String key="https:"+f.scope;
-            all.put(key,new Group(key,f.label(),f.oss?OSS:WEB,null,f));
+            all.put(key,new Group(key,"",f.oss?OSS:WEB,null,f));
         }
         for (WallpaperWorks.Work work:WallpaperSubscription.visibleWorks(activity,LocalWallpapers.removed(activity),false)) {
             WallpaperFeed.Item item=work.selected;
             String id=key(item);
             Group group=all.get(id);
             if (group==null) {
-                String name=item.imported?(item.kit.isEmpty()?"本地导入":item.kit):
-                        (item.https()?"离线订阅":"离线 OSS")+"  "+item.sourceScope.replaceFirst("^https:","").replaceFirst("^(.{6}).+$","$1");
-                group=new Group(id,name.trim(),LOCAL,null,null);
+                group=new Group(id,item.imported?item.kit:"",LOCAL,null,null);
                 all.put(id,group);
             }
             group.add(work);
+        }
+        Map<String,Integer> used=new LinkedHashMap<>();
+        for (Group g:all.values()) {
+            String title=SourceNames.get(activity,"gallery",g.id,g.suggestedTitle());
+            int n=used.merge(title,1,Integer::sum);
+            g.title=n==1?title:title+"  "+n;
         }
         return new ArrayList<>(all.values());
     }
@@ -112,13 +130,15 @@ final class GallerySources {
                 type==LOCAL?"用电脑通过 CoolTV CLI 导入图集":"尚未添加地址",
                 ()->{ category=-1; draw(NAMES[type],-1); });
         if (type==LOCAL) {
-            page.tools.add(new Action("电脑导入","input",()->help(false)));
+            page.tools.add(new Action("电脑导入","input",()->SourceForm.computer(activity,false)));
             if (WallpaperLibraryActivity.realPicker(activity,new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")))
                 page.tools.add(new Action("文件导入","folder",this::pickFiles));
         } else {
-            page.tools.add(new Action("添加链接","input",()->HttpsMenu.add(activity,type==OSS,()->updated(true))));
-            if (type==OSS) page.tools.add(new Action("私有仓库","remote",()->help(true)));
+            page.tools.add(new Action(type==OSS?"添加 OSS":"添加链接","plus",
+                    ()->SourceForm.add(activity,type==OSS,false,()->{
+                        if (gallery.isShowing()) { activity.galleryChanged(); gallery.refresh(); }
+                    })));
         }
         for (Group g:groups) if (g.type==type) {
             Runnable open=()->{
@@ -126,15 +146,15 @@ final class GallerySources {
                 ui.dismiss();
                 gallery.viewSource(g,type);
             };
-            if (type==LOCAL) page.rows.add(new Item(g.id,g.title,g.stats(),false,sample(g),open));
+            if (type==LOCAL) page.rows.add(new Item(g.id,g.title,g.stats(),false,sample(g),open,
+                    new Action("改名","rename",()->rename(g))));
             else {
                 SharedPreferences p=WallpaperSubscription.prefs(activity);
                 boolean auto=g.repo!=null?g.repo.automatic(p):g.feed.automatic(p);
                 boolean failed=p.getBoolean(g.repo!=null?g.repo.key("failed"):g.feed.key("failed"),false);
-                String hint=failed?"待重试":g.repo!=null?"私有":g.feed.oss?"公开":"";
+                String hint=failed?"待重试":g.repo!=null?"已授权":g.feed.oss?"公开":"";
                 String meta=hint.isEmpty()?g.stats():hint+"    "+g.stats();
-                page.rows.add(new Item(g.id,g.title,meta,false,null,open,
-                        new Action("地址","network",()->info(g)),
+                page.rows.add(new Item(g.id,g.title,meta,false,sample(g,true),open,
                         new Action("更新","refresh",()->update(g)),
                         new Action("自动更新",auto,()->{
                             if (updating) return;
@@ -142,7 +162,7 @@ final class GallerySources {
                             else HttpsSubscription.automatic(activity,g.feed,!auto);
                             draw(g.id,0);
                             if (!auto) update(g);
-                        }),new Action(g.repo!=null?"解绑":"退订","remove",()->remove(g))));
+                        }),new Action("管理","gear",()->info(g))).withCover());
             }
         }
         ui.display(page,preferred,direction);
@@ -159,17 +179,19 @@ final class GallerySources {
         return sum;
     }
 
-    private Sample sample(Group group) {
+    private Sample sample(Group group) { return sample(group,false); }
+
+    private Sample sample(Group group,boolean single) {
         if (group.art.isEmpty()) return null;
         File directory=WallpaperSubscription.directory(activity);
         Map<String,WallpaperFeed.Item> keys=new LinkedHashMap<>();
         for (WallpaperFeed.Item item:group.art) {
-            if (keys.size()==4) break;
+            if (keys.size()==(single?1:4)) break;
             String key=key(item)+"\n"+item.key+"\n"+item.etag;
             keys.put(key,item);
         }
         return (c,pen,left,cy,width,ink)->{
-            float h=Math.min(101,(width-36)*9f/64);
+            float h=single?width*9/16:Math.min(101,(width-36)*9f/64);
             if (h<=0) return;
             float w=h*16/9;
             float x=left+width-keys.size()*(w+12)+12;
@@ -192,23 +214,34 @@ final class GallerySources {
                 Bitmap b=covers.get(key);
                 if (b!=null && !b.isRecycled()) {
                     pen.fill(0xffffffff);
-                    c.drawBitmap(b,null,new RectF(x,cy-h/2,x+w,cy+h/2),pen.brush);
+                    RectF dest=new RectF(x,cy-h/2,x+w,cy+h/2);
+                    int bw=b.getWidth(),bh=b.getHeight();
+                    int dx=Math.max(0,(bw-bh*16/9)/2),dy=Math.max(0,(bh-bw*9/16)/2);
+                    android.graphics.Path clip=new android.graphics.Path();
+                    clip.addRoundRect(dest,12,12,android.graphics.Path.Direction.CW);
+                    int save=c.save();
+                    c.clipPath(clip);
+                    c.drawBitmap(b,new android.graphics.Rect(dx,dy,bw-dx,bh-dy),dest,pen.brush);
+                    c.restoreToCount(save);
                 }
                 x+=w+12;
             }
         };
     }
 
+    private void rename(Group g) {
+        SourceNames.rename(activity,"gallery",g.id,g.title,()->{
+            gallery.renameSource(g.id,SourceNames.get(activity,"gallery",g.id,g.title));
+            refresh();
+        });
+    }
     private void info(Group g) {
         TvStyle.dialog(activity).setTitle(g.title).setMessage(g.address()+"\n\n"+g.stats())
-                .setPositiveButton(android.R.string.ok,null).show();
+                .setNegativeButton("返回",null)
+                .setNeutralButton("改名",(d,i)->rename(g))
+                .setPositiveButton(g.repo!=null?"断开":"退订",(d,i)->remove(g)).show();
     }
-    private void help(boolean privateOss) {
-        TvStyle.dialog(activity).setTitle(privateOss?"添加私有仓库":"电脑导入")
-                .setMessage(privateOss?"在电脑上用 PairTv add 配对新仓库。每个仓库使用独立的只读凭据。":
-                        "通过 ADB 连接电视，在电脑上运行\n\nnode tools/cooltv.mjs tv push <图集> --name <名称> --serial <设备> --apply")
-                .setPositiveButton(android.R.string.ok,null).show();
-    }
+
     private void pickFiles() {
         ui.dismiss();
         WallpaperSheet sheet=new WallpaperSheet(activity,null);
@@ -216,13 +249,11 @@ final class GallerySources {
         sheet.show();
     }
     private void remove(Group group) {
-        boolean privateOss=group.repo!=null;
-        String action=privateOss?"解除配对":"停止订阅";
-        TvStyle.dialog(activity).setTitle(action+"？")
-                .setMessage(group.address()+"\n\n保留本地壁纸和预设。"+(privateOss?"移除该仓库的凭据和在线图标库。":""))
-                .setNegativeButton("取消",null).setPositiveButton(action,(d,i)->{
-                    boolean ok=privateOss?WallpaperPairReceiver.forget(activity,group.repo):HttpsSubscription.stop(activity,group.feed.id);
-                    if (!ok) toast("正在更新，请稍后重试");
+        if (group.repo!=null) { SourceForm.disconnect(activity,group.repo,this::refresh); return; }
+        TvStyle.dialog(activity).setTitle("停止订阅？")
+                .setMessage(group.address()+"\n\n保留本地壁纸和预设。")
+                .setNegativeButton("取消",null).setPositiveButton("停止订阅",(d,i)->{
+                    if (!HttpsSubscription.stop(activity,group.feed.id)) toast("正在更新，请稍后重试");
                     else refresh();
                 }).show();
     }

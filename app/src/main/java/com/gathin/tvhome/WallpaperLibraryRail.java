@@ -24,7 +24,11 @@ final class WallpaperLibraryRail {
         TextView brand = new TextView(activity); brand.setText("图库"); brand.setTextSize(23); brand.setTextColor(0xfff2f3f4);
         brand.setTag("rail-title");
         brand.setTypeface(activity.getResources().getFont(R.font.outfit_medium),Typeface.BOLD);
-        bar.addView(brand,new LinearLayout.LayoutParams(dp(activity,76),-2));
+        brand.setSingleLine(true);
+        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        brand.setMaxWidth(Math.round(activity.getResources().getDisplayMetrics().widthPixels*.32f));
+        brand.setPadding(0,0,dp(activity,21),0);
+        bar.addView(brand,new LinearLayout.LayoutParams(-2,-2));
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         bar.addView(title,new LinearLayout.LayoutParams(0,-1,1));

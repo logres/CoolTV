@@ -39,10 +39,10 @@ final class WallpaperSubscription {
         return context.getSharedPreferences("oss_subscription", Context.MODE_PRIVATE);
     }
 
-    static boolean busy() { return pending>0 || HttpsSubscription.busy(); }
+    static boolean busy() { return pending>0 || HttpsSubscription.busy() || HttpsIconFeeds.busy() || WallpaperPairReceiver.adding(); }
 
     static boolean connected(Context context) {
-        return WallpaperPairReceiver.paired(context) || HttpsSubscription.enabled(context);
+        return CloudIconSubscription.connected(context) || HttpsSubscription.enabled(context);
     }
 
     static void requestAll(Context context, boolean manual, java.util.function.Consumer<Boolean> done) {
@@ -50,13 +50,13 @@ final class WallpaperSubscription {
         java.util.function.Consumer<Boolean> web=ossOk->HttpsSubscription.refresh(app,manual,webOk->{
             if (done!=null) done.accept(ossOk && webOk);
         });
-        enqueue(app,manual,true,CloudIconSubscription.useOss(app),null,null,web);
+        enqueue(app,manual,true,manual || CloudIconSubscription.automatic(app),true,null,null,web);
     }
 
     static boolean ossOk(Context app) {
         SharedPreferences p=prefs(app);
         for (OssRepositories.Repo r:OssRepositories.all(app)) if (p.getBoolean(r.key("failed"),false)) return false;
-        return !CloudIconSubscription.useOss(app) || !p.getBoolean(CloudIconSubscription.FAILED,false);
+        return !CloudIconSubscription.automatic(app) || !p.getBoolean(CloudIconSubscription.FAILED,false);
     }
 
     static void runOnWorker(Runnable task) { WORK.execute(task); }
@@ -144,11 +144,11 @@ final class WallpaperSubscription {
     }
 
     static void request(Context app,boolean manual,Runnable ready) {
-        enqueue(app,manual,true,CloudIconSubscription.useOss(app),null,null,ok->{ if (ready!=null) ready.run(); });
+        enqueue(app,manual,true,CloudIconSubscription.automatic(app),false,null,null,ok->{ if (ready!=null) ready.run(); });
     }
 
     static void updateRepository(Context app,String id,java.util.function.Consumer<Boolean> done) {
-        enqueue(app,true,true,false,id,null,done);
+        enqueue(app,true,true,false,false,id,null,done);
     }
 
     static void refreshIcons(Context app,boolean manual,java.util.function.Consumer<Boolean> done) {
@@ -156,11 +156,19 @@ final class WallpaperSubscription {
     }
 
     static void refreshIcons(Context app,boolean manual,String only,java.util.function.Consumer<Boolean> done) {
-        enqueue(app,manual,false,true,null,only,done);
+        enqueue(app,manual,false,true,true,null,only,done);
+    }
+
+    static void refreshPrivateIcons(Context app,String only,java.util.function.Consumer<Boolean> done) {
+        enqueue(app,true,false,true,false,null,only,done);
+    }
+
+    static void initialRepository(Context app,String id,boolean icons,java.util.function.Consumer<Boolean> done) {
+        enqueue(app,true,!icons,icons,false,id,null,done);
     }
 
     /** All sources share a serialized writer. A single-library action never joins a different request. */
-    private static void enqueue(Context context,boolean manual,boolean wallpapers,boolean icons,
+    private static void enqueue(Context context,boolean manual,boolean wallpapers,boolean icons,boolean webIcons,
                                 String repoId,String library,java.util.function.Consumer<Boolean> done) {
         Context app=context.getApplicationContext();
         pending++;
@@ -174,7 +182,7 @@ final class WallpaperSubscription {
                     if (repoId!=null && !repo.id.equals(repoId) || library!=null && !repo.owns(library)) continue;
                     seen=true;
                     boolean walls=wallpapers && (manual || repo.automatic(p));
-                    boolean art=icons && (manual || CloudIconSubscription.useOss(app));
+                    boolean art=icons && (manual || CloudIconSubscription.automatic(app));
                     if (!manual) {
                         long now=System.currentTimeMillis();
                         long delta=now-p.getLong(repo.key("attempt"),0);
@@ -210,6 +218,11 @@ final class WallpaperSubscription {
                             if (p.getBoolean(repo.key("failed"),false)) ok=false;
                         } catch (Exception | OutOfMemoryError e) { failed(p,repo,e); ok=false; }
                     }
+                }
+                if (webIcons && icons && (library==null || IconLibrary.web(library)) && HttpsIconFeeds.enabled(app)) {
+                    checked=true;
+                    seen=true;
+                    if (!HttpsIconFeeds.sync(app,manual,library)) iconsOk=false;
                 }
                 if (checked) {
                     SharedPreferences.Editor edit=p.edit();

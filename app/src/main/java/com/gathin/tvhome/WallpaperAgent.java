@@ -34,7 +34,7 @@ final class WallpaperAgent {
             case "list": return page(WallpaperSubscription.works(app,true),request.offset,request.limit);
             case "use": return use(app,request);
             case "preset": return preset(app,request.number);
-            case "import": case "oss": case "refresh": case "subscribe": return WallpaperAgentTasks.enqueue(app,request);
+            case "import": case "oss": case "refresh": case "subscribeIcons": case "stopIcons": case "subscribe": return WallpaperAgentTasks.enqueue(app,request);
             case "unsubscribe":
                 List<HttpsSubscription.Feed> feeds=HttpsSubscription.all(app);
                 String id=null;
@@ -76,12 +76,14 @@ final class WallpaperAgent {
             String library=choices.getString(i);
             int count=IconPlan.ORIGINAL.equals(library)?AllAppsActivity.launchable(app).size():
                     IconPlan.BUILTIN.equals(library)?builtin:snapshot.pack(library).size();
-            libraries.put(object("id",library,"name",IconLibrary.title(library),"count",count,
-                    "updatable",IconLibrary.remote(library),"active",primary.equals(library)));
+            HttpsIconFeeds.Feed f=IconLibrary.web(library)?HttpsIconFeeds.find(app,library):null;
+            libraries.put(object("id",library,"name",SourceNames.icon(app,library),"count",count,
+                    "updatable",IconLibrary.online(library),"active",primary.equals(library),
+                    "host",f==null?null:f.uri.getHost(),"scope",f==null?null:f.id.substring(6)));
         }
         return object("ok",true,"mode",primary,"app",pkg,"label",label,"selected",primary,
                 "effective",pkg==null ? null : snapshot.source(pkg,built),"libraries",libraries,
-                "available",choices,"autoUpdate",CloudIconSubscription.useOss(app),
+                "available",choices,"autoUpdate",CloudIconSubscription.automatic(app),
                 "builtin",builtin,"local",snapshot.count(true),"oss",snapshot.count(false));
     }
 
@@ -110,10 +112,15 @@ final class WallpaperAgent {
         for (HttpsSubscription.Feed feed:HttpsSubscription.all(app))
             feeds.put(object("host",feed.host,"scope",scope(feed.scope),"oss",feed.oss,
                     "autoUpdate",feed.automatic(WallpaperSubscription.prefs(app))));
+        JSONArray iconFeeds=new JSONArray();
+        for (HttpsIconFeeds.Feed feed:HttpsIconFeeds.all(app))
+            iconFeeds.put(object("host",feed.uri.getHost(),"scope",feed.id.substring(6),"oss",feed.oss,
+                    "name",SourceNames.icon(app,feed.id),"cached",!CloudIconSubscription.ready(app).pack(feed.id).isEmpty()));
         JSONObject last=WallpaperAgentTasks.last(app);
         return object("ok",true,"paired",WallpaperPairReceiver.paired(app),"busy",WallpaperSubscription.busy() || WallpaperAgentTasks.busy(last),
                 "https",HttpsSubscription.enabled(app),"httpsHost",HttpsSubscription.host(app),"packages",true,
                 "iconMode",CloudIconSubscription.ready(app).plan.mode,"iconLibraries",true,
+                "iconFeeds",iconFeeds.length(),"iconSubscriptions",iconFeeds,"iconSync",CloudIconSubscription.connected(app) && CloudIconSubscription.automatic(app),
                 "privateBuckets",OssRepositories.all(app).size(),"httpsFeeds",feeds,
                 "ossWallpapers",OssRepositories.automatic(app),
                 "httpsSync",HttpsSubscription.enabled(app) && HttpsSubscription.automatic(app),
@@ -121,7 +128,7 @@ final class WallpaperAgent {
                 "ossChecked",WallpaperSubscription.prefs(app).getLong("success",0),
                 "iconsChecked",WallpaperSubscription.prefs(app).getLong(CloudIconSubscription.CHECKED,0),
                 "iconsFailed",WallpaperSubscription.prefs(app).getBoolean(CloudIconSubscription.FAILED,false),
-                "localIcons",CloudIconSubscription.localCount(app),"ossIcons",WallpaperPairReceiver.paired(app) && CloudIconSubscription.useOss(app),
+                "localIcons",CloudIconSubscription.localCount(app),"ossIcons",WallpaperPairReceiver.paired(app) && CloudIconSubscription.automatic(app),
                 "works",works.size(),"versions",count,"presets",presets,"active",active(app),"last",last);
     }
 

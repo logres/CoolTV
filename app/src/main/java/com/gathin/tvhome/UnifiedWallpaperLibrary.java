@@ -201,7 +201,7 @@ final class UnifiedWallpaperLibrary {
         removed.setVisibility(removedOnly || !hidden.isEmpty() &&
                 !WallpaperSubscription.visibleWorks(activity,hidden,true).isEmpty() ? View.VISIBLE : View.GONE);
         removed.setText(removedOnly?"图库":"已移除");
-        ((TextView)rail.findViewWithTag("rail-title")).setText(removedOnly?"已移除":"图库");
+        updateSourceRail();
         filter.setVisibility(removedOnly?View.GONE:View.VISIBLE);
         if (afterChange>=0 && !visibleEntries.isEmpty())
             focusedKey=visibleEntries.get(Math.min(afterChange,visibleEntries.size()-1)).key;
@@ -307,6 +307,27 @@ final class UnifiedWallpaperLibrary {
         };
         WallpaperSubscription.requestAll(activity,false,ok -> changed.run());
         if (WallpaperSubscription.busy()) updateCloudSummary();
+    }
+
+    void renameSource(String key,String name) {
+        if (!key.equals(sourceKey)) return;
+        sourceName=name;
+        updateSourceRail();
+    }
+
+    private void updateSourceRail() {
+        boolean scoped=!removedOnly && sourceKey!=null;
+        TextView brand=rail.findViewWithTag("rail-title");
+        brand.setText(removedOnly?"已移除":scoped?"图库  ›  "+sourceName:"图库");
+        Button source=rail.findViewWithTag("rail-sources");
+        source.setText(scoped?"全部壁纸":"来源");
+        source.getLayoutParams().width=dp(scoped?98:76);
+        source.setOnClickListener(v->{
+            if (!scoped) { activity.showSources(); return; }
+            sourceCategory=-1;
+            savedFilter="all"; savedCollection="";
+            backFromSource();
+        });
     }
 
     void sources() { sources(-1,null); }

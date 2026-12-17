@@ -92,12 +92,16 @@ final class OssRepositories {
     }
 
     static boolean register(Context app,String envelope,OssWallpaperSource source,boolean manual) throws Exception {
+        return register(app,envelope,source,manual,false);
+    }
+
+    static boolean register(Context app,String envelope,OssWallpaperSource source,boolean manual,boolean iconsOnly) throws Exception {
         SharedPreferences p=WallpaperSubscription.prefs(app);
         String id=source.scope();
         boolean first=all(app).isEmpty();
         Repo repo=new Repo(!p.contains(ENVELOPE),id,p.getString("legacyCloudSource",""),source.host());
         SharedPreferences.Editor edit=p.edit().putString(repo.envelope(),envelope)
-                .putString(repo.key("oss.host"),repo.host).putBoolean(repo.key("auto"),!manual);
+                .putString(repo.key("oss.host"),repo.host).putBoolean(repo.key("auto"),!manual && !iconsOnly);
         for (String key:new String[]{"attempt","success","status","failed","catalog","catalogETag","catalogSource"})
             edit.remove(repo.key(key));
         if (repo.primary) edit.putString(WallpaperPairReceiver.BOUND_SOURCE,id);
@@ -106,8 +110,10 @@ final class OssRepositories {
             more.add(id);
             edit.putStringSet(OTHERS,more);
         }
-        if (first) edit.putBoolean(CloudIconSubscription.USE_OSS,!manual)
-                .remove(CloudIconSubscription.CHECKED).remove(CloudIconSubscription.FAILED);
+        if (first && !HttpsIconFeeds.enabled(app)) {
+            if (manual || !p.contains(CloudIconSubscription.AUTOMATIC)) edit.putBoolean(CloudIconSubscription.AUTOMATIC,!manual);
+            edit.remove(CloudIconSubscription.CHECKED).remove(CloudIconSubscription.FAILED);
+        }
         return edit.commit();
     }
 

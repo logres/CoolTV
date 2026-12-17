@@ -40,6 +40,8 @@ final class LibraryBrowser extends Dialog {
         final Sample sample;
         final boolean active;
         final Runnable open;
+        boolean leadingCover;
+        Item withCover() { leadingCover=true; return this; }
         final List<Action> actions;
         Item(String key,String name,String meta,boolean active,Sample sample,Runnable open,Action... controls) {
             this.key=key; this.name=name; this.meta=meta; this.sample=sample; this.active=active;
@@ -274,15 +276,22 @@ final class LibraryBrowser extends Dialog {
                 pen.box(c,100,y-85,cut,y+85,23,PosterRibbon.PAPER);
                 pen.box(c,115,y-40,122,y+40,4,0xff397cad);
             } else pen.box(c,100,y-85,cut,y+85,23,0x13ffffff);
+            int x=154;
+            if (item.leadingCover) {
+                pen.box(c,x-10,y-63,x+214,y+63,12,0x29091325);
+                if (item.sample!=null) item.sample.draw(c,pen,x-10,y,224,fg);
+                else pen.icon(c,"gallery",x+102,y,62,fg);
+                x+=248;
+            }
             int span=cut-306;
-            int titleWidth=item.sample==null?cut-251:Math.min(610,span/2+60);
+            int titleWidth=item.leadingCover?cut-x-92:item.sample==null?cut-251:Math.min(610,span/2+60);
             if (item.active) {
                 pen.icon(c,"tick",179,y-27,39,on?0xff116857:0xff89e2c9);
                 pen.text(c,item.name,213,y-27,46,fg,2,titleWidth-62,false,false);
-            } else pen.text(c,item.name,154,y-27,46,fg,2,titleWidth,false,false);
-            pen.text(c,item.meta,154,y+34,32,on?0xff364e63:0xffb6cbe1,1,
-                    item.sample==null?cut-251:titleWidth+10,false,false);
-            if (item.sample!=null) {
+            } else pen.text(c,item.name,x,y-27,46,fg,2,titleWidth,false,false);
+            pen.text(c,item.meta,x,y+34,32,on?0xff364e63:0xffb6cbe1,1,
+                    item.sample==null || item.leadingCover?titleWidth:titleWidth+10,false,false);
+            if (item.sample!=null && !item.leadingCover) {
                 float l=177+titleWidth;
                 item.sample.draw(c,pen,l,y,cut-l-112,fg);
             }

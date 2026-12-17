@@ -110,7 +110,7 @@ library/
 
 ## 图标清单
 
-`_icons.v1.json` 可省略。它的 `version` 为 `1`，`icons` 最多 256 项，按 Android 应用包名区分。每个 `packageName` 唯一，`label` 为 1–60 字符的显示名，`enabled` 控制是否使用这个图标。`.coolicons` 与图标清单结构相同，可通过 `tv push --name` 导入本地，或存放在 OSS 的 `tv/live/icons/<名称>.coolicons`。同名本地库替换，不同库并存。选定的主用库保存在电视本地。未覆盖的应用使用原图。壁纸包、图库文件夹和 HTTPS 订阅均不会替换图标。图标清单只改变已有应用的图形，不能安装软件、创建独立入口或提供对应服务。
+`_icons.v1.json` 可省略。它的 `version` 为 `1`，`icons` 最多 256 项，按 Android 应用包名区分。每个 `packageName` 唯一，`label` 为 1–60 字符的显示名，`enabled` 控制是否使用这个图标。`.coolicons` 与图标清单结构相同，可通过 `tv push --name` 导入本地，也可存放在 OSS 的 `tv/live/icons/<名称>.coolicons`，或单独发布为 HTTPS 文件供 `tv subscribe --icons` 订阅。同名本地库替换，不同库并存。选定的主用库保存在电视本地。未覆盖的应用使用原图。壁纸包、图库文件夹和壁纸链接均不会替换图标。图标清单只改变已有应用的图形，不能安装软件、创建独立入口或提供对应服务。
 
 ```json
 {

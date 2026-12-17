@@ -29,8 +29,10 @@
 ## 更新失败时
 
 - 壁纸清单缺失、版本不支持、列表不完整或仓库暂时为空时，电视保留可用的离线内容。OSS 单个下载失败时尽量沿用已验证的旧版本。HTTPS 更新按整批提交。
-- 图标只在 ETag 变化时重新下载，校验后原子替换订阅缓存。列表读取失败或新图标包无效时保留旧缓存。成功读完全部分页且确认图标清单已移除时，撤下对应订阅图标，保留其他在线库与本地导入库。
+- 已授权的 OSS 图标只在 ETag 变化时重新下载，校验后原子替换订阅缓存。列表读取失败或新图标包无效时保留旧缓存。成功读完全部分页且确认图标清单已移除时，撤下对应订阅图标，保留其他在线库与本地导入库。
 - [WallpaperRetirement](../app/src/main/java/com/gathin/tvhome/WallpaperRetirement.java) 记录失去索引引用的缓存副本。清理会检查保留引用和七天宽限期。原 U 盘文件不参与清理。
+- [SourceForm](../app/src/main/java/com/gathin/tvhome/SourceForm.java) 共用「添加 OSS」入口。无凭证时使用公开 HTTPS 清单或图标文件。带凭证时由 [OssEndpoint](../app/src/main/java/com/gathin/tvhome/OssEndpoint.java) 校验官方桶域名，再通过设备密钥加密和验证只读访问。访问凭证只归该桶使用。
+- [HttpsIconFeeds](../app/src/main/java/com/gathin/tvhome/HttpsIconFeeds.java) 按规范化 URL 区分图标订阅。已验证缓存和 ETag 均可用时发条件请求。无 ETag 时比对内容摘要。校验失败沿用上一个可用版本。退订会先把图标保存到独立本地库。
 - 电视上的移除只作用于本机。电脑用 `edit` 和 `sync` 退订时只修改作品清单，OSS 原件仍计入存储。已有本地导入不会随订阅移除。
 
 ## 代码入口

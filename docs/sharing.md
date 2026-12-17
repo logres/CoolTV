@@ -47,13 +47,13 @@ node tools/cooltv.mjs tv status --serial TV_SERIAL --json
 电视会先校验清单和每个新增文件，全部成功才保存地址和新索引。同一地址、相同路径、长度和 SHA-256 的正常缓存会复用。只改标题或构图时只需刷新清单。更新时导出到新目录，优先整站切换。逐个上传时先传媒体、最后替换清单，同时刷新 CDN 缓存。站点返回错误、内容不符或清单为空时，电视继续使用上一次成功的版本。
 
 - 使用系统信任的 TLS 证书和最终地址。路径可用英文字母、数字、`/`、`-`、`_`、`.` 和 `~`。禁用重定向、登录信息、查询参数、锚点和相对跳转。目录自动补 `index.json`。站点须允许匿名读取，地址应按公开信息处理。
-- 1.7 可同时添加多个 HTTPS 地址、多个私有 OSS 和本地图集。公开 OSS 上的静态站点可从「OSS 仓库 → 添加链接」接入。私有桶用 [PairTv](oss.md)。
-- 每条链接有「地址」「更新」「自动更新」和「退订」。退订保留本地内容和预设。多条链接时从 `tv status --json` 的 `httpsFeeds` 复制目标 `scope`，执行 `node tools/cooltv.mjs tv unsubscribe https --scope SCOPE --serial TV_SERIAL --apply`。
-- 图库打开时列出所有来源的作品。进入「筛选 → 来源」选某个地址或图集，按返回恢复之前的位置。不同来源的同名作品可用 `tv list --json` 的 `source`、`scope`、`id` 和 `variant` 区分。
+- 图库和图标页各自管理订阅。公开 OSS 静态链接从「来源 → OSS → 添加 OSS」接入。私有桶在同一表单展开「添加访问凭证」，也可在电脑上用 [PairTv](oss.md)。
+- 对单条壁纸链接可手动更新或开关自动更新。「管理」里可查看地址、改名和退订。退订保留本地内容和预设。多条链接时从 `tv status --json` 的 `httpsFeeds` 复制目标 `scope`，执行 `node tools/cooltv.mjs tv unsubscribe https --scope SCOPE --serial TV_SERIAL --apply`。
+- 图库打开时列出所有来源的作品。「来源」里点封面可只看这一套，顶部显示「图库 › 图集名」。选「全部壁纸」回到原位置。也可以从「筛选 → 来源」切换范围。不同来源的同名作品可用 `tv list --json` 的 `source`、`scope`、`id` 和 `variant` 区分。
 
 ## 只换图标
 
-在 [CoolTV CLI](adb.md) 用 `tv push` 发送独立图标包。1.7 默认以文件名作为库名，可用 `--name` 指定名称。同名包会替换，不同名包并存。
+在 [CoolTV CLI](adb.md) 用 `tv push` 发送独立图标包。默认以文件名作为库名，可用 `--name` 指定名称。同名包会替换，不同名包并存。
 
 ```sh
 node tools/cooltv.mjs pack-icons examples/library --out ./Icons.coolicons --apply
@@ -62,7 +62,7 @@ node tools/cooltv.mjs tv push ./Icons.coolicons --serial TV_SERIAL --apply --jso
 node tools/cooltv.mjs tv icons --serial TV_SERIAL --json
 ```
 
-首页「图标」列出应用原图、CoolTV 内置库、已导入的本地库和已同步的 OSS 库。打开一套即可看全部图标，按确定对照亮底和暗底，左右翻看。预览不会切换图标库。
+首页「图标」列出应用原图、CoolTV 内置实心图标、本地库、OSS 和 HTTPS 图标库。新安装默认使用「应用原图」。升级保留现有选择。打开一套即可看全部图标，按确定对照亮底和暗底，左右翻看。预览不会切换图标库。
 
 上移到「设为主用」并确认，或用菜单键直接跳到顶部。一次只用一套，不支持跨库混搭。主用库没有覆盖的应用显示原图。应用自身也没有图标时尝试内置图形，再用 Android 默认图标。
 
@@ -71,12 +71,24 @@ node tools/cooltv.mjs tv icons --serial TV_SERIAL --json
 | 库内「更新」 | 只更新当前在线库 |
 | 库内「存到本地」 | 保存一份独立副本，同名时先确认 |
 | 库内「移除」 | 移除该本地库，移除主用库后恢复应用原图 |
-| 外层「全部更新」 | 检查所有已配对仓库，也会发现新库 |
+| 外层「全部更新」 | 检查已授权的 OSS 和所有图标链接，发现新上架的 OSS 图标库 |
 | 外层「自动更新」 | 控制图标库的持续同步。关闭后仍可使用缓存和手动更新 |
+
+## 订阅一套图标
+
+把 `.coolicons` 或相同结构的 `.json` 单独放到静态站点，使用可直接读取的 HTTPS 文件链接。打开「图标 → 来源 → HTTPS 订阅 → 添加链接」。公开 OSS 可以从「图标 → 来源 → OSS → 添加 OSS」进入。图标和壁纸分开订阅。
+
+```sh
+node tools/cooltv.mjs tv subscribe https://example.org/pixel.coolicons --icons --serial TV_SERIAL --apply
+node tools/cooltv.mjs tv icons --serial TV_SERIAL --json
+node tools/cooltv.mjs tv unsubscribe icons --scope SCOPE --serial TV_SERIAL --apply
+```
+
+最后一条仅用于退订。把 `SCOPE` 换成图标库对应的 `scope`。也可以在来源页选择「管理 → 退订」。电视把有效缓存转为本地图标库，同名时追加编号。退订的库若正在使用，继续使用本地副本。私有桶的「断开」会同时取消该桶的壁纸和图标授权，见 [OSS 说明](oss.md)。
 
 ## 文件约定
 
 - `pack` 和 `export` 只输出清单里已订阅的媒体，自动写入相对路径、字节数和双摘要。目标须是图库外的新路径，父目录须存在。
 - `.cooltv` 使用无压缩 ZIP32，包内为 `tv/live/_catalog.v1.json` 与 `tv/live/works/…`，整体小于 4 GiB。电视导入时要留出暂存包、媒体副本和 256 MiB 余量。大图库优先拆包或用 HTTPS。请使用 `pack` 生成，直接压缩原目录可能包含多余条目或使用不同编码。
-- `.coolicons` 是独立的 [v1 图标清单](formats.md)，最大 512 KiB。它没有壁纸 ID、配对信息或可执行代码。`.cooltv` 和 HTTPS 站点均不含图标包。
+- `.coolicons` 是独立的 [v1 图标清单](formats.md)，最大 512 KiB。它没有壁纸 ID、配对信息或可执行代码。`.cooltv` 和 `export` 生成的壁纸站点均不含图标包。
 - [作品及媒体约束](formats.md)适用于两种壁纸发布方式。文件摘要用于发现损坏，来源可信程度由你选择的发布者和站点决定。

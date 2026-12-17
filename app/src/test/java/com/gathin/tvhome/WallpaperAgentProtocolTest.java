@@ -30,6 +30,17 @@ public class WallpaperAgentProtocolTest {
         return WallpaperAgentProtocol.decode(raw(value));
     }
 
+    @Test public void directIconLinksAreScopedAndNeverCarryCredentials() throws Exception {
+        JSONObject link=new JSONObject().put("op","subscribeIcons").put("token",TOKEN)
+                .put("url","https://SITE.org:443/pixel.coolicons").put("source","oss");
+        assertEquals("https://site.org/pixel.coolicons",request(link.toString()).url);
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request(link.put("secret","value").toString()));
+        JSONObject stop=new JSONObject().put("op","stopIcons").put("token",TOKEN);
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request(stop.toString()));
+        String scope=TOKEN+TOKEN;
+        assertEquals(scope,request(stop.put("scope",scope).toString()).scope);
+    }
+
     @Test public void ossActionsAreTypedAndRequireExplicitReplacement() throws Exception {
         JSONObject raw=new JSONObject().put("op","oss").put("token",TOKEN);
         for (String source:Arrays.asList("icons-once","icons-replace","icons-sync","icons-pause",

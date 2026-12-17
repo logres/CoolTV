@@ -85,6 +85,54 @@ public final class WallpaperPairReceiver extends BroadcastReceiver {
         return "PAIRED";
     }
 
+    private static final java.util.concurrent.atomic.AtomicBoolean ADDING=new java.util.concurrent.atomic.AtomicBoolean();
+
+    private static String seal(byte[] body) throws Exception {
+        java.security.PublicKey key=java.security.KeyFactory.getInstance("RSA").generatePublic(
+                new java.security.spec.X509EncodedKeySpec(Base64.decode(publicKey(),B64)));
+        Cipher encrypt=Cipher.getInstance("RSA/ECB/OAEPPadding");
+        encrypt.init(Cipher.ENCRYPT_MODE,key,
+                new OAEPParameterSpec("SHA-256","MGF1",MGF1ParameterSpec.SHA1,PSource.PSpecified.DEFAULT));
+        return Base64.encodeToString(encrypt.doFinal(body),B64);
+    }
+
+    static boolean adding() { return ADDING.get(); }
+
+    /** Verify read access using a signed list before committing the same device envelope used by PairTv. */
+    static void add(Context context,byte[] body,boolean icons,java.util.function.Consumer<String> done) {
+        if (!ADDING.compareAndSet(false,true)) {
+            Arrays.fill(body,(byte)0);
+            done.accept("正在添加 OSS，请稍候");
+            return;
+        }
+        Context app=context.getApplicationContext();
+        android.os.Handler ui=new android.os.Handler(app.getMainLooper());
+        new Thread(()->{
+            try {
+                String encrypted;
+                try { encrypted=seal(body); }
+                finally { Arrays.fill(body,(byte)0); }
+                OssWallpaperSource source=open(encrypted);
+                String id=source.scope();
+                if (OssRepositories.find(app,id)!=null) throw new WallpaperFeed.Failure("这个 OSS 已连接");
+                source.list();
+                synchronized (WallpaperPairReceiver.class) {
+                    if (OssRepositories.find(app,id)!=null) throw new WallpaperFeed.Failure("这个 OSS 已连接");
+                    if (!OssRepositories.register(app,encrypted,source,false,icons)) throw new WallpaperFeed.Failure("未能保存 OSS 配置");
+                    CloudIconSubscription.reload(app);
+                    WallpaperSyncJob.reconcile(app);
+                }
+                ui.post(()->{
+                    WallpaperSubscription.initialRepository(app,id,icons,ok->done.accept(ok?null:"已连接，内容更新待重试"));
+                    ADDING.set(false);
+                });
+            } catch (Exception | OutOfMemoryError failure) {
+                String message=failure instanceof WallpaperFeed.Failure?failure.getMessage():"无法连接，请检查桶地址和只读访问凭证";
+                ui.post(()->{ ADDING.set(false); done.accept(message); });
+            }
+        },"CoolTV OSS setup").start();
+    }
+
     static synchronized boolean forget(Context context,OssRepositories.Repo repo) {
         if (WallpaperSubscription.busy()) return false;
         if (!OssRepositories.remove(context,repo)) return false;

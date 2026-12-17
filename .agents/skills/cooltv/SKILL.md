@@ -46,11 +46,13 @@ node tools/cooltv.mjs tv status --serial SERIAL --json
 按[分享指南](../../../docs/sharing.md)选一条路径。先核对已安装版本，1.2.0 起支持以下功能。
 
 - 离线分享用 `pack 图库 --out ./Travel.cooltv`，静态站点用 `export 图库 --out ./site`。输出位置须为图库外的新路径。`export` 只写本地目录。部署需明确的站点和授权，检查可见范围、作品权利及原文件元数据。先上传媒体，再更新 `index.json`。
-- 1.7 的图库合并展示各来源的壁纸。用 `tv status --serial SERIAL --json` 查 `httpsFeeds`、`privateBuckets`、`scheduled` 和 `iconLibraries`，用 `tv list` 查每版的 `kit`、`source`、`scope`。同名时必须指定目标来源。
-- `tv subscribe https://example.org/art/ --serial SERIAL` 追加 HTTPS 清单，公开 OSS 自定义域名可加 `--source oss`。只接收无账号、无查询参数、无重定向的 HTTPS。多条地址共存。退订只针对用户指定的 `tv unsubscribe https --scope SCOPE --serial SERIAL`，保留缓存。私有 OSS 首次用 `PairTv.java pair`，追加用 `PairTv.java add`，沿用其他配对。凭据只交给配对工具。
+- 图库合并展示全部壁纸，点来源封面按图集浏览。图标按库预览，默认使用应用原图。用 `tv status --serial SERIAL --json` 查 `httpsFeeds`、`iconSubscriptions`、`privateBuckets`、`scheduled` 和 `iconLibraries`，用 `tv list` 查每版的 `kit`、`source`、`scope`。同名时必须指定目标来源。
+- `tv subscribe https://example.org/art/ --serial SERIAL` 追加 HTTPS 清单，公开 OSS 自定义域名可加 `--source oss`。只接收无账号、无查询参数、无重定向的 HTTPS。多条地址共存。退订只针对用户指定的 `tv unsubscribe https --scope SCOPE --serial SERIAL`，保留缓存。私有 OSS 首次用 `PairTv.java pair`，追加用 `PairTv.java add`，沿用其他配对。电视两页均可用「来源 → OSS → 添加 OSS → 添加访问凭证」。私有桶共用授权。公开链接与密钥分开处理。
+- 1.8 起用 `tv subscribe https://example.org/pixel.coolicons --icons --serial SERIAL` 单独订阅图标，支持无参数的 HTTPS `.coolicons` 或 `.json` 直链。`tv unsubscribe icons --scope SCOPE --serial SERIAL` 只停对应链接，保留本地副本。`scope` 取自 `status.iconSubscriptions`。`tv refresh --source https` 检查公开壁纸及图标链接。
+- 本地样例可用 `pack examples/library --out ./Travel.cooltv` 和 `pack-icons examples/pixel --out ./Pixel.coolicons`，分别用名称「远行」「像素」。生成、导入均先预演，获授权后再加 `--apply`。导入与切换是分开的操作。
 - 用 `tv push 文件名 --name 名称 --serial SERIAL` 从电脑经 ADB 导入目录、`.cooltv` 或 `.coolicons`。名称省略时取文件名或目录名。用预演的 `request.name` 核对。图集同名增量合并，图标库同名替换。先确认目标库和替换授权。换壁纸不会换图标。
 - 用 `tv icons --serial SERIAL --json` 看 `libraries` 和 `available`。只允许一套主用库，`tv icons --source 库ID` 切换，缺图使用应用原图。`--app 包名` 只读查询 `effective`。不要提交混搭或逐应用设置。
-- `tv oss icons --mode update --library 库ID` 单独检查一套，省略 `--library` 则检查所有在线库。`tv oss icons|wallpapers --mode once|sync|pause` 分别为单次导入、开启并更新、暂停自动更新。图标 `once` 可指定 `--library`，若目标已存在先确认授权再加 `--replace`。上述命令均需 `--serial SERIAL`，写入先预演，再按授权加 `--apply`。暂停保留本地缓存。30 分钟为请求的调度间隔。
+- `tv oss icons --mode update --library 库ID` 单独检查一套，省略 `--library` 则检查所有已授权桶里的图标库。图标自动更新开关对所有在线图标库生效。`tv oss icons|wallpapers --mode once|sync|pause` 分别为单次导入、开启并更新、暂停自动更新。图标 `once` 可指定 `--library`，若目标已存在先确认授权再加 `--replace`。上述命令均需 `--serial SERIAL`，写入先预演，再按授权加 `--apply`。暂停保留本地缓存。30 分钟为请求的调度间隔。
 - 发布指定图标库用 `sync-icons ./Icons.coolicons --config 配置文件 --name 库名`，不传名称时更新默认库。先核对 `packages` 和 `iconRevision`，再加 `--revision` 和 `--apply`。先确认命名库的 OSS 权限覆盖 `tv/live/icons/*.coolicons`。`seed` 和 `sync` 默认只处理壁纸。
 
 ## 订阅自己的 OSS
@@ -59,7 +61,7 @@ node tools/cooltv.mjs tv status --serial SERIAL --json
 
 - 空前缀用 `seed 图库 --config 配置文件` 建库，已有清单用 `sync 图库 --config 配置文件`。预演列出上传、复用、作品和图标变更。`--icons` 才合并图标，恢复单版须 `--include 作品ID/版本ID`。整件恢复用 `edit --subscribe` 后再同步。退订只改清单，不删除 OSS 原件。
 - 用 `list --config 配置文件` 复核，配对后执行 `tv refresh --source oss` 或等电视自动拉取。对照 `tv list` 检查对应来源与版本。避免同一前缀并发写入，失败后先重新预演。
-- 只读配对使用 JDK 17+ 和 `java tools/PairTv.java pair`。由用户在受信任终端隐藏输入只读凭据，或由已配置的凭据管理器为单次命令提供环境。不要让用户把密钥贴到聊天里。已有绑定需要用户在电视端解除。
+- 只读配对使用 JDK 17+ 和 `java tools/PairTv.java pair`。由用户在受信任终端隐藏输入只读凭据，或由已配置的凭据管理器为单次命令提供环境。不要让用户把密钥贴到聊天里。新增其他桶无需解绑。仅轮换同一桶的凭证时，先明确告知会同时停止该桶的壁纸和图标同步，获得用户授权后再断开。
 
 ## 适配其他电视
 
