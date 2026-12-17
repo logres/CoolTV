@@ -54,16 +54,27 @@ node tools/cooltv.mjs tv status --serial TV_SERIAL --json
 
 ## 只换图标
 
-![全局应用图标，示例为未配对的模拟器](media/icons.jpg)
+1.4 起支持直接预览。
 
-桌面和「全部应用」共用一套图形。匹配顺序为本地启用的图标、已开启的 OSS 图标、内置图标、应用自带图形。单色图标跟随壁纸的前景色。只有已安装的应用才会出现。
+从「布局 → 应用图标」进入，在「预览范围」切换当前组合、内置、云端或本地。这里只展示已有的矢量图案，预览不改变设置，也不代表电视装了这些应用。
+
+桌面和「全部应用」共用一套图形。匹配顺序为本地启用的图标、已开启的 OSS 图标、内置图标、应用自带图形。单色图标跟随壁纸的前景色。桌面和应用列表中只显示已安装的应用。
 
 ```sh
 node tools/cooltv.mjs pack-icons examples/library --out ./Icons.coolicons --apply
 node tools/cooltv.mjs tv push ./Icons.coolicons --serial TV_SERIAL --apply --json
 ```
 
-本地导入会替换上一次的本地图标包。选择「恢复默认图标」可移除本地覆盖。已配对的设备还有「OSS 图标」开关，关闭后壁纸仍照常同步。要给多台已配对的电视更新图标，用 [sync-icons](sync.md) 按包名合并。
+电视上选择文件后先看图案和本机匹配数，确认才替换原本地包。返回会取消。选择「移除本地包」可撤销本地覆盖。已配对的设备还有「云端图标」开关，关闭后壁纸仍照常同步。要给多台已配对的电视更新图标，用 [sync-icons](sync.md) 按包名合并。
+
+上面的 `tv push --apply` 直接应用文件。没有通用文件选择器的电视也可以先用 ADB 传到收件目录，再从「布局 → 应用图标 → 收到的图标包」预览确认。以下命令使用通用版应用 ID，执行前确认收件位置没有同名文件。
+
+```sh
+adb -s TV_SERIAL shell mkdir -p /sdcard/Android/data/io.github.logres.cooltv/files/inbox
+adb -s TV_SERIAL push ./Icons.coolicons /sdcard/Android/data/io.github.logres.cooltv/files/inbox/icons.coolicons
+```
+
+重新进入图标页时检测收件文件。应用成功后使用应用内副本，收件文件可自行移走。
 
 ## 文件约定
 

@@ -15,6 +15,9 @@ import java.util.function.IntConsumer;
 
 /** Keep the original wall in the window behind this one. Only the menu edge needs contrast. */
 final class WallpaperSheet extends Dialog {
+    interface Preview { void draw(Canvas canvas,PosterPaint pen); }
+    private Preview preview;
+    void preview(Preview value) { preview=value; panel.invalidate(); }
     private final Panel panel;
     private final android.view.ViewGroup beneath;
     private final EdgeMotion motion;
@@ -222,6 +225,7 @@ final class WallpaperSheet extends Dialog {
             c.save();
             c.scale(getWidth()/1920f,getHeight()/1080f);
             if(!insideChannel) pen.edge(c,right);
+            if (preview!=null) preview.draw(c,pen);
             pages.content(c);
             if (right) c.translate(1140,0);
             pen.icon(c,"left",113,143,42,accent);

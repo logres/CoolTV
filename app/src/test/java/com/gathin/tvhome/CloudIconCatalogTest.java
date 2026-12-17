@@ -24,6 +24,7 @@ public final class CloudIconCatalogTest {
                 + "\"cap\":\"square\",\"join\":\"bevel\"}";
         CloudIconCatalog catalog = read(catalog(icon("com.example.App", "电视🎬", true, drawn, outlined),
                 icon("com.example.app", "停用", false, PATH)));
+        assertEquals("电视🎬",catalog.labels.get("com.example.App"));
         assertEquals(2, catalog.count);
         assertEquals(1, catalog.enabled.size());
         assertFalse(catalog.enabled.containsKey("com.example.app"));
@@ -42,6 +43,15 @@ public final class CloudIconCatalogTest {
         assertEquals(CloudIconCatalog.Fill.NONE, paths.get(1).fill);
         assertEquals(CloudIconCatalog.Cap.SQUARE, paths.get(1).cap);
         assertEquals(CloudIconCatalog.Join.BEVEL, paths.get(1).join);
+    }
+
+    @Test public void bundledPreviewUsesTheSameValidatedCatalogAsTheDock() throws Exception {
+        CloudIconCatalog pack=CloudIconCatalog.parse(java.nio.file.Files.readAllBytes(
+                java.nio.file.Paths.get("src/main/assets/app-icons.v1.json")));
+        assertEquals(pack.enabled.keySet(),pack.labels.keySet());
+        assertEquals("天气",pack.labels.get("com.xiaomi.tweather"));
+        assertEquals("相册",pack.labels.get("com.mitv.gallery"));
+        assertEquals("Aerial Views",pack.labels.get("com.neilturner.aerialviews"));
     }
 
     @Test public void emptyAndDisabledCatalogsHaveNoOverrides() {

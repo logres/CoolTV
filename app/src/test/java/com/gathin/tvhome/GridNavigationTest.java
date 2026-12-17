@@ -10,6 +10,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class GridNavigationTest {
+    @Test public void partialCommonRowsClampVerticalAndReturnLeftToRail() {
+        assertEquals(1,GridNavigation.groupedTarget(1,7,2,1,0));
+        assertEquals(3,GridNavigation.groupedTarget(1,7,2,0,1));
+        assertEquals(1,GridNavigation.groupedTarget(6,7,2,0,-1));
+        assertEquals(-1,GridNavigation.groupedTarget(2,7,2,-1,0));
+        assertEquals(0,GridNavigation.groupedTarget(0,3,0,0,-1));
+    }
     @Test public void hebrewDockStartsOnTheRightAndStopsAtTheLeft() {
         assertTrue(GridNavigation.atHorizontalEdge(0, 11, 4, true, false));
         assertFalse(GridNavigation.atHorizontalEdge(0, 11, 4, true, true));

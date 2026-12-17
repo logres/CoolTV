@@ -37,6 +37,12 @@ final class CloudIconSubscription {
             this.useOss = useOss;
         }
 
+        Map<String, CloudIconArtwork> localPack() { return local.enabled; }
+        Map<String, CloudIconArtwork> cachedCloud() { return remote.enabled; }
+        Map<String, CloudIconArtwork> cloudPack() {
+            return useOss ? remote.enabled : Collections.emptyMap();
+        }
+
         CloudIconArtwork find(String pkg) {
             CloudIconArtwork override = local.enabled.get(pkg);
             return override != null ? override : useOss ? remote.enabled.get(pkg) : null;

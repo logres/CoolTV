@@ -37,7 +37,7 @@ import java.util.Set;
 
 /** Full-screen, remote-friendly library for every launchable TV application. */
 public final class AllAppsActivity extends Activity {
-    private static final String[] TABS = {"全部", "常用", "影音", "游戏", "工具"};
+    private static final String[] TABS = {"常用", "全部", "影音", "游戏", "工具"};
     private final List<AppEntry> apps = new ArrayList<>();
     private static final int COLUMNS = 5;
     private final List<LinearLayout> tabViews = new ArrayList<>();
@@ -52,7 +52,8 @@ public final class AllAppsActivity extends Activity {
     private WallpaperSheet actions;
     private PosterPaint pen;
     private GridLayout grid;
-    private TextView empty;
+    private TextView empty, mostHeading, recentHeading;
+    private int shelfSplit;
     private String selectedTab = "全部";
     private int accent = PosterRibbon.SKY;
 
@@ -68,7 +69,7 @@ public final class AllAppsActivity extends Activity {
         super.onResume();
         boolean first = apps.isEmpty();
         loadApps();
-        showTab(selectedTab);
+        showTab(first ? "常用" : selectedTab,first);
         if (first || getCurrentFocus()==null) toRail();
     }
 
@@ -158,6 +159,8 @@ public final class AllAppsActivity extends Activity {
         aperture.width=COLUMNS*px(262);
         aperture.height=3*px(284);
         page.addView(scroll,aperture);
+        mostHeading=heading(page,"使用最多");
+        recentHeading=heading(page,"最近打开");
         empty=text("",42,0xffc5d3e2);
         empty.setGravity(Gravity.CENTER);
         page.addView(empty,at(525,113,1310,854));
@@ -166,6 +169,15 @@ public final class AllAppsActivity extends Activity {
         page.addView(position,at(1869,146,5,1));
         scroll.setOnScrollChangeListener((v,x,y,oldX,oldY) -> updatePosition());
         TvStyle.setAppShelf(this,page);
+    }
+
+    private TextView heading(FrameLayout page,String label) {
+        TextView title=text(label,39,Color.WHITE);
+        title.setTypeface(title.getTypeface(),Typeface.BOLD);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setVisibility(View.GONE);
+        page.addView(title,at(556,123,740,72));
+        return title;
     }
 
     private void updatePosition() {
@@ -227,12 +239,13 @@ public final class AllAppsActivity extends Activity {
         }
     }
 
-    private void showTab(String tab) {
+    private void showTab(String tab) { showTab(tab,false); }
+
+    private void showTab(String tab, boolean opening) {
         boolean restore = grid.getFocusedChild()!=null && selectedTab.equals(tab);
         String previous = restore ? ((AppEntry) grid.getFocusedChild().getTag()).pkg : null;
         if (restore) toRail();
         if (!selectedTab.equals(tab)) cursor = 0;
-        selectedTab = tab;
         grid.removeAllViews();
         visibleIcons.clear();
         scroll.scrollTo(0,0);
@@ -245,11 +258,17 @@ public final class AllAppsActivity extends Activity {
             app.category = AppCategory.current(this,app.pkg,app.label);
             for (int i=2;i<TABS.length;i++) if (TABS[i].equals(app.category)) counts[i]++;
         }
-        List<String> frequent=DockHistory.frequent(this,installed.keySet());
-        counts[0]=apps.size();
-        counts[1]=frequent.size();
+        DockHistory.Shelf shelf=DockHistory.shelf(this,installed.keySet(),COLUMNS);
+        counts[0]=shelf.apps.size();
+        counts[1]=apps.size();
+        if (opening && shelf.apps.isEmpty()) tab="全部";
+        selectedTab=tab;
         boolean common="常用".equals(tab);
-        for (String pkg : common ? frequent : installed.keySet()) {
+        shelfSplit=common ? shelf.frequentCount : -1;
+        mostHeading.setVisibility(shelfSplit>0 ? View.VISIBLE : View.GONE);
+        recentHeading.setVisibility(common && shelfSplit<shelf.apps.size() ? View.VISIBLE : View.GONE);
+        recentHeading.setTranslationY(shelfSplit>0 ? px(410) : 0);
+        for (String pkg : common ? shelf.apps : installed.keySet()) {
             AppEntry app=installed.get(pkg);
             if (!common && !"全部".equals(tab) && !tab.equals(app.category)) continue;
             if (app.pkg.equals(previous)) cursor=grid.getChildCount();
@@ -258,7 +277,13 @@ public final class AllAppsActivity extends Activity {
             int mx=px(6), my=px(17);
             lp.width=px(262)-mx*2;
             lp.height=px(284)-my*2;
-            lp.setMargins(mx,my,mx,my);
+            if (common) {
+                int index=grid.getChildCount();
+                boolean second=shelfSplit>0 && index>=shelfSplit;
+                lp.rowSpec=GridLayout.spec(second ? 1 : 0);
+                lp.columnSpec=GridLayout.spec(second ? index-shelfSplit : index);
+                lp.setMargins(mx,px(111),mx,px(49));
+            } else lp.setMargins(mx,my,mx,my);
             grid.addView(card,lp);
         }
         for (int i=0;i<tabViews.size();i++) {
@@ -267,7 +292,7 @@ public final class AllAppsActivity extends Activity {
             v.setContentDescription(TABS[i]+" "+counts[i]);
             styleTab(v,v.hasFocus());
         }
-        empty.setText(common ? "暂无常用应用" : "暂无应用");
+        empty.setText(common ? "还没有打开过应用" : "暂无应用");
         empty.setVisibility(grid.getChildCount()==0 ? View.VISIBLE : View.GONE);
         updatePosition();
         if (restore) enterGrid();
@@ -331,7 +356,8 @@ public final class AllAppsActivity extends Activity {
             if (x==0 && y==0) return false;
             if (event.getAction()==KeyEvent.ACTION_DOWN) {
                 int i=grid.indexOfChild(v);
-                int next=GridNavigation.appTarget(i,grid.getChildCount(),COLUMNS,x,y);
+                int next=shelfSplit>=0 ? GridNavigation.groupedTarget(i,grid.getChildCount(),shelfSplit,x,y)
+                        : GridNavigation.appTarget(i,grid.getChildCount(),COLUMNS,x,y);
                 if (next<0) toRail();
                 else if (next!=i) grid.getChildAt(next).requestFocus();
             }

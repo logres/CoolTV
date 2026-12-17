@@ -1,6 +1,6 @@
 ---
 name: cooltv
-description: Manage CoolTV on Android TV. Use for organizing local wallpapers, grouping artwork and MP4 variants, tuning layouts or global app icons, inspecting starred and recent Home apps, making .cooltv and .coolicons packs, exporting a static HTTPS site, sending a library via ADB, checking or switching the current wallpaper or preset, publishing a private Alibaba Cloud OSS subscription, and adapting CoolTV to another TV. 适用于电视壁纸、桌面、遥控器、预设、图标包、壁纸包、HTTPS 与私有 OSS 订阅和 ADB 操作。
+description: Manage CoolTV on Android TV. Use for organizing local wallpapers, grouping artwork and MP4 variants, tuning layouts or global app icons, inspecting pinned and recent Home apps, making .cooltv and .coolicons packs, exporting a static HTTPS site, sending a library via ADB, checking or switching the current wallpaper or preset, publishing a private Alibaba Cloud OSS subscription, and adapting CoolTV to another TV. 适用于电视壁纸、桌面、遥控器、预设、图标包、壁纸包、HTTPS 与私有 OSS 订阅和 ADB 操作。
 ---
 
 # CoolTV
@@ -18,7 +18,7 @@ description: Manage CoolTV on Android TV. Use for organizing local wallpapers, g
 ## 用户说「直接帮我上电视」
 
 1. 确认本机有 Android SDK Platform-Tools，执行 `node tools/cooltv.mjs tv devices --json`。按已授权目标匹配状态为 `device` 的设备。多台且有歧义时让用户指定。后续每条命令显式传 `--serial SERIAL`。不要扫描局域网或替用户批准调试。
-2. 用 `tv status` 读取 `paired`、`active`、`presets`、`busy` 和最近任务，用 `tv list` 读取 `source`、`scope`、`id`、`variant`。需要看桌面应用时执行 `tv dock --serial SERIAL --json`，1.3 起 `pinned` 为手动固定项，其余依次是 `recent` 最近使用和 `fallback` 补位。1.2 会返回 `star`。在桌面或「全部应用」长按确定可调整固定项，「常用」自动统计启动次数。`active` 和 `last` 在尚未选择或没有任务时可能省略。已安装应用可从后台响应，除非需要打开桌面，不抢占画面。
+2. 用 `tv status` 读取 `paired`、`active`、`presets`、`busy` 和最近任务，用 `tv list` 读取 `source`、`scope`、`id`、`variant`。需要看桌面应用时执行 `tv dock --serial SERIAL --json`，1.3 起 `pinned` 为手动固定项，其余依次是 `recent` 最近使用和 `fallback` 补位。1.2 会返回 `star`。在桌面或「全部应用」长按确定可调整固定项，1.4 起「常用」上排按最近 64 次启动中至少出现两次的应用排序，下排保留不重复的最近应用，每排最多五个。`active` 和 `last` 在尚未选择或没有任务时可能省略。已安装应用可从后台响应，除非需要打开桌面，不抢占画面。
 3. 全新安装或出现 `next=open` 时，确认可以切换画面，运行 `tv open --serial SERIAL --apply`。安装必须已获授权，使用指定设备和核对过的 APK。不要卸载旧应用、清数据或更改默认桌面来解决签名冲突。
 4. 先检查图库，再执行需要的命令。下面是从推送到选定视频的完整示例，替换目录和序列号。若壁纸已在电视上，直接使用 `tv list` 返回的标识。
 
@@ -47,7 +47,7 @@ node tools/cooltv.mjs tv status --serial SERIAL --json
 
 - 离线分享用 `pack 图库 --out ./Travel.cooltv`，静态站点用 `export 图库 --out ./site`。输出位置须为图库外的新路径。`export` 只写本地目录。部署需明确的站点和授权，检查可见范围、作品权利及原文件元数据。先上传媒体，再更新 `index.json`。
 - `tv subscribe https://example.org/art/ --serial SERIAL` 订阅用户提供的 HTTPS 目录或直接的 JSON 地址。必须由系统信任，无登录、查询参数或重定向。核对 `status` 的 `https`、`httpsHost` 和 `paired`。一个 HTTPS 地址可与原 OSS 同时使用。已有不同地址时先说明替换影响，只有需要换站或明确停止才用 `tv unsubscribe https`。停止更新保留缓存。避免将私有链接、密钥写入清单。
-- 常用图标已内置，优先使用默认效果。自定义用 `pack-icons 图库 --out ./Icons.coolicons`。`tv push 文件名 --serial SERIAL` 可直接导入一个 `.cooltv` 或 `.coolicons`。导入图标会替换旧本地包，确认范围后核对 `localIcons`。普通图库、壁纸包和 HTTPS 都不带图标。在电视「布局 → 应用图标」单独控制本地和 OSS 图标。
+- 常用图标已内置，优先使用默认效果。自定义用 `pack-icons 图库 --out ./Icons.coolicons`。`tv push 文件名 --serial SERIAL` 可直接导入一个 `.cooltv` 或 `.coolicons`。导入图标会替换旧本地包，确认范围后核对 `localIcons`。普通图库、壁纸包和 HTTPS 都不带图标。在电视「布局 → 应用图标 → 预览范围」查看图标组合和已有图标包。没有文件选择器时，可按[分享指南](../../../docs/sharing.md)将图标包暂放在应用的 `files/inbox/icons.coolicons` 再预览。按实际包名构造路径，已有同名收件文件时避免覆盖。`tv push --apply` 会直接应用。
 - 只更新 OSS 图标用 `sync-icons ./Icons.coolicons --config 配置文件`。先看 `packages` 和 `iconRevision`，再加 `--revision` 和 `--apply`。按包名合并，其他包保留。`seed` 和 `sync` 默认只处理壁纸。
 
 ## 订阅自己的 OSS

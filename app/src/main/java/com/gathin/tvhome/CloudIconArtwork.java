@@ -6,7 +6,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,21 +14,24 @@ import java.util.Map;
 final class CloudIconArtwork {
     private static final int VIEWPORT = 24;
     private final Layer[] layers;
+    final String label;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    CloudIconArtwork(List<CloudIconCatalog.VectorPath> vector) {
+    private CloudIconArtwork(String name,List<CloudIconCatalog.VectorPath> vector) {
+        label=name;
         layers = new Layer[vector.size()];
         for (int i = 0; i < layers.length; i++) layers[i] = new Layer(vector.get(i));
     }
 
     CloudIconArtwork(Path path, float stroke) {
+        label="";
         layers = new Layer[]{new Layer(path, false, stroke, Paint.Cap.ROUND, Paint.Join.ROUND)};
     }
 
     static Map<String, CloudIconArtwork> compile(CloudIconCatalog catalog) {
-        Map<String, CloudIconArtwork> icons = new HashMap<>();
+        Map<String, CloudIconArtwork> icons = new LinkedHashMap<>();
         for (Map.Entry<String, List<CloudIconCatalog.VectorPath>> icon : catalog.enabled.entrySet()) {
-            icons.put(icon.getKey(), new CloudIconArtwork(icon.getValue()));
+            icons.put(icon.getKey(), new CloudIconArtwork(catalog.labels.get(icon.getKey()),icon.getValue()));
         }
         return Collections.unmodifiableMap(icons);
     }

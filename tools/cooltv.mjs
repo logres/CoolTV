@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
 
-const help = `CoolTV 1.3.0    node tools/cooltv.mjs <命令> [参数]
+const help = `CoolTV 1.4.0    node tools/cooltv.mjs <命令> [参数]
 
 电视
   tv devices                                 列出已连接设备
@@ -35,7 +35,7 @@ const help = `CoolTV 1.3.0    node tools/cooltv.mjs <命令> [参数]
 export async function run(args) {
   const [command, ...rest] = args;
   if (!command || command === '--help' || command === '-h') return console.log(help);
-  if (command === '--version') return console.log('1.3.0');
+  if (command === '--version') return console.log('1.4.0');
   switch (command) {
     case 'pack': case 'export': case 'pack-icons':
       return (await import('./pack.mjs')).runPack(args);

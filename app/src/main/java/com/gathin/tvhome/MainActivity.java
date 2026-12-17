@@ -137,6 +137,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     boolean allowsQuickPanel() { return !reordering && posterPicker == null && posterChannels == null && settingsControls == null; }
     private PosterLayoutView posterPicker;
+    private Runnable iconReturn;
     private int posterCommand, fullCommand;
     private boolean agentPlaybackResumed;
     private long agentPlaybackApplied;
@@ -684,7 +685,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     void choosePosterLayout() {
         if (posterHome == null || posterPicker != null || wallpaperOnly || reordering) return;
-        if (!posterHome.canChoose()) { AppIconMenu.open(this,()->{}); return; }
+        if (!posterHome.canChoose()) { openIconsOnly(null); return; }
         root.removeCallbacks(showIdleClock);
         wallpaperPlayer.setEditing(true, false);
         posterCommand = posterHome.focusedCommand();
@@ -693,6 +694,31 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ((FrameLayout) findViewById(R.id.homeHost)).addView(posterPicker, new FrameLayout.LayoutParams(-1, -1));
         panelMotion.enter(posterPicker,EdgeMotion.menu(true));
         posterPicker.requestFocus();
+    }
+
+    private void openIconsOnly(AppIconMenu.Pending pending) {
+        if (settingsControls!=null) return;
+        root.removeCallbacks(showIdleClock);
+        settingsControls=AppIconMenu.open(this,pending,()->{ settingsControls=null; restartIdleClock(); });
+    }
+
+    private void reopenIcons(AppIconMenu.Pending pending) {
+        if (isFinishing() || isDestroyed()) return;
+        // A document picker often delivers its result before Home regains focus.
+        iconReturn=()->{
+            if (posterHome==null || wallpaperOnly) return;
+            if (!posterHome.canChoose()) { openIconsOnly(pending); return; }
+            choosePosterLayout();
+            if (posterPicker!=null) posterPicker.openIcons(pending);
+        };
+        root.post(this::showReturnedIcons);
+    }
+
+    private void showReturnedIcons() {
+        if (iconReturn==null || !hasWindowFocus() || isFinishing() || isDestroyed()) return;
+        Runnable show=iconReturn;
+        iconReturn=null;
+        show.run();
     }
 
     private void closePosterPicker() { closePosterPicker(false); }
@@ -837,11 +863,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode==AppIconMenu.PICK) {
-            AppIconMenu.returnFromPicker(this,resultCode,data,()->{
-                if (isFinishing() || isDestroyed() || !hasWindowFocus()) return;
-                choosePosterLayout();
-                if (posterPicker!=null) posterPicker.openIcons();
-            });
+            AppIconMenu.returnFromPicker(this,resultCode,data,this::reopenIcons);
             return;
         }
         if (requestCode==908 && resultCode==RESULT_OK && data!=null && data.getBooleanExtra(FixedWallpaper.RESULT,false)) {
@@ -1043,6 +1065,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             cancelLocalMenu();
         }
         if (hasFocus) {
+            showReturnedIcons();
             if (libraryFocusPending && appLibrary == null) focusLibrary();
         }
     }

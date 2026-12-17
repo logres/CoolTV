@@ -64,7 +64,7 @@ final class BuiltinAppIcons {
         return pkg;
     }
 
-    private static synchronized Map<String, CloudIconArtwork> refined(Context context) {
+    static synchronized Map<String, CloudIconArtwork> refined(Context context) {
         if (refined == null) {
             try (InputStream in = context.getAssets().open(ASSET);
                  ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {

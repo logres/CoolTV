@@ -75,6 +75,12 @@ final class LocalImport implements AutoCloseable {
     private final Set<String> names=new HashSet<>();
     private JSONObject titles;
     private byte[] icons;
+
+    /** Picker imports keep the validated bytes in memory until explicit confirmation. */
+    byte[] iconBytes() {
+        if (icons==null) throw new IllegalStateException();
+        return icons;
+    }
     private int rejected;
     private String issue="";
 

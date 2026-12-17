@@ -99,7 +99,7 @@ final class PosterLayoutView extends View {
 
     private void confirm() {
         if (editor.focus()==PosterLayoutEditor.ICONS) {
-            openIcons();
+            openIcons(null);
             return;
         }
         if (!editor.confirm()) { preview(); return; }
@@ -107,12 +107,12 @@ final class PosterLayoutView extends View {
         home.closePosterPicker(true);
     }
 
-    void openIcons() {
+    void openIcons(AppIconMenu.Pending pending) {
         if (released || icons!=null) return;
         editor.select(PosterLayoutEditor.ICONS);
         preview();
         setVisibility(INVISIBLE);
-        icons=AppIconMenu.open(home,()->{
+        icons=AppIconMenu.open(home,pending,()->{
             icons=null;
             if (!released) {
                 setVisibility(VISIBLE);
@@ -214,7 +214,7 @@ final class PosterLayoutView extends View {
         pen.box(c,item.left,864,item.right,866,1,0x36ffffff);
         if(appIcons) pen.mark(c,item.left+8,item.top,item.width()-18,item.height(),PosterRibbon.PAPER,PosterRibbon.SKY);
         color=appIcons ? INK : WHITE;
-        pen.icon(c,"order",1382,920,34,color);
+        pen.icon(c,"apps",1382,920,34,color);
         pen.text(c,"应用图标",1423,920,33,color,1,195,false,false);
         pen.text(c,"全局",1700,920,28,appIcons?INK:0xffc3d0df,1,86,true,false);
         pen.icon(c,"right",1775,920,29,color);

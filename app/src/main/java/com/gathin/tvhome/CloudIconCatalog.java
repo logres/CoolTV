@@ -53,8 +53,10 @@ final class CloudIconCatalog {
 
     final int count;
     final Map<String, List<VectorPath>> enabled;
+    final Map<String, String> labels;
 
-    private CloudIconCatalog(int count, Map<String, List<VectorPath>> enabled) {
+    private CloudIconCatalog(int count, Map<String, List<VectorPath>> enabled, Map<String,String> labels) {
+        this.labels=Collections.unmodifiableMap(labels);
         this.count = count;
         this.enabled = Collections.unmodifiableMap(enabled);
     }
@@ -72,6 +74,7 @@ final class CloudIconCatalog {
         Set<String> fields = new HashSet<>();
         Set<String> packages = new HashSet<>();
         Map<String, List<VectorPath>> enabled = new LinkedHashMap<>();
+        Map<String,String> labels = new LinkedHashMap<>();
         do {
             switch (in.field(fields)) {
                 case "version":
@@ -82,7 +85,7 @@ final class CloudIconCatalog {
                     if (!in.maybe(']')) {
                         do {
                             require(packages.size() < MAX_ICONS, "icon count");
-                            readIcon(in, packages, enabled);
+                            readIcon(in, packages, enabled, labels);
                         } while (in.maybe(','));
                         in.take(']');
                     }
@@ -92,13 +95,14 @@ final class CloudIconCatalog {
         } while (in.maybe(','));
         in.take('}');
         require(fields.size() == 2 && in.finished(), "catalog");
-        return new CloudIconCatalog(packages.size(), enabled);
+        return new CloudIconCatalog(packages.size(), enabled, labels);
     }
 
-    private static void readIcon(JsonTokens in, Set<String> packages, Map<String, List<VectorPath>> enabled) {
+    private static void readIcon(JsonTokens in, Set<String> packages, Map<String, List<VectorPath>> enabled,
+                                 Map<String,String> labels) {
         in.take('{');
         Set<String> fields = new HashSet<>();
-        String pkg = null;
+        String pkg = null, label = null;
         boolean active = false;
         List<VectorPath> paths = null;
         do {
@@ -108,7 +112,8 @@ final class CloudIconCatalog {
                     require(pkg.length() <= 200 && PACKAGE.matcher(pkg).matches(), "package name");
                     break;
                 case "label":
-                    validateLabel(in.string());
+                    label = in.string();
+                    validateLabel(label);
                     break;
                 case "enabled":
                     active = in.bool();
@@ -121,7 +126,10 @@ final class CloudIconCatalog {
         } while (in.maybe(','));
         in.take('}');
         require(fields.size() == 4 && packages.add(pkg), "icon fields or duplicate package");
-        if (active) enabled.put(pkg, paths);
+        if (active) {
+            enabled.put(pkg, paths);
+            labels.put(pkg, label);
+        }
     }
 
     private static List<VectorPath> readPaths(JsonTokens in) {

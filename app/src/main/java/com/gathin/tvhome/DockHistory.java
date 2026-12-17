@@ -73,8 +73,23 @@ final class DockHistory {
         edit.apply();
     }
 
-    static List<String> frequent(Context context, Set<String> installed) {
-        return frequent(read(prefs(context), USES), installed);
+    /** The two rows share no applications. Only real repeats qualify for the first row. */
+    static final class Shelf {
+        final List<String> apps;
+        final int frequentCount;
+        Shelf(List<String> window, List<String> recent, Set<String> installed, int columns) {
+            List<String> ranked = frequent(window,installed);
+            frequentCount = Math.min(columns,ranked.size());
+            apps = new ArrayList<>(ranked.subList(0,frequentCount));
+            for (String pkg : recent) {
+                if (apps.size()>=frequentCount+columns) break;
+                if (installed.contains(pkg) && !apps.contains(pkg)) apps.add(pkg);
+            }
+        }
+    }
+
+    static Shelf shelf(Context context, Set<String> installed, int columns) {
+        return new Shelf(read(prefs(context), USES),recent(context),installed,columns);
     }
 
     /** Stable ties by last launch. Do not infer frequency from the old de-duplicated history. */
@@ -88,7 +103,7 @@ final class DockHistory {
         }
         result.removeIf(pkg -> count.get(pkg)<2);
         result.sort((a,b) -> Integer.compare(count.get(b),count.get(a)));
-        return result.subList(0,Math.min(10,result.size()));
+        return result;
     }
 
     static List<String> afterLaunch(List<String> previous, String pkg) {

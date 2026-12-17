@@ -49,6 +49,17 @@ public class DockHistoryTest {
                 new HashSet<>(Arrays.asList("a","b","c","d"))));
     }
 
+    @Test public void firstOpenAppearsBelowActualRepeatsWithoutDuplication() {
+        List<String> recent=Arrays.asList("weather","video","music","removed");
+        HashSet<String> installed=new HashSet<>(Arrays.asList("video","weather","music"));
+        DockHistory.Shelf shelf=new DockHistory.Shelf(Arrays.asList("weather","video","video"),recent,installed,5);
+        assertEquals(1,shelf.frequentCount);
+        assertEquals(Arrays.asList("video","weather","music"),shelf.apps);
+        DockHistory.Shelf migrated=new DockHistory.Shelf(java.util.Collections.emptyList(),recent,installed,5);
+        assertEquals(0,migrated.frequentCount);
+        assertEquals(Arrays.asList("weather","video","music"),migrated.apps);
+    }
+
     @Test public void ignoresMissingAndDuplicatePackages() {
         List<String> chosen = DockHistory.choose(
                 Arrays.asList("a", "b", "c"), Arrays.asList("missing", "b"),
