@@ -41,11 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * App tiles. The first {@link MainActivity#COLUMNS} positions are the pinned dock (favourites, fixed order,
- * then empty slots up to a full row, see {@link DockSlots}), then the module cards the owner chose to show
- * (by label), the rest is alphabetical.
- */
+/** Home shortcuts in star / recent / fallback order, followed by the app drawer. */
 public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     interface TileListener {
@@ -170,8 +166,32 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         setHasStableIds(true);
     }
 
-    /** Rebuilds the installed application list and the Dock. */
+    /** Query the same four positions as Home without opening Home or loading app artwork. */
+    static List<Entry> currentDock(Context ctx) {
+        Config cfg = Config.inspect(ctx);
+        AppAdapter adapter = new AppAdapter(ctx, null, Config.HOME_SLOTS, cfg);
+        Order saved = Order.load(Order.file(ctx));
+        adapter.setSavedOrder(Order.ranks(saved, cfg.dockApps), Order.docked(saved, cfg.dockApps));
+        return adapter.resolveDock(null);
+    }
+
     void reload() {
+        Map<ComponentName, ResolveInfo> artwork = new HashMap<>();
+        List<Entry> displayed = resolveDock(artwork);
+        PackageManager pm = ctx.getPackageManager();
+        // Resolve only visible artwork. A launch can change the order each time we return.
+        items.clear();
+        for (Entry entry : displayed) {
+            ResolveInfo info = artwork.get(entry.component);
+            if (info == null) { items.add(entry); continue; }
+            Drawable banner = bundledBanner(appBanners.get(entry.pkg));
+            if (banner == null) banner = loadBanner(pm, info);
+            items.add(new Entry(entry.label, entry.component, banner, banner == null ? info.loadIcon(pm) : null));
+        }
+        notifyDataSetChanged();
+    }
+
+    private List<Entry> resolveDock(Map<ComponentName, ResolveInfo> artwork) {
         PackageManager pm = ctx.getPackageManager();
         List<ResolveInfo> found = new ArrayList<>(pm.queryIntentActivities(
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0));
@@ -179,8 +199,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         for (ResolveInfo ri : found) if (ri.activityInfo != null) tvPackages.add(ri.activityInfo.packageName);
         leanbackPackages = tvPackages;
         Set<String> added = new HashSet<>(LibraryApps.load(ctx));
-        added.addAll(DockHistory.favorites(ctx));
-        added.addAll(DockHistory.recent(ctx));
+        Set<String> stars = DockHistory.favorites(ctx);
+        List<String> history = DockHistory.recent(ctx);
+        added.addAll(stars);
+        added.addAll(history);
         Set<String> removed = LibraryApps.loadRemoved(ctx);
         if (!added.isEmpty()) {
             Set<String> seen = new HashSet<>(tvPackages);
@@ -203,12 +225,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             String label = cleanLabel(
                     appLabels.containsKey(pkg) ? appLabels.get(pkg) : String.valueOf(ri.loadLabel(pm)), pkg);
             if (!seen.add(pkg + '\n' + label)) continue;
-            Drawable banner = bundledBanner(appBanners.get(pkg));
-            if (banner == null) banner = loadBanner(pm, ri);
-            // The icon is only drawn (and sampled for the glow) when there is no banner, so a tile with a
-            // banner skips loading and decoding it.
-            Drawable icon = banner == null ? ri.loadIcon(pm) : null;
-            fresh.add(new Entry(label, component, banner, icon));
+            if (artwork != null) artwork.put(component, ri);
+            fresh.add(new Entry(label, component, null, null));
         }
         Collections.sort(fresh, (a, b) -> {
             // The owner's own order first; tiles it does not know (new installs) follow by the rule below.
@@ -222,34 +240,31 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
             return a.label.compareToIgnoreCase(b.label);
         });
-        // Favorites and launch history choose the Dock. Saved ranks order its current members.
+        // Manual order is a tie-breaker among stars and a fallback for spare positions.
+        // Sorting the combined result by previous rank would undo most-recent-first.
         List<Entry> available = new ArrayList<>(fresh);
-        Collections.sort(available, (a, b) -> {
+        available.sort((a, b) -> {
+            int saved = Order.compare(savedRanks, a.component.flattenToShortString(), b.component.flattenToShortString());
+            if (saved != 0) return saved;
             int label = a.label.compareToIgnoreCase(b.label);
             return label != 0 ? label : a.pkg.compareTo(b.pkg);
         });
         List<String> availablePackages = new ArrayList<>();
-        for (Entry entry : available) availablePackages.add(entry.pkg);
-        List<String> fallback = new ArrayList<>(favourites);
+        List<String> fallback = new ArrayList<>();
+        Map<String, Entry> byPackage = new HashMap<>();
+        for (Entry entry : available) {
+            if (byPackage.putIfAbsent(entry.pkg, entry) != null) continue;
+            availablePackages.add(entry.pkg);
+            if (isSavedDockApp(entry)) fallback.add(entry.pkg);
+        }
+        fallback.addAll(favourites);
         if (fillDock) fallback.addAll(availablePackages);
         int limit = dockSlotCount();
-        List<String> dockPackages = DockHistory.choose(availablePackages, DockHistory.favorites(ctx),
-                DockHistory.recent(ctx), fallback, limit);
-        Map<String, Entry> byPackage = new HashMap<>();
-        for (Entry entry : fresh) if (!byPackage.containsKey(entry.pkg)) byPackage.put(entry.pkg, entry);
+        List<String> dockPackages = DockHistory.choose(availablePackages, stars, history, fallback, limit);
         List<Entry> displayed = new ArrayList<>();
-        Set<String> placed = new HashSet<>();
-        // An explicit change to Dock membership takes priority. Favorites and history fill gaps.
-        for (Entry entry : fresh) {
-            if (displayed.size() >= limit) break;
-            if (isSavedDockApp(entry) && placed.add(entry.pkg)) displayed.add(entry);
-        }
-        for (String pkg : dockPackages) {
-            if (displayed.size() >= limit) break;
-            if (placed.add(pkg)) displayed.add(byPackage.get(pkg));
-        }
-        displayed.sort((a, b) -> Order.compare(savedRanks,
-                a.component.flattenToShortString(), b.component.flattenToShortString()));
+        for (String pkg : dockPackages) displayed.add(byPackage.get(pkg));
+        if (artwork == null) return displayed;
+        Set<String> placed = new HashSet<>(dockPackages);
         docked = displayed.size();
         if (reordering) {
             for (Entry entry : fresh) {
@@ -269,9 +284,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             displayed.add(docked + i, new Entry(Entry.EMPTY, "", new ComponentName(ctx, "empty-dock-slot-" + i),
                     null, null));
         }
-        items.clear();
-        items.addAll(displayed);
-        notifyDataSetChanged();
+        return displayed;
     }
 
     /** Normalize control characters and bound the length of labels drawn on tiles. */
@@ -516,10 +529,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return savedDocked;
     }
 
-    /**
-     * A tile in the dock: one of the first savedDocked tiles of the saved order when one was recorded, so an app
-     * the owner moved into the dock stays there (#499); else a dock_apps entry.
-     */
+    /** Saved members fill spare positions before the configured fallback. */
     private boolean isSavedDockApp(Entry e) {
         Integer rank = savedRanks.get(e.component.flattenToShortString());
         return rank != null && rank < savedDocked;

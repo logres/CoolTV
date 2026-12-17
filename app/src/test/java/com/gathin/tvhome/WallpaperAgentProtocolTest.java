@@ -50,6 +50,17 @@ public class WallpaperAgentProtocolTest {
         assertThrows(WallpaperAgentProtocol.Invalid.class,()->WallpaperAgentProtocol.decode("_w"));
     }
 
+    @Test public void publicSubscriptionRequestsAreScopedAndCannotUnpairOss() throws Exception {
+        String start="{\"op\":\"subscribe\",\"token\":\""+TOKEN+"\",\"url\":\"";
+        assertEquals("https://site.org/download/index.json",request(start+"https://site.org/download\"}").url);
+        for (String bad:Arrays.asList(start+"http://site.org\"}",start+"https://site.org/?token=abc\"}",
+                "{\"op\":\"unsubscribe\",\"source\":\"oss\"}","{\"op\":\"unsubscribe\"}",
+                "{\"op\":\"refresh\",\"token\":\""+TOKEN+"\",\"source\":\"local\"}",
+                "{\"op\":\"use\",\"id\":\"shore\",\"scope\":\"path\"}"))
+            assertThrows(WallpaperAgentProtocol.Invalid.class,()->request(bad));
+        assertEquals("https",request("{\"op\":\"unsubscribe\",\"source\":\"https\"}").source);
+    }
+
     @Test public void repliesUseUnpaddedUnicodeFrames() throws Exception {
         JSONObject expected=WallpaperAgentProtocol.object("ok",true,"message","刷新完成");
         String frame=WallpaperAgentProtocol.encode(expected);
@@ -71,6 +82,9 @@ public class WallpaperAgentProtocolTest {
         assertEquals("shore",first.getString("id"));
         assertEquals("oss",first.getString("source"));
         assertFalse(response.toString().contains("server-scope"));
+        String selector=first.getString("scope");
+        assertTrue(selector.matches("[0-9a-f]{64}"));
+        assertSame(motion,WallpaperAgent.target(works,request("{\"op\":\"use\",\"id\":\"shore\",\"scope\":\""+selector+"\"}")));
         assertFalse(response.toString().contains("private-original.png"));
         assertEquals(0,WallpaperAgent.page(works,10,20).getJSONArray("items").length());
         assertThrows(WallpaperAgentProtocol.Invalid.class,()->WallpaperAgent.target(works,request("{\"op\":\"use\",\"id\":\"shore\"}")));
@@ -87,7 +101,7 @@ public class WallpaperAgentProtocolTest {
         File catalog=new File(root,"_catalog.v1.json");
         Files.write(catalog.toPath(),"{\"version\":1,\"works\":{}}".getBytes(StandardCharsets.UTF_8));
         assertEquals(root.getCanonicalFile(),ImportNodes.agentInboxRoot(base,TOKEN));
-        assertNotNull(ImportNodes.agentInbox(base,TOKEN));
+        assertNotNull(ImportNodes.agentInbox(base,TOKEN,base));
         assertTrue(catalog.isFile());
     }
 

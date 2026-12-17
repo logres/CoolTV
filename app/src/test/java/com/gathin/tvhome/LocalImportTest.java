@@ -162,7 +162,7 @@ public final class LocalImportTest {
         write(live, "works/ridge/motion.mp4", OTHER_IMAGE);
         write(base, "related/ridge/photo.jpg", IMAGE);
         write(live, "works/ridge/nested/off-scope.jpg", IMAGE);
-        writeText(live, "_icons.v1.json", "{\"version\":1,\"icons\":[]}");
+        writeText(live, "_icons.v1.json", "invalid unrelated icon catalog");
         JSONObject ridge = new JSONObject().put("title", "青岭").put("collection", "山川")
                 .put("preferred", "motion").put("order", 7)
                 .put("variants", new JSONObject().put("original", "静态").put("motion", "动态"));
@@ -175,8 +175,7 @@ public final class LocalImportTest {
         assertEquals(2, result.added);
         assertEquals(0, result.skipped);
         assertEquals(3, result.entries.size());
-        assertArrayEquals("{\"version\":1,\"icons\":[]}".getBytes(StandardCharsets.UTF_8),
-                result.icons);
+        org.junit.Assert.assertNull(result.icons);
         assertTrue(cloud.same(WallpaperIndex.in(result.entries, false).get(0)));
         WallpaperFeed.Item picture = variant(result, "original");
         WallpaperFeed.Item motion = variant(result, "motion");

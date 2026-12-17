@@ -38,6 +38,8 @@ node tools/cooltv.mjs list --config ./cloud.json --json
 
 [seed](seed-oss.md) 在空的 `tv/live/` 前缀首次发布。可以把 `examples/library` 换成[自己的图库](import.md)。也可以选择从空清单开始，执行 `node tools/cooltv.mjs init --config ./cloud.json` 检查计划，核对后加 `--apply`，随后用 [sync](sync.md) 发布媒体。两条初始化路径选一条，已有清单后只用 `sync`。缺作品清单但已有媒体时，先核对和恢复缺失的清单。
 
+首次和增量发布默认只处理壁纸。需要图标时另用 [sync-icons](sync.md)，也可以在同一批发布时显式加 `--icons`。电视上「布局 → 应用图标 → OSS 图标」可控制是否使用。普通 HTTPS 订阅和本地包不会改变私有配对。
+
 ## 4. 为电视配对
 
 电脑需要 JDK 17+ 和 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)。在电视安装 CoolTV 并打开一次，打开系统开发者选项下的 ADB 调试并授权自己的电脑。按设备支持的方式连接 USB 或无线调试，用 `adb devices` 确认目标状态是 `device`，记下该行左侧的序列号。[Android ADB 文档](https://developer.android.com/tools/adb#devicestatus)

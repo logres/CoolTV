@@ -29,15 +29,32 @@ final class WallpaperAgent {
     private static JSONObject dispatch(Context app,WallpaperAgentProtocol.Request request) throws Exception {
         switch (request.op) {
             case "status": return status(app);
+            case "dock": return dock(app);
             case "list": return page(WallpaperSubscription.works(app,true),request.offset,request.limit);
             case "use": return use(app,request);
             case "preset": return preset(app,request.number);
-            case "import": case "refresh": return WallpaperAgentTasks.enqueue(app,request.op,request.token,request.fingerprint);
+            case "import": case "refresh": case "subscribe": return WallpaperAgentTasks.enqueue(app,request);
+            case "unsubscribe":
+                if (WallpaperAgentTasks.busy(WallpaperAgentTasks.last(app)) || !HttpsSubscription.stop(app))
+                    throw new WallpaperAgentProtocol.Invalid("正在处理订阅，请稍后重试");
+                return object("ok",true,"https",false,"paired",WallpaperPairReceiver.paired(app));
             case "result":
                 JSONObject receipt=WallpaperAgentTasks.get(app,request.token);
                 return receipt==null?object("ok",false,"error","任务不存在"):receipt;
             default: throw new WallpaperAgentProtocol.Invalid("命令无效");
         }
+    }
+
+    private static JSONObject dock(Context app) {
+        java.util.Set<String> stars=DockHistory.favorites(app);
+        List<String> recent=DockHistory.recent(app);
+        JSONArray slots=new JSONArray();
+        for (AppAdapter.Entry entry:AppAdapter.currentDock(app)) {
+            String reason=stars.contains(entry.pkg)?"star":recent.contains(entry.pkg)?"recent":"fallback";
+            slots.put(object("label",BuiltinAppIcons.friendlyName(entry.pkg,entry.label),
+                    "package",entry.pkg,"reason",reason));
+        }
+        return object("ok",true,"slots",slots);
     }
 
     private static JSONObject status(Context app) {
@@ -51,6 +68,8 @@ final class WallpaperAgent {
         }
         JSONObject last=WallpaperAgentTasks.last(app);
         return object("ok",true,"paired",WallpaperPairReceiver.paired(app),"busy",WallpaperSubscription.busy() || WallpaperAgentTasks.busy(last),
+                "https",HttpsSubscription.enabled(app),"httpsHost",HttpsSubscription.host(app),"packages",true,
+                "localIcons",CloudIconSubscription.localCount(app),"ossIcons",WallpaperPairReceiver.paired(app) && CloudIconSubscription.useOss(app),
                 "works",works.size(),"versions",count,"presets",presets,"active",active(app),"last",last);
     }
 
@@ -58,7 +77,7 @@ final class WallpaperAgent {
         if (FixedWallpaper.active(app)) {
             WallpaperPlaylistStore.Entry entry=FixedWallpaper.saved(app);
             WallpaperFeed.Item item=entry==null?null:WallpaperSubscription.localItem(app,new File(entry.path));
-            return item==null?null:object("kind","fixed","id",item.catalogId(),"source",source(item),"variant",item.variantId());
+            return item==null?null:object("kind","fixed","id",item.catalogId(),"source",source(item),"scope",scope(item),"variant",item.variantId());
         }
         WallpaperPlaylistStore store=new WallpaperPlaylistStore(app);
         String source=PlaylistStart.source(PosterSlots.prefs(app));
@@ -67,7 +86,13 @@ final class WallpaperAgent {
         return active!=null && active.number>0?object("kind","preset","number",active.number):null;
     }
 
-    private static String source(WallpaperFeed.Item item) { return item.imported?"local":"oss"; }
+    private static String source(WallpaperFeed.Item item) { return item.source(); }
+    private static String scope(WallpaperFeed.Item item) {
+        if (item.sourceScope.isEmpty()) return null;
+        // Expose an opaque selector, never a path or the value stored in the private index.
+        try { return OssWallpaperSource.digest("agent-scope\n"+item.sourceScope); }
+        catch (Exception unavailable) { return null; }
+    }
 
     private static String display(String text,int limit) {
         return text.codePointCount(0,text.length())<=limit?text:text.substring(0,text.offsetByCodePoints(0,limit));
@@ -78,7 +103,7 @@ final class WallpaperAgent {
         int position=0;
         for (WallpaperWorks.Work work:works) for (WallpaperFeed.Item item:work.variants) {
             if (position++>=offset && items.length()<limit) {
-                items.put(object("id",item.catalogId(),"source",source(item),"title",display(item.label(),150),"variant",item.variantId(),
+                items.put(object("id",item.catalogId(),"source",source(item),"scope",scope(item),"title",display(item.label(),150),"variant",item.variantId(),
                         "label",display(item.variantLabel,70),"preferred",item.preferred,"video",item.video(),"width",item.width,"height",item.height));
             }
         }
@@ -90,7 +115,8 @@ final class WallpaperAgent {
         WallpaperWorks.Work found=null;
         for (WallpaperWorks.Work work:works) {
             if (!work.selected.catalogId().equals(request.id) || request.source!=null && !source(work.selected).equals(request.source)) continue;
-            if (found!=null) throw new WallpaperAgentProtocol.Invalid("作品 ID 重复，请指定来源");
+            if (request.scope!=null && !request.scope.equals(scope(work.selected))) continue;
+            if (found!=null) throw new WallpaperAgentProtocol.Invalid("作品 ID 重复，请指定来源或来源编号");
             found=work;
         }
         if (found==null) throw new WallpaperAgentProtocol.Invalid("未找到已下载的作品");
@@ -109,7 +135,7 @@ final class WallpaperAgent {
         try { FixedWallpaper.replace(app,selected,null); }
         catch (IOException unavailable) { throw new WallpaperAgentProtocol.Invalid("壁纸不可用，请重新选择"); }
         playbackChanged(app);
-        return object("ok",true,"active",object("kind","fixed","id",selected.catalogId(),"source",source(selected),
+        return object("ok",true,"active",object("kind","fixed","id",selected.catalogId(),"source",source(selected),"scope",scope(selected),
                 "variant",selected.variantId()));
     }
 

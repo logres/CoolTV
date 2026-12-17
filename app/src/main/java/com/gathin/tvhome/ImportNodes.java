@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /** Sources for the same bounded import. No external storage permission or retained URI grants. */
@@ -27,16 +29,27 @@ final class ImportNodes {
 
     static final class InboxMissing extends IOException { }
 
-    static LocalImport inbox(File base) throws Exception {
+    static LocalImport inbox(File base,File cache) throws Exception {
         if (base==null) throw new IOException();
         File dir=new File(base,"inbox");
         if (!dir.isDirectory() || Files.isSymbolicLink(dir.toPath())) throw new InboxMissing();
-        return LocalImport.tree(new Disk(dir));
+        Disk root = new Disk(dir);
+        List<LocalImport.Node> files = root.children();
+        if (files.size()==1 && !files.get(0).directory() && isPack(files.get(0).name()))
+            return LocalImport.pack(files.get(0),cache);
+        return LocalImport.tree(root);
     }
 
-    static LocalImport agentInbox(File base,String token) throws Exception {
+    static LocalImport agentInbox(File base,String token,File cacheDir) throws Exception {
         File live=agentInboxRoot(base,token);
-        return LocalImport.tree(new Disk(live,true),true);
+        Disk directory=new Disk(live,true);
+        List<LocalImport.Node> items=directory.children();
+        if (items.size()==1 && !items.get(0).directory()) {
+            LocalImport.Node only=items.get(0);
+            if ("wallpapers.cooltv".equals(only.name())) return LocalImport.pack(only,cacheDir);
+            if ("icons.coolicons".equals(only.name())) return LocalImport.icons(only);
+        }
+        return LocalImport.tree(directory,true);
     }
 
     static File agentInboxRoot(File base,String token) throws IOException {
@@ -47,9 +60,15 @@ final class ImportNodes {
             if (!Files.isDirectory(live.toPath(),LinkOption.NOFOLLOW_LINKS) || !live.equals(live.getCanonicalFile()))
                 throw new InboxMissing();
         }
-        File catalog=new File(live,"_catalog.v1.json");
-        if (!Files.isRegularFile(catalog.toPath(),LinkOption.NOFOLLOW_LINKS) || !catalog.equals(catalog.getCanonicalFile()))
-            throw new InboxMissing();
+        int manifests=0;
+        for (String name:new String[]{"_catalog.v1.json","wallpapers.cooltv","icons.coolicons"}) {
+            File file=new File(live,name);
+            if (!Files.exists(file.toPath(),LinkOption.NOFOLLOW_LINKS)) continue;
+            if (!Files.isRegularFile(file.toPath(),LinkOption.NOFOLLOW_LINKS) || !file.equals(file.getCanonicalFile()))
+                throw new InboxMissing();
+            manifests++;
+        }
+        if (manifests!=1) throw new InboxMissing();
         return live;
     }
 
@@ -103,9 +122,16 @@ final class ImportNodes {
         return new ArrayList<>(uris);
     }
 
-    static LocalImport selection(ContentResolver resolver,List<Uri> uris,boolean tree) throws Exception {
+    static final int MEDIA=0, TREE=1, AUTO=2, PACK=3, ICONS=4;
+
+    private static boolean isPack(String name) {
+        return name!=null && name.toLowerCase(Locale.ROOT).endsWith(".cooltv");
+    }
+
+    static LocalImport selection(Context app,List<Uri> uris,int kind) throws Exception {
+        ContentResolver resolver=app.getContentResolver();
         if (uris.isEmpty() || uris.size()>WallpaperFeed.MAX_FILES) throw new IOException();
-        if(tree) {
+        if(kind==TREE) {
             Uri root=uris.get(0);
             if(!DocumentsContract.isTreeUri(root)) throw new IOException();
             return LocalImport.tree(new DocumentNode(resolver,root,DocumentsContract.getTreeDocumentId(root),"",true,-1));
@@ -125,6 +151,14 @@ final class ImportNodes {
                 if(ext!=null) name=(name==null?"导入":name)+"."+ext;
             }
             items.add(new DocumentNode(resolver,media,null,name,false,size));
+        }
+        if (kind==PACK || kind==ICONS || kind==AUTO && items.size()==1) {
+            if (items.size()!=1) throw new IOException();
+            LocalImport.Node item=items.get(0);
+            String name=item.name();
+            if (kind==PACK || kind==AUTO && isPack(name)) return LocalImport.pack(item,app.getCacheDir());
+            if (kind==ICONS || kind==AUTO && name!=null && name.toLowerCase(Locale.ROOT).endsWith(".coolicons"))
+                return LocalImport.icons(item);
         }
         return LocalImport.files(items);
     }

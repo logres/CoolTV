@@ -4,7 +4,7 @@
 
 <p align="center">跟着壁纸换布局的 Android TV 桌面</p>
 
-<p align="center"><a href="https://github.com/logres/CoolTV/releases/download/v1.1.0/CoolTV-Intro.mp4">看 36 秒演示</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.1.0/CoolTV-1.1.0.apk">安装包</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.1.0/CoolTV-Samples.zip">示例图库</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.1.0/CoolTV-Toolkit-1.1.0.zip">工具包与 Skill</a></p>
+<p align="center"><a href="https://github.com/logres/CoolTV/releases/download/v1.1.0/CoolTV-Intro.mp4">看 1.1 桌面演示</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-1.2.0.apk">安装包</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv">示例壁纸包</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Toolkit-1.2.0.zip">工具包与 Skill</a></p>
 
 ![海岸微光，应用栏避开右侧灯塔](docs/media/home.jpg)
 
@@ -19,10 +19,18 @@
 | 手上的东西 | 第一步 | 以后怎样更新 |
 | --- | --- | --- |
 | 照片、视频或 U 盘 | [壁纸 → 本地导入](docs/local.md) | 复制到电视并自动生成配置，拔掉 U 盘后仍可用 |
+| 一个 `.cooltv` 文件 | [本地导入 → 壁纸包](docs/sharing.md) | 直接导入，保留多版本和推荐构图 |
+| 一个静态网址 | [添加 HTTPS 订阅](docs/sharing.md) | 电视检查清单，只取新增或变化的文件 |
 | 电脑或 Agent | [从 ADB 发送图库](docs/adb.md) | 指定序列号，导入、查结果、切换壁纸或预设 |
 | 自己的私有 OSS | [发布并配对只读订阅](docs/oss.md) | 电脑发布变更，电视主动刷新并缓存媒体 |
 
-示例图库含 4 幅 4K 插画。《星环天文台》还带一段有声视频。下载后解压，在「本地导入 → 图库文件夹」选择包含 `tv` 的目录，即可试用多版本。视频有静音、仅全屏有声和始终有声三种选择。
+示例图库含 4 幅 4K 插画。《星环天文台》还带一段有声视频。下载后从「本地导入 → 壁纸包」直接打开。视频有静音、仅全屏有声和始终有声三种选择。
+
+## 常用应用
+
+「全部应用」里长按确定可收藏。桌面优先放星标，余下按从 CoolTV 打开的时间排列，最近用的排在星标后第一位。应用入口始终保留。
+
+常用图标随安装包提供。在「布局 → 应用图标」可[导入全局图标包](docs/sharing.md)或切换已配对的 OSS 图标。壁纸只决定颜色和选中外观。
 
 ## 用 Agent 试一遍
 
@@ -55,7 +63,7 @@ node tools/cooltv.mjs tv status --serial TV_SERIAL --json
 
 ## 维护和开发
 
-- [整理和编辑图库](docs/cli.md)　[图库格式与图标](docs/formats.md)　[增量更新](docs/sync.md)
+- [离线包、HTTPS 与图标](docs/sharing.md)　[整理和编辑图库](docs/cli.md)　[图库格式与图标](docs/formats.md)　[增量更新](docs/sync.md)
 - [数据流和代码入口](docs/architecture.md)　[适配其他电视](docs/device-adapters.md)　[构建与验证](docs/build.md)
 - [小米电视 SDR 背光实验记录](docs/research/tv-backlight.md)　[第三方声明](THIRD_PARTY.md)　[MIT 许可](LICENSE)
 

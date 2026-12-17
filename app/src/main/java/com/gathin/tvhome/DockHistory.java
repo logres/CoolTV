@@ -44,17 +44,26 @@ final class DockHistory {
 
     /** Records only launches which Android accepted, newest first. */
     static void record(Context context, String pkg) {
-        List<String> history = recent(context);
-        history.remove(pkg);
-        history.add(0, pkg);
-        if (history.size() > HISTORY_LIMIT) history = history.subList(0, HISTORY_LIMIT);
+        List<String> previous = recent(context);
+        if (!previous.isEmpty() && previous.get(0).equals(pkg)) return;
+        List<String> history = afterLaunch(previous, pkg);
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         prefs.edit().putString(RECENT, android.text.TextUtils.join("\n", history))
                 .putLong(REVISION, prefs.getLong(REVISION, 0) + 1).apply();
     }
 
+    static List<String> afterLaunch(List<String> previous, String pkg) {
+        List<String> history = new ArrayList<>();
+        history.add(pkg);
+        for (String other : previous) {
+            if (history.size() == HISTORY_LIMIT) break;
+            if (!history.contains(other)) history.add(other);
+        }
+        return history;
+    }
+
     /**
-     * Chooses packages for the dock. availableInFavoriteOrder must be stable (the adapter supplies label order).
+     * The adapter supplies saved order then label order for stars.
      * Favorites win, recent launches fill remaining places, and the configured dock remains the cold-start fallback.
      */
     static List<String> choose(List<String> availableInFavoriteOrder, Set<String> favorites,

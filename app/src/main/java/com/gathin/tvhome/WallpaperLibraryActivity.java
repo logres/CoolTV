@@ -14,7 +14,7 @@ import java.util.List;
 
 /** All gallery entry points share the same local grid, preview and settings. */
 public final class WallpaperLibraryActivity extends Activity {
-    static final int FILES=21, TREE=22;
+    static final int FILES=21, TREE=22, PACK=23;
     final EdgeMotion panelMotion=new EdgeMotion();
     private UnifiedWallpaperLibrary gallery;
     private boolean importing;
@@ -55,23 +55,23 @@ public final class WallpaperLibraryActivity extends Activity {
 
     void chooseLocal(int option) {
         if (importing) return;
-        if (option==2) { submit(app -> ImportNodes.inbox(app.getExternalFilesDir(null))); return; }
-        boolean tree=option==1;
+        if (option==3) { submit(app -> ImportNodes.inbox(app.getExternalFilesDir(null),app.getCacheDir())); return; }
+        boolean tree=option==2, pack=option==1;
         Intent choose=new Intent(tree?Intent.ACTION_OPEN_DOCUMENT_TREE:Intent.ACTION_OPEN_DOCUMENT);
-        if (!tree) choose.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp","video/mp4"})
+        if (!tree) choose.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        if (!tree && !pack) choose.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp","video/mp4"})
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-        if(!tree && !realPicker(choose)) choose.setAction(Intent.ACTION_GET_CONTENT);
+        if(!tree && !realPicker(this,choose)) choose.setAction(Intent.ACTION_GET_CONTENT);
         try {
-            if(realPicker(choose)) { startActivityForResult(choose,tree?TREE:FILES); return; }
+            if(realPicker(this,choose)) { startActivityForResult(choose,tree?TREE:pack?PACK:FILES); return; }
         } catch (ActivityNotFoundException | SecurityException unavailable) { /* Other file managers can share media. */ }
         TvStyle.dialog(this).setTitle(tree?"无法选择文件夹":"无法选择文件")
-                .setMessage("可在文件管理器里用 CoolTV 打开图片或视频，或从电脑发送图库。")
+                .setMessage("可用文件管理器打开，或用电脑发送到电视。")
                 .setPositiveButton(android.R.string.ok,null).show();
     }
 
-    private boolean realPicker(Intent intent) {
-        for (ResolveInfo match:getPackageManager().queryIntentActivities(intent,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)) {
+    static boolean realPicker(Activity activity,Intent intent) {
+        for (ResolveInfo match:activity.getPackageManager().queryIntentActivities(intent,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)) {
             android.content.pm.ActivityInfo info=match.activityInfo;
             if(info!=null && info.exported && info.enabled && !info.packageName.contains("frameworkpackagestubs")
                     && !info.name.contains("DocumentsStub")) return true;
@@ -81,10 +81,10 @@ public final class WallpaperLibraryActivity extends Activity {
 
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
-        if ((request!=FILES && request!=TREE) || result!=RESULT_OK || data==null) return;
+        if ((request!=FILES && request!=TREE && request!=PACK) || result!=RESULT_OK || data==null) return;
         try {
             List<Uri> uris=ImportNodes.selection(data);
-            submit(app -> ImportNodes.selection(app.getContentResolver(),uris,request==TREE));
+            submit(app -> ImportNodes.selection(app,uris,request==TREE?ImportNodes.TREE:request==PACK?ImportNodes.PACK:ImportNodes.MEDIA));
         }
         catch(RuntimeException invalid) { Toast.makeText(this,"无法读取该选择",Toast.LENGTH_SHORT).show(); }
     }

@@ -48,7 +48,7 @@ public final class AllAppsActivity extends Activity {
     private ScrollView scroll;
     private View position;
     private int cursor;
-    private final Map<String, ImageView> visibleIcons = new HashMap<>();
+    private final Map<AppEntry, ImageView> visibleIcons = new HashMap<>();
     private final SharedPreferences.OnSharedPreferenceChangeListener iconListener = (settings, key) -> {
         if (CloudIconSubscription.CHANGE.equals(key)) refreshIcons();
     };
@@ -77,11 +77,11 @@ public final class AllAppsActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
-        WallpaperSubscription.prefs(this).registerOnSharedPreferenceChangeListener(iconListener);
+        CloudIconSubscription.prefs(this).registerOnSharedPreferenceChangeListener(iconListener);
     }
 
     @Override protected void onStop() {
-        WallpaperSubscription.prefs(this).unregisterOnSharedPreferenceChangeListener(iconListener);
+        CloudIconSubscription.prefs(this).unregisterOnSharedPreferenceChangeListener(iconListener);
         super.onStop();
     }
 
@@ -276,12 +276,11 @@ public final class AllAppsActivity extends Activity {
                 outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),px(24));
             }
         });
-        bindIcon(icon,app.pkg,false);
-        visibleIcons.put(app.pkg,icon);
+        bindIcon(icon,app,false);
+        visibleIcons.put(app,icon);
         card.addView(icon,new LinearLayout.LayoutParams(px(134),px(134)));
 
-        String symbol=PosterPaint.appSymbol(app.pkg,app.label);
-        String name=PosterPaint.friendlyName(symbol,app.label);
+        String name=BuiltinAppIcons.friendlyName(app.pkg,app.label);
         String value=(favorite ? "★ " : "") + name;
         TextView label=text(value,32,Color.WHITE);
         label.setGravity(Gravity.CENTER);
@@ -296,10 +295,7 @@ public final class AllAppsActivity extends Activity {
             if (focused) cursor=grid.indexOfChild(v);
             v.setBackground(focused ? new PosterRibbon(PosterRibbon.PAPER,accent) : null);
             label.setTextColor(focused ? PosterStyle.INK : Color.WHITE);
-            Drawable artwork=icon.getDrawable();
-            if (artwork instanceof CloudIconArtwork.IconDrawable) {
-                ((CloudIconArtwork.IconDrawable) artwork).setFocused(focused);
-            }
+            focusIcon(icon.getDrawable(), focused);
             icon.animate().scaleX(focused ? 1.055f : 1f).scaleY(focused ? 1.055f : 1f).setDuration(130).start();
         });
         card.setOnClickListener(v -> launch(app));
@@ -323,29 +319,36 @@ public final class AllAppsActivity extends Activity {
         return card;
     }
 
-    private void bindIcon(ImageView image, String pkg, boolean focused) {
-        CloudIconArtwork artwork = iconSnapshot.find(pkg);
-        image.setClipToOutline(artwork == null);
-        if (artwork != null) {
-            CloudIconArtwork.IconDrawable icon = artwork.drawable(Color.WHITE, PosterStyle.INK);
-            icon.setFocused(focused);
-            image.setImageDrawable(icon);
-        } else {
-            try { image.setImageDrawable(getPackageManager().getApplicationIcon(pkg)); }
-            catch (PackageManager.NameNotFoundException ignored) { image.setImageResource(android.R.drawable.sym_def_app_icon); }
+    private void bindIcon(ImageView image, AppEntry app, boolean focused) {
+        PosterIcon icon = PosterIcon.resolve(this, iconSnapshot, app.pkg, app.label, () -> packageIcon(app.pkg));
+        image.setClipToOutline(icon == null || !icon.monochrome);
+        Drawable artwork = icon == null ? getDrawable(android.R.drawable.sym_def_app_icon)
+                : icon.drawable(Color.WHITE, PosterStyle.INK);
+        focusIcon(artwork, focused);
+        image.setImageDrawable(artwork);
+    }
+
+    private Drawable packageIcon(String pkg) {
+        try { return getPackageManager().getApplicationIcon(pkg); }
+        catch (PackageManager.NameNotFoundException ignored) { return null; }
+    }
+
+    private static void focusIcon(Drawable artwork, boolean focused) {
+        if (artwork instanceof PosterIcon.IconDrawable) {
+            ((PosterIcon.IconDrawable) artwork).setFocused(focused);
         }
     }
 
     private void refreshIcons() {
         CloudIconSubscription.Snapshot next = CloudIconSubscription.snapshot(this);
         CloudIconSubscription.Snapshot previous = iconSnapshot;
-        if (next == previous) return;
+        if (previous == null || next == previous) return;
         iconSnapshot = next;
-        for (Map.Entry<String, ImageView> entry : visibleIcons.entrySet()) {
-            String pkg = entry.getKey();
-            if (previous.find(pkg) == next.find(pkg)) continue;
+        for (Map.Entry<AppEntry, ImageView> entry : visibleIcons.entrySet()) {
+            AppEntry app = entry.getKey();
+            if (previous.find(app.pkg) == next.find(app.pkg)) continue;
             ImageView image = entry.getValue();
-            bindIcon(image, pkg, ((View) image.getParent()).hasFocus());
+            bindIcon(image, app, ((View) image.getParent()).hasFocus());
         }
     }
 

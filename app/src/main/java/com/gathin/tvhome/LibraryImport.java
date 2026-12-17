@@ -17,8 +17,10 @@ final class LibraryImport {
                 status=save(app,source.read(app));
             } catch (ImportNodes.InboxMissing empty) {
                 status="请将壁纸放入应用的 files/inbox 目录";
+            } catch (WallpaperFeed.Failure invalid) {
+                status=invalid.getMessage();
             } catch (Exception | OutOfMemoryError unavailable) {
-                status="导入失败，请检查媒体和目录";
+                status="导入失败，请检查文件和可用空间";
             }
             final String result=status;
             new android.os.Handler(app.getMainLooper()).post(()->done.accept(result));
@@ -30,16 +32,22 @@ final class LibraryImport {
     }
 
     static LocalImport.Result saveResult(Context context,LocalImport batch) throws Exception {
-        File folder=WallpaperSubscription.directory(context);
-        List<WallpaperFeed.Item> before=WallpaperSubscription.items(context);
-        LocalImport.Result result=batch.apply(folder,before,WallpaperSubscription::decodes);
-        if(result.added+result.updated>0) {
-            String index=WallpaperIndex.write(result.entries);
-            if (!WallpaperSubscription.prefs(context).edit().putString("index",index).commit())
-                throw new java.io.IOException();
+        try (LocalImport opened=batch) {
+            File folder=WallpaperSubscription.directory(context);
+            List<WallpaperFeed.Item> before=WallpaperSubscription.items(context);
+            LocalImport.Result result=opened.apply(folder,before,WallpaperSubscription::decodes);
+            if (result.icons!=null) {
+                CloudIconSubscription.installLocal(context,result.icons);
+                return result;
+            }
+            if(result.added+result.updated>0) {
+                String index=WallpaperIndex.write(result.entries);
+                if (!WallpaperSubscription.prefs(context).edit().putString("index",index).commit())
+                    throw new java.io.IOException();
+            }
+            opened.committed();
+            WallpaperSubscription.retire(context, folder, before, result.entries);
+            return result;
         }
-        WallpaperSubscription.retire(context, folder, before, result.entries);
-        if (result.icons!=null && !WallpaperPairReceiver.paired(context)) LocalImport.installIcons(context,result.icons);
-        return result;
     }
 }

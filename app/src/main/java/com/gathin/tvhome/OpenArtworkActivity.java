@@ -20,7 +20,7 @@ public final class OpenArtworkActivity extends Activity {
         try { uris=ImportNodes.selection(incoming); }
         catch(RuntimeException invalid) { finish(); return; }
         if (uris.isEmpty() || uris.size()>WallpaperFeed.MAX_FILES) {
-            Toast.makeText(this,"请选择本地图片或 MP4",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,"请选择本地媒体或资源包",Toast.LENGTH_SHORT).show();
             finish(); return;
         }
         TvStyle.dialog(this).setTitle("导入 "+uris.size()+" 个文件到 CoolTV？")
@@ -28,7 +28,7 @@ public final class OpenArtworkActivity extends Activity {
                 .setOnCancelListener(d->finish())
                 .setPositiveButton("导入",(d,w)->{
                     Toast.makeText(this,"正在导入",Toast.LENGTH_SHORT).show();
-                    LibraryImport.submit(getApplicationContext(),app -> ImportNodes.selection(app.getContentResolver(),uris,false),summary->{
+                    LibraryImport.submit(getApplicationContext(),app -> ImportNodes.selection(app,uris,ImportNodes.AUTO),summary->{
                         if (isFinishing() || isDestroyed()) return;
                         Toast.makeText(this,summary,Toast.LENGTH_LONG).show();
                         startActivity(new Intent(this,WallpaperLibraryActivity.class));

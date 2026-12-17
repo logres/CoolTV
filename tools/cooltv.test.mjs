@@ -104,7 +104,9 @@ test('seed plan uses no external CLI or credentials and does not serialize file 
   await writeFile(config, JSON.stringify({ bucket: 'offline-example', region: 'ap-southeast-1', aliyun: 'not-installed' }));
   const result = await run('seed', dir, '--config', config);
   assert.equal(result.mode, 'dry-run');
-  assert.equal(result.files.length, 7);
+  assert.equal(result.files.length, 6);
+  assert.equal(result.files.some(f => f.key.endsWith('_icons.v1.json')), false);
+  assert.equal((await run('seed', dir, '--config', config, '--icons')).files.length, 7);
   assert.ok(result.files.every(f => Object.keys(f).sort().join(',') === 'bytes,key'));
   assert.equal(result.files.at(-1).key, 'tv/live/_catalog.v1.json');
 });

@@ -1,21 +1,39 @@
 package com.gathin.tvhome;
 
+import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 
-/** Icons are prepared only when the dock changes. Never tint a shared package drawable. */
-final class PosterIcon {
-    final Drawable image;
-    final boolean monochrome;
-    private PosterIcon(Drawable image, boolean monochrome) { this.image=image; this.monochrome=monochrome; }
+import java.util.function.Supplier;
 
-    static PosterIcon from(Drawable source, Resources resources) {
+/** App artwork shared by the dock and app library. Only private silhouettes are tinted. */
+final class PosterIcon {
+    private final Drawable image;
+    private final CloudIconArtwork vector;
+    final boolean monochrome;
+    private PosterIcon(Drawable image, boolean monochrome, CloudIconArtwork vector) {
+        this.image=image;
+        this.monochrome=monochrome;
+        this.vector=vector;
+    }
+
+    static PosterIcon resolve(Context context, CloudIconSubscription.Snapshot snapshot, String pkg, String label,
+                              Supplier<Drawable> fallback) {
+        CloudIconArtwork artwork = snapshot.find(pkg);
+        if (artwork == null) artwork = BuiltinAppIcons.find(context, pkg, label);
+        if (artwork != null) return new PosterIcon(null, true, artwork);
+        return from(fallback.get(), context.getResources());
+    }
+
+    private static PosterIcon from(Drawable source, Resources resources) {
         if (source == null) return null;
         try {
             Drawable original = source;
@@ -42,14 +60,25 @@ final class PosterIcon {
                     l=Math.min(l,i%n); r=Math.max(r,i%n); t=Math.min(t,i/n); b=Math.max(b,i/n);
                 }
                 Bitmap cut=Bitmap.createBitmap(mask,t*n+l,n,r-l+1,b-t+1,Bitmap.Config.ARGB_8888);
-                return new PosterIcon(new BitmapDrawable(resources,cut).mutate(),true);
+                return new PosterIcon(new BitmapDrawable(resources,cut).mutate(), true, null);
             }
         } catch (RuntimeException | OutOfMemoryError ignored) { }
-        return new PosterIcon(source,false);
+        return new PosterIcon(source, false, null);
     }
 
     void draw(Canvas canvas, float x, float y, float size, int color) {
-        if (monochrome) image.setTint(color);
+        draw(canvas, x, y, size, color, null);
+    }
+
+    private void draw(Canvas canvas, float x, float y, float size, int color, ColorFilter filter) {
+        if (vector != null) {
+            vector.draw(canvas, x, y, size, color, filter);
+            return;
+        }
+        if (monochrome) {
+            image.setTint(color);
+            image.setColorFilter(filter);
+        }
         int w=image.getIntrinsicWidth(),h=image.getIntrinsicHeight();
         float scale = (monochrome ? .86f : 1f) * size;
         float halfW = scale / 2, halfH=halfW;
@@ -59,5 +88,49 @@ final class PosterIcon {
             image.setBounds(Math.round(x-halfW),Math.round(y-halfH),Math.round(x+halfW),Math.round(y+halfH));
             image.draw(canvas);
         } finally { image.setBounds(saved); }
+    }
+
+    Drawable drawable(int normal, int focused) {
+        return monochrome ? new IconDrawable(normal, focused) : image;
+    }
+
+    final class IconDrawable extends Drawable {
+        private final int normal, focused;
+        private int ink, alpha = 255;
+        private ColorFilter filter;
+
+        IconDrawable(int normal, int focused) {
+            this.normal = normal;
+            this.focused = focused;
+            ink = normal;
+        }
+
+        void setFocused(boolean value) {
+            int next = value ? focused : normal;
+            if (ink == next) return;
+            ink = next;
+            invalidateSelf();
+        }
+
+        @Override public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            int color = (ink & 0xffffff) | (((ink >>> 24) * alpha + 127) / 255 << 24);
+            PosterIcon.this.draw(canvas, bounds.exactCenterX(), bounds.exactCenterY(),
+                    Math.min(bounds.width(), bounds.height()), color, filter);
+        }
+
+        @Override public int getIntrinsicWidth() { return 24; }
+        @Override public int getIntrinsicHeight() { return 24; }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+
+        @Override public void setAlpha(int value) {
+            alpha = value;
+            invalidateSelf();
+        }
+
+        @Override public void setColorFilter(ColorFilter value) {
+            filter = value;
+            invalidateSelf();
+        }
     }
 }

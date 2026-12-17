@@ -53,14 +53,14 @@ Android Studio 外也能在专用 Android TV 模拟器上验收。用 `node tool
 ```sh
 emulator -avd cooltv_api34 -no-window -no-audio -no-snapshot -no-boot-anim
 adb devices
-adb -s TV_SERIAL install -r CoolTV-1.1.0.apk
+adb -s TV_SERIAL install -r CoolTV-1.2.0.apk
 ```
 
 把 `TV_SERIAL` 换成列表里该模拟器的序列号，APK 使用实际下载路径。然后按 [ADB 指南](adb.md) 的 `open` 和 `push` 顺序导入示例。结束时用 `adb -s TV_SERIAL emu kill` 关闭这台模拟器。演示在 Windows 主机直接运行，使用 WHPX 加速。模拟器的预装应用取决于镜像，无法替代实机验证背光或厂商菜单。
 
 ## 验收要点
 
-1. 在空数据的 Android TV 上打开「壁纸」，检查「本地导入」与「OSS 订阅」。拒绝或取消文件选择后应能返回。
+1. 在空数据的 Android TV 上打开「壁纸」，检查「本地导入」「HTTPS 订阅」和「OSS 订阅」。拒绝或取消文件选择后应能返回。
 2. 导入两张图片和视频，移走导入源并重启应用。检查本地预览和播放，重新导入时核对数量和手动配置。
 3. 使用 [v1 示例](../examples/library)，核对四件、五个版本。切换《星环天文台》的图片与视频，检查声音、全屏和返回焦点。
 4. 保存预设，短按移出、长按排序，重启后检查顺序。关闭无障碍服务时，普通应用入口和壁纸操作仍可用。

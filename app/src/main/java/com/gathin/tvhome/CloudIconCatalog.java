@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Validates the complete v1 catalog before any part of it can replace the current icons. */
@@ -68,7 +67,7 @@ final class CloudIconCatalog {
         } catch (CharacterCodingException error) {
             throw new IllegalArgumentException("UTF-8");
         }
-        Json in = new Json(text);
+        JsonTokens in = new JsonTokens(text);
         in.take('{');
         Set<String> fields = new HashSet<>();
         Set<String> packages = new HashSet<>();
@@ -96,7 +95,7 @@ final class CloudIconCatalog {
         return new CloudIconCatalog(packages.size(), enabled);
     }
 
-    private static void readIcon(Json in, Set<String> packages, Map<String, List<VectorPath>> enabled) {
+    private static void readIcon(JsonTokens in, Set<String> packages, Map<String, List<VectorPath>> enabled) {
         in.take('{');
         Set<String> fields = new HashSet<>();
         String pkg = null;
@@ -125,7 +124,7 @@ final class CloudIconCatalog {
         if (active) enabled.put(pkg, paths);
     }
 
-    private static List<VectorPath> readPaths(Json in) {
+    private static List<VectorPath> readPaths(JsonTokens in) {
         in.take('[');
         List<VectorPath> paths = new ArrayList<>();
         int remaining = MAX_ICON_D;
@@ -139,7 +138,7 @@ final class CloudIconCatalog {
         return Collections.unmodifiableList(paths);
     }
 
-    private static VectorPath readPath(Json in, int remaining) {
+    private static VectorPath readPath(JsonTokens in, int remaining) {
         in.take('{');
         Set<String> fields = new HashSet<>();
         String d = null;
@@ -240,98 +239,4 @@ final class CloudIconCatalog {
         if (!valid) throw new IllegalArgumentException(reason);
     }
 
-    /** Strict JSON tokens for the fixed, shallow schema. Duplicate members are rejected. */
-    static final class Json {
-        private static final Pattern NUMBER = Pattern.compile("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?");
-        private static final String HEX = "0123456789abcdefABCDEF";
-        private final String text;
-        private final Matcher numbers;
-        private int at;
-
-        Json(String text) {
-            this.text = text;
-            numbers = NUMBER.matcher(text);
-        }
-
-        private void skipSpace() {
-            while (at < text.length() && " \t\r\n".indexOf(text.charAt(at)) >= 0) at++;
-        }
-
-        boolean maybe(char value) {
-            skipSpace();
-            if (at == text.length() || text.charAt(at) != value) return false;
-            at++;
-            return true;
-        }
-
-        void take(char value) {
-            require(maybe(value), "JSON structure");
-        }
-
-        boolean finished() {
-            skipSpace();
-            return at == text.length();
-        }
-
-        String field(Set<String> fields) {
-            String field = string();
-            require(fields.add(field), "duplicate JSON field");
-            take(':');
-            return field;
-        }
-
-        String number() {
-            skipSpace();
-            require(numbers.region(at, text.length()).lookingAt(), "JSON number");
-            at = numbers.end();
-            return numbers.group();
-        }
-
-        boolean bool() {
-            skipSpace();
-            if (text.startsWith("true", at)) {
-                at += 4;
-                return true;
-            }
-            require(text.startsWith("false", at), "JSON boolean");
-            at += 5;
-            return false;
-        }
-
-        String string() {
-            take('"');
-            StringBuilder value = new StringBuilder();
-            while (at < text.length()) {
-                char next = text.charAt(at++);
-                if (next == '"') return value.toString();
-                require(next >= 32, "JSON string");
-                if (next == '\\') next = escape();
-                value.append(next);
-            }
-            throw new IllegalArgumentException("unterminated JSON string");
-        }
-
-        private char escape() {
-            require(at < text.length(), "JSON escape");
-            char next = text.charAt(at++);
-            switch (next) {
-                case '"': case '\\': case '/': return next;
-                case 'b': return '\b';
-                case 'f': return '\f';
-                case 'n': return '\n';
-                case 'r': return '\r';
-                case 't': return '\t';
-                case 'u':
-                    require(text.length() - at >= 4, "JSON Unicode escape");
-                    int point = 0;
-                    for (int i = 0; i < 4; i++) {
-                        int digit = HEX.indexOf(text.charAt(at++));
-                        require(digit >= 0, "JSON Unicode escape");
-                        point = point * 16 + (digit >= 16 ? digit - 6 : digit);
-                    }
-                    return (char) point;
-                default: throw new IllegalArgumentException("JSON escape");
-            }
-        }
-    }
 }

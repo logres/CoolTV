@@ -7,6 +7,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { applySeed, planSeed } from './seed-oss.mjs';
+import { syncIcons } from './manage.mjs';
+import core from './core/library.cjs';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jHwsAAAAASUVORK5CYII=', 'base64');
 const hash = (bytes, algorithm = 'sha256') => createHash(algorithm).update(bytes).digest('hex');
@@ -96,12 +98,47 @@ test('local preview projects only subscribed declared versions and portable cata
       metadata: { original: { width: 1, height: 1, etag: hash(png, 'md5'), sha256: hash(png), design } },
       preferred: 'original' },
   } });
-  assert.deepEqual(JSON.parse(plan.icons.data), { version: 1, icons: [icon] });
+  assert.equal(plan.icons, null);
+  const mock = mockOss();
+  await applySeed(plan, mock.remote);
+  assert.deepEqual([...mock.objects.keys()], [mediaKey, catalogKey]);
+  const withIcons = await planSeed(f.root, { includeIcons: true });
+  assert.deepEqual(JSON.parse(withIcons.icons.data), { version: 1, icons: [icon] });
+});
+
+test('sync-icons works with no catalog and keeps all unrelated package names', async t => {
+  const f = await fixture(t);
+  const { remote, objects } = mockOss();
+  const library = new core.Library(remote, path.join(f.root, 'scratch'));
+  const item = path.join(f.root, 'set.coolicons');
+  await writeFile(item, JSON.stringify({version:1, icons:[icon]}));
+  await writeFile(path.join(f.live,'_catalog.v1.json'), 'invalid unrelated catalog');
+  remote.readIcons = async () => objects.get(iconsKey).data;
+  const preview = await syncIcons(library, { item, mode:'dry-run' });
+  assert.deepEqual(preview.packages, [icon.packageName]);
+  assert.equal(objects.size,0);
+  const applied = await syncIcons(library, { item, mode:'apply', apply:true, revision:'missing' });
+  assert.equal(applied.iconRevision, objects.get(iconsKey).etag);
+  assert.deepEqual([...objects.keys()], [iconsKey]);
+  await assert.rejects(syncIcons(library, { item, apply:true, revision:'missing' }), /版本已变化/);
+  assert.equal((await syncIcons(library, { item:f.root, apply:true })).changed, false);
+  const second = { ...icon, packageName:'org.example.demo' };
+  await writeFile(item,JSON.stringify({version:1,icons:[second]}));
+  remote.putIcons = async (file, sha, create) => {
+    assert.equal(create,false);
+    const data = await readFile(file);
+    assert.equal(hash(data),sha);
+    objects.set(iconsKey, {data,bytes:data.length,etag:hash(data,'md5')});
+  };
+  await syncIcons(library, { item, apply:true });
+  assert.deepEqual(new Set(JSON.parse(objects.get(iconsKey).data).icons.map(i=>i.packageName)),
+    new Set([icon.packageName,second.packageName]));
+  assert.deepEqual([...objects.keys()],[iconsKey]);
 });
 
 test('private empty bucket publishes media, icons, then catalog using create-only writes', async t => {
   const f = await fixture(t);
-  const plan = await planSeed(f.root);
+  const plan = await planSeed(f.root, { includeIcons: true });
   const mock = mockOss();
   await applySeed(plan, mock.remote);
   assert.deepEqual(mock.calls, ['verify', 'list', mediaKey, iconsKey, 'list', catalogKey, 'list']);
@@ -130,7 +167,7 @@ test('bucket guard, foreign objects, and a changed source all fail before the fi
 
 test('a failed or concurrent upload leaves the catalog unpublished and never deletes existing bytes', async t => {
   const f = await fixture(t);
-  const plan = await planSeed(f.root);
+  const plan = await planSeed(f.root, { includeIcons: true });
   const failed = mockOss({ failAt: iconsKey });
   await assert.rejects(applySeed(plan, failed.remote), /部分对象/);
   assert.deepEqual([...failed.objects.keys()], [mediaKey]);

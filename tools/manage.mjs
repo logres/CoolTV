@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parseArgs, isDeepStrictEqual } from 'node:util';
 import { checkLibrary } from './check-library.mjs';
 import { applySeed, planSeed } from './seed-oss.mjs';
+import { readIconSet } from './pack.mjs';
 import core from './core/library.cjs';
 import icons from './core/icons.cjs';
 import setup from './core/setup.cjs';
@@ -16,7 +17,8 @@ const usage = {
   check: 'check <图库根目录或 tv/live>',
   list: 'list (--library <图库根目录> | --config <OSS 配置>)',
   init: 'init --config <OSS 配置> [--apply]',
-  seed: 'seed <图库根目录或 tv/live> --config <OSS 配置> [--apply]',
+  'sync-icons': 'sync-icons <图库、_icons.v1.json 或 .coolicons> --config <OSS 配置> [--revision <iconRevision>] [--apply]',
+  seed: 'seed <图库根目录或 tv/live> --config <OSS 配置> [--icons] [--apply]',
   icon: `icon <应用包名> --library <图库根目录> [--apply]
     [--svg <单色 SVG>] [--label <应用名>] [--enable | --disable]
     [--revision <list 返回的 iconRevision>]`,
@@ -35,7 +37,8 @@ const options = {
   check: [1, [], []],
   list: [0, ['library', 'config'], []],
   init: [0, ['config'], ['apply']],
-  seed: [1, ['config'], ['apply']],
+  'sync-icons': [1, ['config', 'revision'], ['apply']],
+  seed: [1, ['config'], ['apply', 'icons']],
   icon: [1, ['library', 'svg', 'label', 'revision'], ['apply', 'enable', 'disable']],
   edit: [1, ['library', 'title', 'collection', 'order', 'preferred', 'variant', 'label', 'revision',
     'ffmpeg', 'ffprobe', ...designFields], ['apply', 'auto', 'subscribe', 'unsubscribe', 'include', 'exclude']],
@@ -55,7 +58,7 @@ function parse(command, args) {
     if (v[name] !== undefined && name !== 'collection') check(v[name].trim(), '--' + name + ' 不能为空');
   }
   if (['edit', 'icon', 'list'].includes(command)) check(Boolean(v.library) !== Boolean(v.config), '用法 ' + usage[command]);
-  if (['seed', 'init'].includes(command)) check(v.config, '请指定 --config');
+  if (['seed', 'init', 'sync-icons'].includes(command)) check(v.config, '请指定 --config');
   return { ...v, item: positionals[0], mode: v.apply ? 'apply' : 'dry-run' };
 }
 
@@ -153,14 +156,34 @@ async function editIcon(lib, v) {
     packageName: item.packageName, label: item.label.trim(), enabled: item.enabled, paths: paths.length };
 }
 
+// Merge only the supplied packages. No wallpaper manifest or media is read or published.
+export async function syncIcons(lib, v) {
+  const { icons: incoming } = await readIconSet(v.item);
+  await lib.remote.verifyBucket();
+  const store = new IconLibrary(lib);
+  const state = await store.state();
+  verifyRevision(v, state.revision);
+  const merged = new Map(state.icons.map(item => [item.packageName, item]));
+  const packages = [];
+  for (const icon of incoming) {
+    if (isDeepStrictEqual(merged.get(icon.packageName), icon)) continue;
+    merged.set(icon.packageName, icon);
+    packages.push(icon.packageName);
+  }
+  const icons = normalizeIcons([...merged.values()]);
+  const changed = packages.length > 0;
+  const next = changed && v.apply ? await store.publish({ revision: state.revision, icons }) : state;
+  return { mode: v.mode, changed, packages, iconRevision: next.revision };
+}
+
 async function manage(command, v, tmp) {
   if (command === 'check') return checkLibrary(v.item);
   const { remote, dataDir, destination, mediaTools } = await settings({ ...v, scratch: tmp });
   if (command === 'seed') {
-    const plan = await planSeed(v.item);
+    const plan = await planSeed(v.item, { includeIcons: Boolean(v.icons) });
     if (v.apply) await applySeed(plan, remote);
     return { mode: v.mode, bucket: destination.bucket, prefix: PREFIX,
-      files: [...plan.media, plan.icons, plan.catalog].map(({ key, bytes }) => ({ key, bytes })) };
+      files: [...plan.media, plan.icons, plan.catalog].filter(Boolean).map(({ key, bytes }) => ({ key, bytes })) };
   }
   if (command === 'init') {
     if (v.apply) await remote.verifyBucket();
@@ -170,13 +193,14 @@ async function manage(command, v, tmp) {
     return { mode: v.mode, bucket: destination.bucket, prefix: PREFIX, create };
   }
   const lib = new Library(remote, dataDir, { mediaTools });
+  if (command === 'sync-icons') return { bucket: destination.bucket, prefix: PREFIX, ...await syncIcons(lib, v) };
   if (command === 'list') {
     const snap = await lib.snapshot();
     const state = await new IconLibrary(lib).state(snap.objects);
     return { ...view(snap), iconRevision: state.revision,
       icons: state.icons.map(({ packageName, label, enabled }) => ({ packageName, label, enabled })) };
   }
-  const report = await checkLibrary(v.library);
+  const report = await checkLibrary(v.library, { icons: command === 'icon' });
   check(report.errors.length === 0, '本地图库未通过检查。' + report.errors.slice(0, 3).join('，'));
   if (command === 'icon') return editIcon(lib, v);
   return editLibrary(lib, v);
@@ -206,6 +230,7 @@ function print(command, result) {
   if (result.bucket) console.log('oss://' + result.bucket + '/' + result.prefix);
   if (result.create) console.log(result.create.join('\n') || '清单已存在');
   if (result.files) for (const file of result.files) console.log(file.key + '  ' + file.bytes + ' 字节');
+  if (result.packages) for (const pkg of result.packages) console.log('合并图标  ' + pkg);
   if (result.packageName) console.log([result.packageName, result.label, result.enabled ? '启用' : '停用'].join('  '));
   if (result.edit) console.log(JSON.stringify(result.edit, null, 2));
   if (result.includeOnSync) console.log('恢复 OSS 中的该版本时，给 sync 加上 --include ' + result.includeOnSync);

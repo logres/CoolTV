@@ -147,7 +147,11 @@ final class Config {
         return ctx.getExternalFilesDir(null);
     }
 
-    static Config load(Context ctx) {
+    static Config load(Context ctx) { return load(ctx, true); }
+
+    static Config inspect(Context ctx) { return load(ctx, false); }
+
+    private static Config load(Context ctx, boolean cacheForBoot) {
         Resources res = ctx.getResources();
         List<String> dock = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.dock_apps)));
         boolean fillDock = res.getBoolean(R.bool.fill_dock);
@@ -178,7 +182,8 @@ final class Config {
         File dir = dir(ctx);
         File file = dir != null ? new File(dir, FILE_NAME) : null;
         boolean mounted = Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
-        JSONObject json = readOverlay(ctx, file, mounted);
+        JSONObject json = cacheForBoot ? readOverlay(ctx, file, mounted)
+                : read(mounted ? file : new File(ctx.getFilesDir(), FILE_NAME));
         if (json != null) {
             dock = stringList(json, "dock_apps", dock);
             fillDock = bool(json, "fill_dock", fillDock);

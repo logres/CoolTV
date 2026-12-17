@@ -12,20 +12,20 @@ const { allowed, CATALOG, ICONS, PREFIX, MEDIA_KEY, MB, digest, hashFile, normal
   require('./core/library.cjs');
 const { decode, encode } = require('./core/icons.cjs');
 const { settings } = require('./core/setup.cjs');
-const usage = '用法 node tools/seed-oss.mjs <图库根目录或 tv/live> --config <OSS 配置文件> [--apply]';
+const usage = '用法 node tools/seed-oss.mjs <图库根目录或 tv/live> --config <OSS 配置文件> [--icons] [--apply]';
 
 function optionsFor(args) {
   let parsed;
   try {
     parsed = parseArgs({ args, allowPositionals: true, options: {
-      config: { type: 'string' }, apply: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      config: { type: 'string' }, icons: { type: 'boolean' }, apply: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     } });
   } catch { throw Error('启动参数无效'); }
   if (parsed.values.help) return { help: true };
   if (parsed.positionals.length !== 1 || !parsed.values.config?.trim()) {
     throw Error('请指定一个本地图库和 --config 文件');
   }
-  return { root: parsed.positionals[0], config: parsed.values.config, apply: parsed.values.apply === true };
+  return { root: parsed.positionals[0], config: parsed.values.config, icons: parsed.values.icons === true, apply: parsed.values.apply === true };
 }
 
 function pick(fields, keys) {
@@ -36,8 +36,8 @@ function manifest(key, data) {
   return { key, data, bytes: data.length, etag: digest(data, 'md5'), sha256: digest(data) };
 }
 
-export async function planSeed(root) {
-  const { files } = await planLibrary(root);
+export async function planSeed(root, { includeIcons = false } = {}) {
+  const { files } = await planLibrary(root, { includeIcons });
   const source = JSON.parse(files.find(file => file.key === CATALOG).data);
   const iconFile = files.find(file => file.key === ICONS);
   const icons = iconFile ? decode(Buffer.from(iconFile.data)) : [];
@@ -83,7 +83,7 @@ export async function planSeed(root) {
   if (!media.length && !icons.length) throw Error('没有可发布的订阅媒体或图标。只需创建空清单时，请运行 node tools/cooltv.mjs init');
   const catalogBytes = Buffer.from(JSON.stringify(catalog, null, 2) + '\n', 'utf8');
   if (catalogBytes.length > MB) throw Error('生成的作品清单超过 1 MiB，请分出一个较小的图库');
-  return { media, icons: manifest(ICONS, encode(icons)), catalog: manifest(CATALOG, catalogBytes) };
+  return { media, icons: iconFile ? manifest(ICONS, encode(icons)) : null, catalog: manifest(CATALOG, catalogBytes) };
 }
 
 async function verifyList(remote, expected) {
@@ -117,13 +117,15 @@ export async function applySeed(plan, remote) {
       }
     }
     started = true;
-    await writeFile(temporary, plan.icons.data, { flag: 'wx' });
-    await remote.putIcons(temporary, plan.icons.sha256, true);
-    await rm(temporary);
-    await verifyList(remote, [...plan.media, plan.icons]);
+    if (plan.icons) {
+      await writeFile(temporary, plan.icons.data, { flag: 'wx' });
+      await remote.putIcons(temporary, plan.icons.sha256, true);
+      await rm(temporary);
+    }
+    await verifyList(remote, [...plan.media, plan.icons].filter(Boolean));
     await writeFile(temporary, plan.catalog.data, { flag: 'wx' });
     await remote.createCatalog(temporary, plan.catalog.sha256);
-    await verifyList(remote, [...plan.media, plan.icons, plan.catalog]);
+    await verifyList(remote, [...plan.media, plan.icons, plan.catalog].filter(Boolean));
   } catch (error) {
     if (started) throw Error(error.message + '。请检查 OSS 中是否已创建部分对象，工具会保留这些文件');
     throw error;
@@ -140,15 +142,15 @@ async function main(args) {
       console.log(usage);
       return;
     }
-    const plan = await planSeed(options.root);
+    const plan = await planSeed(options.root, { includeIcons: options.icons });
     if (!options.apply) {
-      console.log('本地预演  ' + plan.media.length + ' 个媒体，两份清单');
-      for (const { key, bytes } of [...plan.media, plan.icons, plan.catalog]) console.log(key + '  ' + bytes + ' 字节');
+      console.log('本地预演  ' + plan.media.length + ' 个媒体' + (plan.icons ? '，含独立图标清单' : ''));
+      for (const { key, bytes } of [...plan.media, plan.icons, plan.catalog].filter(Boolean)) console.log(key + '  ' + bytes + ' 字节');
       return;
     }
     const { remote, destination } = await settings({ config: options.config });
     await applySeed(plan, remote);
-    console.log('已发布并校验 oss://' + destination.bucket + '/' + PREFIX + '  ' + plan.media.length + ' 个媒体，两份清单');
+    console.log('已发布并校验 oss://' + destination.bucket + '/' + PREFIX + '  ' + plan.media.length + ' 个媒体' + (plan.icons ? '，含独立图标清单' : ''));
   } catch (error) {
     console.error(error.status ? error.message : error.code ? '读写失败（' + error.code + '）' : error.message);
     process.exitCode = 1;

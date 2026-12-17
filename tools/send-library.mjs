@@ -75,7 +75,7 @@ async function manifestFile(root, filename, optional = false) {
   };
 }
 
-export async function planLibrary(input) {
+export async function planLibrary(input, { includeIcons = true } = {}) {
   const absolute = path.resolve(input);
   if (!(await stat(absolute))?.isDirectory()) throw Error('图库目录无效');
   const tv = path.join(absolute, 'tv');
@@ -84,8 +84,8 @@ export async function planLibrary(input) {
     throw Error('找不到普通的 tv/live 目录');
   }
   const catalog = await manifestFile(root, catalogName);
-  const icons = await manifestFile(root, iconsName, true);
-  const report = await checkLibrary(root);
+  const icons = includeIcons ? await manifestFile(root, iconsName, true) : null;
+  const report = await checkLibrary(root, { icons: includeIcons });
   if (report.errors.length) throw Error('本地图库检查未通过  ' + report.errors[0]);
   for (const manifest of [catalog, icons].filter(Boolean)) {
     if (await sha256(manifest.source) !== manifest.hash) throw Error('检查期间清单发生变化，请重试');
@@ -122,6 +122,30 @@ export async function planLibrary(input) {
   if (icons) files.push(icons);
   files.push(catalog);
   return { files, directories };
+}
+
+/** A token directory carries one wallpaper set OR exactly one explicitly chosen icon pack. */
+export async function planTv(input) {
+  const source = path.resolve(input);
+  const info = await stat(source);
+  if (info?.isDirectory()) return planLibrary(source, { includeIcons: false });
+  const ext = path.extname(source).toLowerCase();
+  const icons = ext === '.coolicons';
+  if (!info?.isFile() || (!icons && ext !== '.cooltv') || info.size < 1 ||
+      info.size > (icons ? 512 * 1024 : 6 * 1024 ** 3 + 8 * 1024 ** 2)) {
+    throw Error('请选择 v1 图库目录、.cooltv 壁纸包或 .coolicons 图标包');
+  }
+  if (icons) {
+    const { default: library } = await import('./core/icons.cjs');
+    library.decode(await readFile(source));
+  } else {
+    const header = createReadStream(source, { start: 0, end: 3 });
+    const bytes = [];
+    for await (const chunk of header) bytes.push(chunk);
+    if (Buffer.concat(bytes).toString('hex') !== '504b0304') throw Error('壁纸包头无效');
+  }
+  const key = 'tv/live/' + (icons ? 'icons.coolicons' : 'wallpapers.cooltv');
+  return { single: true, files: [{ key, source, bytes: info.size, hash: await sha256(source) }], directories: ['tv/live'] };
 }
 
 export async function runAdb(options, args) {
@@ -161,7 +185,11 @@ export async function withVerifiedPayload(row, send) {
 }
 
 function quoted(absolute) {
-  if (!/^\/sdcard\/Android\/data\/io\.github\.logres\.cooltv(?:\.debug)?\/files(?:\/inbox(?:\/[A-Za-z0-9._-]+)*)?$/.test(absolute)
+  const id = absolute.split('/')[4];
+  const configured = id === process.env.COOLTV_APPLICATION_ID && id?.length <= 200 &&
+    /^[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+$/.test(id);
+  if ((!configured && ![release, release+'.debug'].includes(id)) ||
+      !/^\/sdcard\/Android\/data\/[A-Za-z0-9_.]+\/files(?:\/inbox(?:\/[A-Za-z0-9._-]+)*)?$/.test(absolute)
       || absolute.split('/').some(part => part === '.' || part === '..')) throw Error('内部目标路径无效');
   return "'" + absolute + "'";
 }
@@ -265,7 +293,7 @@ async function main(args) {
       console.log(usage);
       return;
     }
-    const plan = await planLibrary(options.root);
+    const plan = await planLibrary(options.root, { includeIcons: false });
     if (options.dryRun) {
       console.log('仅检查发送计划  ' + plan.files.length + ' 个文件');
       for (const { key, bytes } of plan.files) console.log(key + '  ' + bytes + ' 字节');

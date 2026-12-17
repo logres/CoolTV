@@ -24,9 +24,9 @@ final class PosterHome extends FrameLayout {
     private final AppAdapter apps;
     private final View[] targets = new View[9];
     private final int[] appIndex = new int[5];
-    private final String[] appKeys = new String[5], names = new String[5], symbols = new String[5];
+    private final String[] appKeys = new String[5], names = new String[5], packages = new String[5];
+    private final boolean[] allApps = new boolean[5];
     private final PosterIcon[] icons = new PosterIcon[5];
-    private final CloudIconArtwork[] cloudIcons = new CloudIconArtwork[5];
     private CloudIconSubscription.Snapshot iconSnapshot;
     private final SharedPreferences choices, returnFocus;
     private final MainActivity home;
@@ -76,7 +76,7 @@ final class PosterHome extends FrameLayout {
                 else if (index == SETTINGS) home.showPosterMenu();
             });
             button.setOnLongClickListener(v -> {
-                if (index < count && !"apps".equals(symbols[index])) home.onTileLongPress(appIndex[index], v);
+                if (index < count && !allApps[index]) home.onTileLongPress(appIndex[index], v);
                 else home.showPosterMenu();
                 return true;
             });
@@ -99,10 +99,11 @@ final class PosterHome extends FrameLayout {
             if (label == null || label.trim().isEmpty()) continue;
             int n = count++;
             appIndex[n] = i;
-            symbols[n] = apps.isAllAppsAt(i) ? "apps" : PosterPaint.appSymbol(apps.packageAt(i), label);
+            allApps[n] = apps.isAllAppsAt(i);
+            String pkg = apps.packageAt(i);
+            packages[n] = getContext().getPackageName().equals(pkg) ? null : pkg;
             appKeys[n] = apps.keyAt(i);
-            names[n] = PosterPaint.friendlyName(symbols[n], label);
-            icons[n] = null;
+            names[n] = BuiltinAppIcons.friendlyName(packages[n], label);
             prepareIcon(n);
             if (keep != null && keep.equals(appKeys[n])) old = n;
             targets[n].setContentDescription(names[n]);
@@ -118,20 +119,19 @@ final class PosterHome extends FrameLayout {
     /** Changes only the artwork, keeping existing focus targets and the selected app. */
     void refreshIcons() {
         CloudIconSubscription.Snapshot next = CloudIconSubscription.snapshot(getContext());
-        if (next == iconSnapshot) return;
+        CloudIconSubscription.Snapshot previous = iconSnapshot;
+        if (next == previous) return;
         iconSnapshot = next;
-        for (int i = 0; i < count; i++) prepareIcon(i);
+        for (int i = 0; i < count; i++) {
+            if (previous.find(packages[i]) != next.find(packages[i])) prepareIcon(i);
+        }
         invalidate();
     }
 
     private void prepareIcon(int slot) {
         int index = appIndex[slot];
-        String pkg = apps.packageAt(index);
-        // The synthetic All Apps tile uses the launcher's own package.
-        cloudIcons[slot] = getContext().getPackageName().equals(pkg) ? null : iconSnapshot.find(pkg);
-        if (cloudIcons[slot] == null && symbols[slot].isEmpty() && icons[slot] == null) {
-            icons[slot] = PosterIcon.from(apps.iconAt(index), getResources());
-        }
+        icons[slot] = allApps[slot] ? null : PosterIcon.resolve(getContext(), iconSnapshot, packages[slot],
+                apps.labelAt(index), () -> apps.iconAt(index));
     }
 
     void bind(WallpaperPlayer value) {
@@ -389,9 +389,7 @@ final class PosterHome extends FrameLayout {
             boolean showName = !row || i == selected;
             float cx = x + (row && !showName ? 49 : active ? (row ? 68 : 60) : 50);
             float iconSize = row ? 47 : 43;
-            CloudIconArtwork cloud = cloudIcons[i];
-            if (cloud != null) cloud.draw(c, cx, y+h/2, iconSize, ink);
-            else pen.app(c, symbols[i], names[i], icons[i], cx, y+h/2, iconSize, ink);
+            pen.app(c, allApps[i], names[i], icons[i], cx, y+h/2, iconSize, ink);
             if (showName) pen.text(c, names[i], cx+44, y+h/2, row ? 34 : 37,
                     ink, active ? 2 : 1, x+width-cx-57, false, !active && shadow);
         }

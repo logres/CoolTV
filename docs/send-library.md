@@ -11,7 +11,7 @@ node tools/send-library.mjs examples/library --serial TV_SERIAL --dry-run
 node tools/send-library.mjs examples/library --serial TV_SERIAL
 ```
 
-可传入 [v1 图库](formats.md) 的根目录或 `tv/live`。预演在电脑上检查图库，并列出计划发送的文件及字节数，全程只读本地文件。发送同样先检查图库，然后只写入作品清单、可选的图标清单，以及清单明确列出且仍在订阅的媒体。其他文件、已退订作品和版本都会跳过。
+可传入 [v1 图库](formats.md) 的根目录或 `tv/live`。预演在电脑上检查图库，并列出计划发送的文件及字节数，全程只读本地文件。发送同样先检查图库，然后只写入作品清单和清单明确列出且仍在订阅的媒体。图标请用 [tv push](adb.md) 单独发送 `.coolicons`。其他文件、已退订作品和版本都会跳过。
 
 ## 发送到指定电视
 

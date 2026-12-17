@@ -58,6 +58,8 @@
       "properties": {
         "etag": { "type": "string", "pattern": "^(?:[a-fA-F0-9]{32}(?:-[0-9]+)?|\"[a-fA-F0-9]{32}(?:-[0-9]+)?\")$" },
         "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "file": { "type": "string", "pattern": "^works/[a-z0-9][a-z0-9_-]{0,79}/[a-z0-9][a-z0-9_-]{0,79}[.](?:jpe?g|png|webp|mp4)$" },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 536870912 },
         "width": { "type": "integer", "minimum": 1, "maximum": 16384 },
         "height": { "type": "integer", "minimum": 1, "maximum": 16384 },
         "audio": { "type": "boolean" },
@@ -69,7 +71,7 @@
         "page": { "type": "string", "pattern": "^https?://" },
         "design": { "$ref": "#/$defs/design" }
       },
-      "dependentRequired": { "design": ["etag"] }
+      "dependentRequired": { "design": ["etag"], "file": ["bytes", "sha256", "etag"] }
     },
     "design": {
       "type": "object",

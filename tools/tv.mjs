@@ -1,23 +1,25 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { deviceOptions, planLibrary, runAdb, withVerifiedPayload } from './send-library.mjs';
+import { deviceOptions, planTv, runAdb, withVerifiedPayload } from './send-library.mjs';
 
 const receiver = 'com.gathin.tvhome.WallpaperPairReceiver';
 const tokenPattern = /^[a-f0-9]{32}$/;
-const sources = new Set(['local', 'oss']);
-const writes = new Set(['open', 'push', 'refresh', 'use', 'preset']);
-const commands = new Set(['devices', 'status', 'list', 'result', ...writes]);
-const arity = new Map([['push', 1], ['use', 1], ['preset', 1], ['result', 1]]);
+const sources = new Set(['local', 'oss', 'https']);
+const writes = new Set(['open', 'push', 'refresh', 'use', 'preset', 'subscribe', 'unsubscribe']);
+const commands = new Set(['devices', 'status', 'dock', 'list', 'result', ...writes]);
+const arity = new Map([['push', 1], ['subscribe', 1], ['unsubscribe', 1], ['use', 1], ['preset', 1], ['result', 1]]);
 const inProgress = new Set(['queued', 'running']);
 
 const help = `用法
   node tools/cooltv.mjs tv devices [--json]
   node tools/cooltv.mjs tv open --serial <序列号> [--apply]    在前台打开桌面
-  node tools/cooltv.mjs tv status|list --serial <序列号> [--json]
-  node tools/cooltv.mjs tv push <本地 v1 图库> --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
-  node tools/cooltv.mjs tv refresh --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
-  node tools/cooltv.mjs tv use <作品 ID> [--variant <版本 ID>] [--source local|oss] --serial <序列号> [--apply]
+  node tools/cooltv.mjs tv status|dock|list --serial <序列号> [--json]
+  node tools/cooltv.mjs tv push <图库目录、.cooltv 或 .coolicons> --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
+  node tools/cooltv.mjs tv subscribe <https://站点/目录/> --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
+  node tools/cooltv.mjs tv unsubscribe https --serial <序列号> [--apply]    保留缓存，OSS 不受影响
+  node tools/cooltv.mjs tv refresh [--source https|oss] --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
+  node tools/cooltv.mjs tv use <作品 ID> [--variant <版本 ID>] [--source local|oss|https] [--scope <来源编号>] --serial <序列号> [--apply]
   node tools/cooltv.mjs tv preset <1–5> --serial <序列号> [--apply]
   node tools/cooltv.mjs tv result <令牌> --serial <序列号> [--json]
 
@@ -29,9 +31,23 @@ function requireValue(condition, message) {
   if (!condition) throw Error(message);
 }
 
+export function subscriptionUrl(value) {
+  const fail = () => { throw Error('请使用不含账号、参数或片段的 HTTPS 静态目录或清单地址'); };
+  if (typeof value !== 'string' || value.length > 600 ||
+      !/^https:\/\/[a-zA-Z0-9.-]+(?::[0-9]{1,5})?(?:\/[a-zA-Z0-9./_~-]*)?$/i.test(value) ||
+      value.slice(8).includes('//') || value.split('/').some(part => part === '..' || part === '.')) fail();
+  let parsed;
+  try { parsed = new URL(value); } catch { fail(); }
+  if (parsed.port === '0' || !parsed.hostname || parsed.hostname.split('.').some(label =>
+      !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) fail();
+  if (!parsed.pathname.endsWith('.json')) parsed.pathname += (parsed.pathname.endsWith('/') ? '' : '/') + 'index.json';
+  if (parsed.href.length > 600) fail();
+  return parsed.href;
+}
+
 function optionsFor(argv) {
   const definitions = { help: { type: 'boolean', short: 'h' }, apply: { type: 'boolean' }, json: { type: 'boolean' } };
-  for (const name of ['serial', 'adb', 'adb-server-port', 'package', 'timeout', 'token', 'variant', 'source']) {
+  for (const name of ['serial', 'adb', 'adb-server-port', 'package', 'timeout', 'token', 'variant', 'source', 'scope']) {
     definitions[name] = { type: 'string' };
   }
   const { values, positionals, tokens } = parseArgs({ args: argv, options: definitions, allowPositionals: true, tokens: true });
@@ -47,10 +63,13 @@ function optionsFor(argv) {
   requireValue(positionals.length === 1 + (arity.get(command) ?? 0), `${command} 参数数量不正确`);
   requireValue(command === 'devices' ? values.serial === undefined : values.serial !== undefined,
     command === 'devices' ? 'devices 会列出所有设备，无需指定 --serial' : '必须使用 --serial 指定电视');
-  requireValue(!values.apply || writes.has(command), '--apply 仅用于 open、push、refresh、use 或 preset');
-  requireValue(command === 'use' || (values.variant === undefined && values.source === undefined), '--variant 和 --source 仅用于 use');
-  requireValue(values.token === undefined || command === 'push' || command === 'refresh', '--token 仅用于恢复 push 或 refresh');
-  requireValue(values.timeout === undefined || ['push', 'refresh', 'result'].includes(command), '--timeout 仅用于 push、refresh 或 result');
+  requireValue(!values.apply || writes.has(command), '--apply 仅用于写操作');
+  requireValue(command === 'use' || (values.variant === undefined && values.scope === undefined), '--variant 和 --scope 仅用于 use');
+  requireValue(command === 'use' || values.source === undefined ||
+    (command === 'refresh' && ['https','oss'].includes(values.source)), '--source 仅用于 use，或 refresh 的 https 与 oss');
+  requireValue(values.scope === undefined || /^[a-f0-9]{64}$/.test(values.scope), '来源编号无效');
+  requireValue(values.token === undefined || ['push','refresh','subscribe'].includes(command), '--token 仅用于恢复 push、subscribe 或 refresh');
+  requireValue(values.timeout === undefined || ['push', 'refresh', 'subscribe', 'result'].includes(command), '--timeout 仅用于 push、subscribe、refresh 或 result');
   const timeout = values.timeout ?? '120';
   requireValue(/^\d{1,4}$/.test(timeout) && Number(timeout) >= 1 && Number(timeout) <= 3600, '--timeout 须为 1 至 3600 秒');
   const token = command === 'result' ? arg : values.token;
@@ -63,8 +82,17 @@ function optionsFor(argv) {
       (text(arg) && arg.length <= 600 && arg.startsWith('flat/') && arg.slice(5).split('/').every(segment));
     requireValue(id, '作品 ID 无效，请从 tv list 复制');
     requireValue(values.variant === undefined || segment(values.variant), '版本 ID 无效，请从 tv list 复制');
-    requireValue(values.source === undefined || sources.has(values.source), '--source 须为 local 或 oss');
+    requireValue(values.source === undefined || sources.has(values.source), '--source 须为 local、oss 或 https');
     request = { op: 'use', id: arg, variant: values.variant, source: values.source };
+    if (values.scope) request.scope = values.scope;
+  } else if (command === 'subscribe') {
+    request = { op: 'subscribe', url: subscriptionUrl(arg) };
+  } else if (command === 'unsubscribe') {
+    requireValue(arg === 'https', '仅可用 unsubscribe https 停止 HTTPS 订阅');
+    request = { op: 'unsubscribe', source: 'https' };
+  } else if (command === 'refresh') {
+    request = { op: 'refresh' };
+    if (values.source) request.source = values.source;
   } else if (command === 'preset') {
     requireValue(/^[1-5]$/.test(arg), '预设编号须为 1 至 5');
     request = { op: 'preset', number: Number(arg) };
@@ -145,7 +173,8 @@ async function list(options, adb) {
       requireValue(item && typeof item.id === 'string' && typeof item.variant === 'string' && sources.has(item.source) &&
         typeof item.title === 'string' && typeof item.label === 'string' && typeof item.preferred === 'boolean' &&
         typeof item.video === 'boolean' && count(item.width) && count(item.height), '电视返回的作品或版本字段无效');
-      const key = JSON.stringify([item.source, item.id, item.variant]);
+      if (item.scope != null) requireValue(/^[a-f0-9]{64}$/.test(item.scope), '电视返回的来源编号无效');
+      const key = JSON.stringify([item.source, item.scope, item.id, item.variant]);
       requireValue(!seen.has(key), '电视在分页中返回重复版本，请重新读取');
       seen.add(key);
       items.push(item);
@@ -337,11 +366,16 @@ function display(options, data) {
   if (options.command === 'devices') {
     if (!data.devices.length) console.log('未找到 ADB 设备');
     for (const item of data.devices) console.log(`${item.serial}  ${item.state}${item.model ? '  ' + item.model : ''}`);
+  } else if (options.command === 'dock') {
+    const reasons = { star: '星标', recent: '最近使用', fallback: '补位' };
+    data.slots.forEach((slot, i) => console.log((i+1)+'  '+reasons[slot.reason]+'  '+JSON.stringify(slot.label)+'  '+slot.package));
   } else if (options.command === 'list') {
     for (const item of data.items) console.log(`${item.source}  ${item.id}  ${item.variant}  ${JSON.stringify(item.title)}  ${JSON.stringify(item.label)}`);
     console.log(`共 ${data.total} 个版本`);
   } else if (options.command === 'status') {
     console.log(`配对 ${data.paired ? '已完成' : '未配对'}，任务 ${data.busy ? '运行中' : '空闲'}，作品 ${data.works}，版本 ${data.versions}`);
+    if (data.https) console.log('HTTPS 订阅 ' + JSON.stringify(data.httpsHost));
+    if (data.localIcons !== undefined) console.log('本地图标 ' + data.localIcons + ' 枚');
     if (data.active) console.log('当前选择 ' + JSON.stringify(data.active));
     for (const preset of data.presets ?? []) console.log('预设 ' + preset.number + '  ' + JSON.stringify(preset.name) + '  ' + preset.count + ' 项');
     if (data.last) console.log('最近任务 ' + JSON.stringify(data.last));
@@ -365,37 +399,46 @@ export async function runTv(argv, { adb = runAdb, delay = sleep } = {}) {
   if (command === 'devices') data = await devices(options, adb);
   else if (command === 'open') data = await openDesktop(options, adb);
   else if (command === 'status') data = await status(options, adb);
+  else if (command === 'dock') {
+    data = requireOk(await broadcast(options, { op: 'dock' }, adb));
+    requireValue(Array.isArray(data.slots) && data.slots.length <= 4 && data.slots.every(slot =>
+      slot && ['star','recent','fallback'].includes(slot.reason) && typeof slot.label === 'string' &&
+      typeof slot.package === 'string' && /^[a-zA-Z0-9_.]+$/.test(slot.package)), '无法读取桌面应用');
+  }
   else if (command === 'list') data = await list(options, adb);
   else if (command === 'result') {
     data = await taskResult(options, options.token, adb, Math.min(options.timeout * 1000, 30_000));
     checkSkipped(options, data);
   }
-  else if (command === 'use' || command === 'preset') {
+  else if (command === 'use' || command === 'preset' || command === 'unsubscribe') {
     data = options.apply ? requireOk(await broadcast(options, options.request, adb)) :
       { mode: 'dry-run', serial, request: options.request };
   } else {
-    const plan = command === 'push' ? await planLibrary(options.arg) : null;
+    const plan = command === 'push' ? await planTv(options.arg) : null;
+    const job = options.request ?? { op: 'import' };
     const publicFiles = plan?.files.map(({ key, bytes, hash }) => ({ key, bytes, sha256: hash }));
     const fingerprint = publicFiles && createHash('sha256').update(JSON.stringify(
       [...publicFiles].sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0))).digest('hex');
     if (!options.apply) {
-      data = { mode: 'dry-run', serial, request: { op: command === 'push' ? 'import' : 'refresh', token: options.token, fingerprint },
+      data = { mode: 'dry-run', serial, request: { ...job, token: options.token, fingerprint },
         files: publicFiles, bytes: publicFiles?.reduce((total, row) => total + row.bytes, 0) };
     } else {
       const deviceState = await status(options, adb);
-      if (command === 'refresh' && !options.token) requireValue(deviceState.paired, '电视尚未完成 OSS 配对');
+      const connected = job.source === 'https' ? deviceState.https :
+        job.source === 'oss' ? deviceState.paired : deviceState.paired || deviceState.https;
+      if (command === 'refresh' && !options.token) requireValue(connected, '电视尚未完成 OSS 配对或没有所选 HTTPS 订阅');
+      if (plan?.single) requireValue(deviceState.packages, '请先升级到 CoolTV 1.2 再发送资源包');
       if (deviceState.busy && deviceState.last?.token && deviceState.last.token !== options.token &&
         inProgress.has(deviceState.last.state)) throw Error('电视正在处理另一批任务，请稍后重试');
       const token = options.token ?? randomBytes(16).toString('hex');
       let submitted = false;
       try {
         const prior = options.token ? await taskResult(options, token, adb, 30_000, true) : null;
-        if (command === 'refresh') requireValue(deviceState.paired || prior, '电视尚未完成 OSS 配对');
-        const op = command === 'push' ? 'import' : 'refresh';
+        if (command === 'refresh') requireValue(connected || prior, '未配置所选订阅');
         const channel = plan ? transfer(plan, options, token, adb) : null;
         if (channel && !prior) await channel.send(Boolean(options.token));
         submitted = true;
-        const reply = await broadcast(options, { op, token, fingerprint }, adb);
+        const reply = await broadcast(options, { ...job, token, fingerprint }, adb);
         data = await waitTask(options, reply, token, adb, delay);
         checkSkipped(options, data);
         if (channel) {

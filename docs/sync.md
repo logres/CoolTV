@@ -1,5 +1,16 @@
 # 增量同步到私有 OSS
 
+## 只更新图标
+
+```sh
+node tools/cooltv.mjs sync-icons ./Icons.coolicons --config ./cloud.json --json
+node tools/cooltv.mjs sync-icons ./Icons.coolicons --config ./cloud.json --apply --json
+```
+
+也可传图库目录或 `_icons.v1.json`。命令只读取并合并图标，按包名匹配，省略的包名保持原样。需要防止覆盖另一台电脑的改动时，把预演返回的 `iconRevision` 通过 `--revision` 传给执行命令。先按 [OSS 接入说明](oss.md) 准备私有桶和作品目录。
+
+## 更新壁纸
+
 `sync` 把本地 v1 图库合并到已有的 `tv/live/`。使用 Node.js 22+ 和带 `ossutil api` 的阿里云 CLI。OSS 桶需为私有，版本控制保持「从未启用」。用 [配置示例](../tools/cloud.example.json) 填写桶、地域和本机登录 profile。首次创建清单使用 `init`，空前缀也可以用 `seed` 初始化完整图库。
 
 ```sh

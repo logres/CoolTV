@@ -12,11 +12,11 @@ public class WallpaperMenusTest {
     }
 
     @Test public void aLocalGalleryHasNoDeadSyncControls() {
-        WallpaperMenu menu=WallpaperMenus.sources(false);
-        assertEquals(Arrays.asList("本地导入","OSS 订阅"),names(menu));
-        assertEquals("未连接",menu.rows.get(1).value);
-        assertEquals("已连接",WallpaperMenus.sources(true).rows.get(1).value);
-        assertEquals(Arrays.asList("图片和视频","图库文件夹","扫描导入目录"),names(WallpaperMenus.imports()));
+        WallpaperMenu menu=WallpaperMenus.sources(false,false);
+        assertEquals(Arrays.asList("本地导入","HTTPS 订阅","OSS 订阅"),names(menu));
+        assertEquals("未连接",menu.rows.get(2).value);
+        assertEquals("已连接",WallpaperMenus.sources(true,false).rows.get(2).value);
+        assertEquals(Arrays.asList("图片和视频","壁纸包","图库文件夹","扫描导入目录"),names(WallpaperMenus.imports()));
     }
 
     @Test public void filterMarksTheSavedValueSeparatelyFromTheCursor() {

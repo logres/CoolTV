@@ -68,7 +68,8 @@ test('写命令预演不会启动 ADB，参数错误会在设备调用前返回'
   const client = { adb() { assert.fail('unexpected device call'); } };
   const plan = await runTv(['push', source, ...options], client);
   assert.equal(plan.mode, 'dry-run');
-  assert.ok(plan.files.length >= 5);
+  assert.equal(plan.files.length, 6);
+  assert.equal(plan.files.some(row => row.key.endsWith('_icons.v1.json')), false);
   assert.ok(plan.files.every(file => file.key.startsWith('tv/live/') && /^[a-f0-9]{64}$/.test(file.sha256)));
   assert.equal((await runTv(['refresh', ...options], client)).request.op, 'refresh');
   assert.equal((await runTv(['preset', '2', ...options], client)).request.number, 2);
@@ -83,6 +84,34 @@ test('写命令预演不会启动 ADB，参数错误会在设备调用前返回'
   const target = agentCalls(() => ({ ok: true }));
   await runTv(['use', 'star-watch', '--variant', 'motion', '--source', 'oss', '--apply', ...options], target);
   assert.deepEqual(target.requests, [{ op: 'use', id: 'star-watch', variant: 'motion', source: 'oss' }]);
+});
+
+test('dock reads only visible positions and their sources', async () => {
+  const slots = [{ label: '示例', package: 'org.cool.demo', reason: 'star' }];
+  const client = agentCalls(() => ({ ok: true, slots }));
+  assert.deepEqual((await runTv(['dock', ...options], client)).slots, slots);
+  assert.deepEqual(client.requests, [{ op: 'dock' }]);
+  await assert.rejects(runTv(['dock', '--apply', ...options], client), /--apply/);
+  await assert.rejects(runTv(['dock', ...options], agentCalls(() => ({ ok: true, slots: Array(5).fill(slots[0]) }))), /桌面应用/);
+});
+
+test('HTTPS commands scope refresh and stop without changing OSS', async () => {
+  const client = { adb() { assert.fail('dry run or validation must not call ADB'); } };
+  const plan = await runTv(['subscribe', 'https://SITE.org:443/pictures', ...options], client);
+  assert.equal(plan.request.url, 'https://site.org/pictures/index.json');
+  assert.equal(plan.request.op, 'subscribe');
+  assert.equal(plan.mode, 'dry-run');
+  for (const url of ['http://site.org', 'https://user@site.org', 'https://host:0', 'https://site.org/a/../b',
+    'https://site.org/a//b','https://site.org/?key=x','https://site.org/%2e/b','https://site.org/#fragment'])
+    await assert.rejects(runTv(['subscribe', url, ...options], client), /HTTPS/);
+  const scope = '9'.repeat(64);
+  assert.equal((await runTv(['use', 'shore', '--source', 'https','--scope',scope, ...options], client)).request.scope,scope);
+  assert.equal((await runTv(['refresh','--source','https', ...options], client)).request.source,'https');
+  await assert.rejects(runTv(['refresh','--source','local', ...options], client), /source/);
+  await assert.rejects(runTv(['unsubscribe','oss', ...options], client), /https/);
+  const tv = agentCalls(() => ({ ok: true, paired: true, https: false }));
+  await runTv(['unsubscribe', 'https', '--apply', ...options], tv);
+  assert.deepEqual(tv.requests,[{ op: 'unsubscribe', source: 'https' }]);
 });
 
 test('open requires --apply and targets only CoolTV for the current user', async () => {

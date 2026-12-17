@@ -9,9 +9,10 @@ import static com.gathin.tvhome.WallpaperMenu.*;
 final class WallpaperMenus {
     private WallpaperMenus() {}
 
-    static WallpaperMenu sources(boolean paired) {
+    static WallpaperMenu sources(boolean paired,boolean web) {
         return new WallpaperMenu("壁纸来源",0,-1,Arrays.asList(
-                link("folder","本地导入"),link("network","OSS 订阅",paired?"已连接":"未连接")));
+                link("folder","本地导入"),link("network","HTTPS 订阅",web?"已订阅":"添加"),
+                link("cloud","OSS 订阅",paired?"已连接":"未连接")));
     }
 
     static WallpaperMenu cloud(boolean automatic,String status) {
@@ -21,8 +22,9 @@ final class WallpaperMenus {
     }
 
     static WallpaperMenu imports() {
-        return new WallpaperMenu("本地导入",0,2,Arrays.asList(
-                link("gallery","图片和视频"),link("folder","图库文件夹"),new Row("refresh","扫描导入目录")));
+        return new WallpaperMenu("本地导入",0,3,Arrays.asList(
+                link("gallery","图片和视频"),link("stack","壁纸包"),link("folder","图库文件夹"),
+                new Row("refresh","扫描导入目录")));
     }
 
     static final String[] MEDIA={"全部类型","静态图","视频","带音轨"};

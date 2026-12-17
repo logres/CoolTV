@@ -68,8 +68,13 @@ final class WallpaperFeed {
             width = old.width; height = old.height; fps = old.fps; audio = old.audio;
         }
 
+        boolean https() { return sourceScope.startsWith("https:"); }
+
+        String source() { return imported ? "local" : https() ? "https" : "oss"; }
+
         String workId() {
             if (imported) return "local/" + catalogId();
+            if (https()) return "https/" + sourceScope.substring(6) + "/" + catalogId();
             return sourceScope.isEmpty() ? catalogId() : "oss/" + sourceScope + "/" + catalogId();
         }
 
@@ -274,6 +279,7 @@ final class WallpaperFeed {
                 item.stamp = dest.lastModified();
                 r.items.add(item);
             } catch (Exception error) {
+                if (item.https()) throw error; // Static releases are committed as complete editions.
                 if (r.failed++ == 0) r.issue = error instanceof Failure ? error.getMessage() : "网络或存储暂时不可用";
                 if (prior != null && prior.local(directory).length() == prior.size) {
                     prior.subscribed = true;

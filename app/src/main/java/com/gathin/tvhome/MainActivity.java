@@ -205,7 +205,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private WallpaperPlayer wallpaperPlayer;
     private final Runnable checkSubscription = new Runnable() {
         @Override public void run() {
-            WallpaperSubscription.request(MainActivity.this, false, null);
+            WallpaperSubscription.requestAll(MainActivity.this, false, null);
             root.postDelayed(this, WallpaperSubscription.INTERVAL);
         }
     };
@@ -696,7 +696,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     void choosePosterLayout() {
         if (posterHome == null || posterPicker != null || wallpaperOnly || reordering) return;
-        if (!posterHome.canChoose()) { openPosterChannels(); return; }
+        if (!posterHome.canChoose()) { AppIconMenu.open(this,()->{}); return; }
         root.removeCallbacks(showIdleClock);
         wallpaperPlayer.setEditing(true, false);
         posterCommand = posterHome.focusedCommand();
@@ -851,6 +851,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode==AppIconMenu.PICK) {
+            AppIconMenu.returnFromPicker(this,resultCode,data,()->{
+                if (isFinishing() || isDestroyed() || !hasWindowFocus()) return;
+                choosePosterLayout();
+                if (posterPicker!=null) posterPicker.openIcons();
+            });
+            return;
+        }
         if (requestCode==908 && resultCode==RESULT_OK && data!=null && data.getBooleanExtra(FixedWallpaper.RESULT,false)) {
             backToWallpaperSidebar=false;
             galleryNumber=NO_GALLERY_RETURN;

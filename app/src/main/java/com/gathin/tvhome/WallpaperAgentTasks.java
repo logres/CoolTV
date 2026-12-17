@@ -82,27 +82,35 @@ final class WallpaperAgentTasks {
         return last!=null && ("queued".equals(last.optString("state")) || "running".equals(last.optString("state")));
     }
 
-    static JSONObject enqueue(Context app,String op,String token,String fingerprint) throws WallpaperAgentProtocol.Invalid {
+    static JSONObject enqueue(Context app,WallpaperAgentProtocol.Request request) throws Exception {
+        String op=request.op, token=request.token;
+        String argument=request.url==null ? request.source : request.url;
+        String fingerprint=argument==null ? request.fingerprint : OssWallpaperSource.digest(argument);
         JSONObject prior=record(app,token);
         if (prior!=null) {
             if (!op.equals(prior.optString("op"))) throw new WallpaperAgentProtocol.Invalid("该令牌已用于其他操作");
-            if ("import".equals(op) && !fingerprint.equals(prior.optString("fingerprint")))
+            if (!java.util.Objects.equals(fingerprint,prior.optString("fingerprint",null)))
                 throw new WallpaperAgentProtocol.Invalid("该令牌已用于另一批文件，请使用新令牌");
             JSONObject receipt=get(app,token);
             if (receipt==null) throw new WallpaperAgentProtocol.Invalid("任务回执不可读取");
             return receipt;
         }
         if (busy(last(app))) throw new WallpaperAgentProtocol.Invalid("另一个任务正在运行");
-        if ("refresh".equals(op) && !WallpaperPairReceiver.paired(app)) throw new WallpaperAgentProtocol.Invalid("电视尚未配对");
+        if ("refresh".equals(op) && (!WallpaperSubscription.connected(app)
+                || "https".equals(argument) && !HttpsSubscription.enabled(app)
+                || "oss".equals(argument) && !WallpaperPairReceiver.paired(app)))
+            throw new WallpaperAgentProtocol.Invalid("没有该来源的订阅");
+        if ("subscribe".equals(op) && HttpsSubscription.enabled(app) && !request.url.equals(HttpsSubscription.url(app)))
+            throw new WallpaperAgentProtocol.Invalid("请先停止已有的 HTTPS 订阅");
         JSONObject queued=object("ok",true,"state","queued","token",token);
         if (!save(app,token,op,queued,fingerprint)) throw new WallpaperAgentProtocol.Invalid("无法保存任务回执");
-        if (WallpaperSyncJob.scheduleAgent(app,token)) return queued;
+        if (WallpaperSyncJob.scheduleAgent(app,token,argument)) return queued;
         JSONObject receipt=failed(token,"无法安排任务");
         save(app,token,op,receipt);
         return receipt;
     }
 
-    static boolean run(Context app,String token,Runnable complete) {
+    static boolean run(Context app,String token,String argument,Runnable complete) {
         if (!WallpaperAgentProtocol.validToken(token) || running!=null) return false;
         JSONObject record=record(app,token);
         JSONObject before=record==null?null:record.optJSONObject("receipt");
@@ -113,17 +121,23 @@ final class WallpaperAgentTasks {
             finish(app,token,op,failed(token,"无法保存任务回执"),complete);
             return true;
         }
-        if ("refresh".equals(op)) {
-            if (!WallpaperPairReceiver.paired(app)) {
-                finish(app,token,op,failed(token,"电视尚未配对"),complete);
-            } else {
-                WallpaperSubscription.request(app,true,()->{
-                    JSONObject receipt=WallpaperSubscription.prefs(app).getBoolean("failed",false)
-                            ?failed(token,"刷新失败或部分媒体待重试")
-                            :object("ok",true,"state","done","token",token,"message","刷新完成");
-                    finish(app,token,op,receipt,complete);
-                });
-            }
+        if ("subscribe".equals(op) || "refresh".equals(op)) {
+            java.util.function.Consumer<Boolean> done=success -> {
+                boolean web="subscribe".equals(op) || "https".equals(argument);
+                JSONObject receipt=success
+                        ?object("ok",true,"state","done","token",token,"message",web?"HTTPS 订阅已更新":"刷新完成")
+                        :failed(token,web?HttpsSubscription.status(app):"刷新失败或部分媒体待重试");
+                finish(app,token,op,receipt,complete);
+            };
+            if ("subscribe".equals(op)) HttpsSubscription.connect(app,argument,done);
+            else if ("https".equals(argument)) {
+                if (HttpsSubscription.enabled(app)) HttpsSubscription.refresh(app,true,done);
+                else done.accept(false);
+            } else if ("oss".equals(argument)) {
+                if (!WallpaperPairReceiver.paired(app)) done.accept(false);
+                else WallpaperSubscription.request(app,true,()->done.accept(!WallpaperSubscription.prefs(app).getBoolean("failed",false)));
+            } else if (WallpaperSubscription.connected(app)) WallpaperSubscription.requestAll(app,true,done);
+            else done.accept(false);
             return true;
         }
         if (!"import".equals(op)) {
@@ -133,10 +147,11 @@ final class WallpaperAgentTasks {
         WallpaperSubscription.runOnWorker(()->{
             JSONObject outcome;
             try {
-                LocalImport batch=ImportNodes.agentInbox(app.getExternalFilesDir(null),token);
+                LocalImport batch=ImportNodes.agentInbox(app.getExternalFilesDir(null),token,app.getCacheDir());
                 LocalImport.Result result=LibraryImport.saveResult(app,batch);
                 outcome=object("ok",true,"state","done","token",token,"added",result.added,"updated",result.updated,
-                        "reused",result.reused,"skipped",result.skipped);
+                        "reused",result.reused,"skipped",result.skipped,
+                        "icons",result.icons==null ? null : CloudIconSubscription.localCount(app));
             } catch (ImportNodes.InboxMissing missing) {
                 outcome=failed(token,"缺少有效的暂存图库");
             } catch (Exception | OutOfMemoryError unavailable) {

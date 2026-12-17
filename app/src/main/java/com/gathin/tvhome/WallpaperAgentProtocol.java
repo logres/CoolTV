@@ -27,18 +27,21 @@ final class WallpaperAgentProtocol {
     }
 
     static final class Request {
-        final String op,token,id,variant,source,fingerprint;
+        final String op,token,id,variant,source,fingerprint,url,scope;
         final int offset,limit,number;
 
         Request(JSONObject fields) throws Invalid {
             op=text(fields,"op",false);
             List<String> allowed;
             switch (op) {
-                case "status": allowed=Arrays.asList("op"); break;
+                case "status": case "dock": allowed=Arrays.asList("op"); break;
                 case "list": allowed=Arrays.asList("op","offset","limit"); break;
                 case "import": allowed=Arrays.asList("op","token","fingerprint"); break;
-                case "refresh": case "result": allowed=Arrays.asList("op","token"); break;
-                case "use": allowed=Arrays.asList("op","id","variant","source"); break;
+                case "subscribe": allowed=Arrays.asList("op","token","url"); break;
+                case "unsubscribe": allowed=Arrays.asList("op","source"); break;
+                case "refresh": allowed=Arrays.asList("op","token","source"); break;
+                case "result": allowed=Arrays.asList("op","token"); break;
+                case "use": allowed=Arrays.asList("op","id","variant","source","scope"); break;
                 case "preset": allowed=Arrays.asList("op","number"); break;
                 default: throw new Invalid("命令无效");
             }
@@ -53,7 +56,16 @@ final class WallpaperAgentProtocol {
             id="use".equals(op)?text(fields,"id",false):null;
             variant=text(fields,"variant",true);
             source=text(fields,"source",true);
-            if (source!=null && !source.equals("local") && !source.equals("oss")) throw new Invalid("来源无效");
+            if (source!=null && !source.equals("local") && !source.equals("oss") && !source.equals("https"))
+                throw new Invalid("来源无效");
+            if ("refresh".equals(op) && "local".equals(source)) throw new Invalid("本地图库不支持远程刷新");
+            if ("unsubscribe".equals(op) && !"https".equals(source)) throw new Invalid("仅能停止 HTTPS 订阅");
+            scope=text(fields,"scope",true);
+            if (scope!=null && !scope.matches("[0-9a-f]{64}")) throw new Invalid("来源编号无效");
+            if ("subscribe".equals(op)) {
+                try { url=HttpsWallpaperSource.address(text(fields,"url",false)).toASCIIString(); }
+                catch (WallpaperFeed.Failure invalid) { throw new Invalid(invalid.getMessage()); }
+            } else url=null;
             offset=integer(fields,"offset",0,0,Integer.MAX_VALUE);
             limit=integer(fields,"limit",20,1,50);
             number="preset".equals(op)?integer(fields,"number",0,1,5):0;
@@ -79,7 +91,7 @@ final class WallpaperAgentProtocol {
     }
 
     private static JSONObject readFields(String raw) throws JSONException {
-        CloudIconCatalog.Json parser=new CloudIconCatalog.Json(raw);
+        JsonTokens parser=new JsonTokens(raw);
         parser.take('{');
         JSONObject fields=new JSONObject();
         Set<String> seen=new HashSet<>();

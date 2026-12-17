@@ -7,17 +7,20 @@
 ```powershell
 node tools/cooltv.mjs tv devices --json
 node tools/cooltv.mjs tv status --serial TV_SERIAL --json
+node tools/cooltv.mjs tv dock --serial TV_SERIAL --json
 node tools/cooltv.mjs tv list --serial TV_SERIAL --json
 ```
 
 `devices` 显示本机 ADB 服务看到的设备。其余命令须明确指定 `--serial`，并选择状态为 `device` 的电视。默认使用 PATH 中的 `adb`、本机 ADB 端口 `5037` 和正式包 `io.github.logres.cooltv`。可分别通过 `--adb`、`--adb-server-port` 和 `--package io.github.logres.cooltv.debug` 选择本机的其他配置。
+
+`tv dock` 从后台读取最多四个应用位，依次返回显示名、包名和入选原因。`star` 是收藏，`recent` 是从 CoolTV 打开的应用，`fallback` 是手排或配置补位。命令不会启动应用，也不需要系统使用记录权限。
 
 ## 安装与首次打开
 
 已安装时跳过安装命令。`open` 会把 CoolTV 切到前台，不会修改系统默认桌面。已打开过的电视通常可以保持当前画面直接导入。新安装后 Android 可能暂不调度后台任务。若错误含有 `"next":"open"`，先确认可以切屏，打开一次再按下方的令牌恢复。
 
 ```sh
-adb -s TV_SERIAL install -r CoolTV-1.1.0.apk
+adb -s TV_SERIAL install -r CoolTV-1.2.0.apk
 node tools/cooltv.mjs tv open --serial TV_SERIAL --apply --json
 ```
 
@@ -25,7 +28,7 @@ node tools/cooltv.mjs tv open --serial TV_SERIAL --apply --json
 
 ## 导入本机图库
 
-`push` 接受 [v1 图库](formats.md) 的根目录或 `tv/live`。先看预演，确认文件和大小，再加 `--apply`。预演只读取本机文件。实际发送包含作品清单、可选图标清单和清单明确列出、仍在订阅的媒体。重复推送同一套文件会再次传输，但电视可复用本地已有内容。新导入不会因本批省略某件作品而移除已经导入的本地副本。
+`push` 接受 [v1 图库](formats.md) 的根目录或 `tv/live`。先看预演，确认文件和大小，再加 `--apply`。预演只读取本机文件。目录发送只包含作品清单和清单明确列出、仍在订阅的媒体。图标用独立的 `.coolicons` 发送。重复推送同一套文件会再次传输，但电视可复用本地已有内容。新导入不会因本批省略某件作品而移除已经导入的本地副本。
 
 ```powershell
 node tools/cooltv.mjs tv push './我的图库' --serial TV_SERIAL --json
@@ -36,7 +39,7 @@ node tools/cooltv.mjs tv push './我的图库' --serial TV_SERIAL --apply --json
 
 ## 刷新订阅与选择壁纸
 
-`refresh` 从电视已经配对的 OSS 刷新图库。`use` 可使用 `list` 中的作品 ID、来源和版本 ID。省略版本时沿用电视的首选规则。`preset` 选择编号为 1–5 的预设。四个写入命令均可去掉 `--apply` 预演。
+`refresh` 默认刷新已连接的 OSS 和 HTTPS。指定 `--source oss` 或 `--source https` 只更新其一。`use` 可使用 `list` 中的作品 ID、来源和版本 ID。省略版本时沿用电视的首选规则。`preset` 选择编号为 1–5 的预设。写入命令均可去掉 `--apply` 预演。
 
 ```powershell
 node tools/cooltv.mjs tv refresh --serial TV_SERIAL --apply --json
@@ -46,9 +49,23 @@ node tools/cooltv.mjs tv preset 2 --serial TV_SERIAL --apply
 
 尚未配对时，可用 `java tools/PairTv.java --help` 查看一次性配对命令。`status` 会显示配对和任务状态、已有编号预设的名称与条目数，以及当前选择。`use` 会切到固定模式，`preset` 只启用电视上已经编辑好的非空预设。`list --json` 返回含 `source`、`id` 和 `variant` 的完整版本列表。
 
+## 独立资源包和 HTTPS
+
+以下命令适用于 1.2.0 起的电视端。每行可独立使用。示例地址须替换为自己的[静态站点](sharing.md)。
+
+```sh
+node tools/cooltv.mjs tv push ./Travel.cooltv --serial TV_SERIAL --apply
+node tools/cooltv.mjs tv push ./Icons.coolicons --serial TV_SERIAL --apply
+node tools/cooltv.mjs tv subscribe https://example.org/art/ --serial TV_SERIAL --apply
+node tools/cooltv.mjs tv refresh --source https --serial TV_SERIAL --apply
+node tools/cooltv.mjs tv unsubscribe https --serial TV_SERIAL --apply
+```
+
+`status --json` 的 `paired` 表示私有 OSS，`https` 和 `httpsHost` 表示普通订阅。`localIcons` 为本地启用数量，`ossIcons` 为是否启用已配对的 OSS 图标。查询只显示站点主机名。`tv use` 的 `--source` 支持 `local`、`oss` 和 `https`。同类来源的 ID 冲突时，把 `tv list --json` 返回的 `scope` 原样传给 `--scope`。停止 HTTPS 订阅后，缓存和原有配对都保留。
+
 ## 查询或恢复任务
 
-`push` 和 `refresh` 会等待电视完成任务。默认等待 120 秒，`--timeout <秒>` 支持 1–3600 秒。超时时电视可能仍在处理，使用命令返回的令牌查询。
+`push`、`subscribe` 和 `refresh` 会等待电视完成任务。默认等待 120 秒，`--timeout <秒>` 支持 1–3600 秒。超时时电视可能仍在处理，使用命令返回的令牌查询。
 
 ```powershell
 node tools/cooltv.mjs tv result TOKEN --serial TV_SERIAL --json

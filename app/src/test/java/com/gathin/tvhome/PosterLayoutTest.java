@@ -4,6 +4,20 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class PosterLayoutTest {
+    @Test public void openingGlobalIconsNeverCommitsTheWallpaperPreview() {
+        PosterLayoutEditor e = new PosterLayoutEditor(PAPER,PosterLayout.FOLLOW,false);
+        e.select(PosterLayoutEditor.ADVANCED);
+        e.move(0,1);
+        assertEquals(PosterLayoutEditor.ICONS,e.focus());
+        assertFalse(e.advanced());
+        assertFalse(e.confirm());
+        assertTrue(e.draft().follows());
+        e.move(0,-1);
+        assertEquals(PosterLayoutEditor.ADVANCED,e.focus());
+        assertFalse(e.confirm());
+        assertTrue(e.advanced());
+    }
+
     @Test public void theMeasuredMarginAppliesToTheRecommendedEdgeOnly() throws Exception {
         WallpaperDesign auto = WallpaperDesign.read(PAPER.json().put("desktopScale",100));
         PosterLayout original = PosterLayout.FOLLOW;

@@ -22,7 +22,7 @@ final class WallpaperIndex {
                 JSONObject o = array.getJSONObject(i);
                 boolean imported = o.optBoolean("imported");
                 String scope = o.optString("sourceScope");
-                if (!scope.isEmpty() && (imported || !scope.matches("[0-9a-f]{64}"))) continue;
+                if (!scope.isEmpty() && (imported || !scope.matches("(?:https:)?[0-9a-f]{64}"))) continue;
                 WallpaperFeed.Item item = new WallpaperFeed.Item(
                         o.getString("key"), o.getString("etag"), o.getLong("size"), imported, scope);
                 item.stamp = o.optLong("stamp");

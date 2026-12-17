@@ -46,13 +46,6 @@ final class PosterPaint {
         add("screen", "M3,9V3H9 M15,3H21V9 M21,15V21H15 M9,21H3V15");
         add("layout", "M8,2.5H5Q2,2.5 2,5.5V18.5Q2,21.5 5,21.5H19Q22,21.5 22,18.5V5.5Q22,2.5 19,2.5Z M10,3V21 M2,12H10");
         add("gallery", "M5,3H19Q22,3 22,6V18Q22,21 19,21H5Q2,21 2,18V6Q2,3 5,3Z M2,17L7,12L11,16L17,10L22,15 M10,8A2,2 0,1 1,6 8A2,2 0,1 1,10 8");
-        add("live", "M3,4 H21 Q22,4 22,6 V16 Q22,18 20,18 H4 Q2,18 2,16 V6 Q2,4 3,4 Z M7,21 H17 M10,8 L15,11 L10,14 Z");
-        add("gamepad", "M7,5 H17 Q20,5 21,10 L22,16 C23,21 20,22 17,18 L15,16 H9 L7,18 C4,22 1,21 2,16 L3,10 Q4,5 7,5 Z M5.5,11 H10 M7.75,8.75 V13.25 M15,12 H15.3 M17.3,9.5 H17.6");
-        add("bag", "M4,7 H20 L21,19 Q21,21 19,21 H5 Q3,21 3,19 Z M8,9 V6 A4,4 0,0 1,16 6 V9 M9,14 Q12,17 15,14");
-        add("music", "M21,12 A9,9 0,1 1,3 12 A9,9 0,1 1,21 12 M13,14 V7 L17,8 M13,14 A2.5,2 0,1 1,8 14 A2.5,2 0,1 1,13 14");
-        add("bili", "M8,2L11,5 M16,2L13,5 M6,5H18Q22,5 22,9V17Q22,21 18,21H6Q2,21 2,17V9Q2,5 6,5Z M8,11V13 M16,11V13 M10,16Q12,17.4 14,16");
-        add("ani", "M10,4Q12,0 14,4L21,17Q23,23 17,21L5.5,11 M18.5,11L7,21Q1,23 3,17L10,4 M9,8L12,11L15,8");
-        add("tube", "M7,4H17Q23,4 23,10V14Q23,20 17,20H7Q1,20 1,14V10Q1,4 7,4Z");
         add("play", "M9.5,7.5L17,12L9.5,16.5Z");
         add("left", "M15,4L7,12L15,20");
         add("right", "M9,4L17,12L9,20");
@@ -68,8 +61,7 @@ final class PosterPaint {
         add("soundScreen","M2,8 V3 H7 M17,3 H22 V8 M2,16 V21 H7 M17,21 H22 V16 M5,10 H8 L12,7 V17 L8,14 H5 Z M15,10 Q18,12 15,14 M17.5,8 Q22,12 17.5,16");
         add("sound", "M2,9H6L11,4V20L6,15H2Z M15,8Q19,12 15,16 M18,4Q25,12 18,20");
         add("sun", "M17,12A5,5 0,1 0,7 12A5,5 0,1 0,17 12 M12,2V4 M12,20V22 M2,12H4 M20,12H22 M5,5L6.4,6.4 M17.6,17.6L19,19 M5,19L6.4,17.6 M17.6,6.4L19,5");
-        add("moonlight", "M21,14A9.5,9.5 0,1 1,10 3A9.5,9.5 0,0 0,21 14Z");
-        add("gear", "M9,4L10,2H14L15,4L17,5L20,5L22,9L20,11V13L22,15L20,19H17L15,20L14,22H10L9,20L7,19H4L2,15L4,13V11L2,9L4,5H7Z M15.5,12A3.5,3.5 0,1 1,8.5 12A3.5,3.5 0,1 1,15.5 12");
+        paths.put("gear", BuiltinAppIcons.settingsPath());
         add("cloud", "M7,19H17Q22,19 22,14Q22,9.5 17.8,9.2A6.4,6.4 0,0 0,5.6 8.6Q1.8,9.7 1.8,14Q1.8,19 7,19Z M9,13L11,15L15.5,10.5");
         add("compass", "M22,12A10,10 0,1 1,2 12A10,10 0,1 1,22 12 M16.5,7.5L13.6,13.6L7.5,16.5L10.4,10.4Z");
         add("star", "M12,2L15.2,8.4L22.2,9.5L17.1,14.4L18.3,21.5L12,18.2L5.7,21.5L6.9,14.4L1.8,9.5L8.8,8.4Z");
@@ -169,51 +161,13 @@ final class PosterPaint {
         c.restore();
     }
 
-    static String appSymbol(String pkg, String label) {
-        if ("com.android.tv".equals(pkg) || "com.google.android.tv".equals(pkg)) return "live";
-        if ("com.google.android.play.games".equals(pkg)) return "gamepad";
-        if ("com.android.vending".equals(pkg)) return "bag";
-        if ("com.android.tv.settings".equals(pkg) || "com.android.settings".equals(pkg)) return "gear";
-        if ("com.google.android.youtube.tv".equals(pkg)) return "live";
-        if ("com.google.android.youtube.tvmusic".equals(pkg)) return "music";
-        if ("com.limelight".equals(pkg) || label.startsWith("Moonlight")) return "moon";
-        if ("com.xiaodianshi.tv.yst".equals(pkg) || label.contains("哔哩") || label.contains("云视听小电视")) return "bili";
-        if (pkg != null && pkg.startsWith("org.smarttube") || label.startsWith("SmartTube")) return "tube";
-        if ("me.him188.ani.tv".equals(pkg) || "Ani".equalsIgnoreCase(label)) return "ani";
-        if (label.equals("全部应用")) return "apps";
-        return "";
-    }
-
-    static String friendlyName(String key, String label) {
-        switch (key) {
-            case "bili": return "哔哩哔哩";
-            case "moon": return "Moonlight";
-            case "tube": return "SmartTube";
-            case "ani": return "Ani";
-            default: return label;
-        }
-    }
-
-    void app(Canvas c, String symbol, String label, PosterIcon drawable, float x, float y, float size, int color) {
-        float step = size * .29f;
-        if ("apps".equals(symbol)) {
+    void app(Canvas c, boolean allApps, String label, PosterIcon drawable, float x, float y, float size, int color) {
+        if (allApps) {
+            float step = size * .29f;
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
                 float left = x + step * i - step * .365f, top = y + step * j - step * .365f;
                 box(c, left, top, left + step * .73f, top + step * .73f, 1.7f, color);
             }
-        } else if ("moon".equals(symbol)) {
-            float r = size * .427f;
-            fill(color);
-            brush.setStyle(Paint.Style.STROKE);
-            brush.setStrokeWidth(size * .062f);
-            c.drawCircle(x, y, r, brush);
-            fill(color);
-            for (int i = 0; i < 4; i++)
-                c.drawArc(x-r, y-r, x+r, y+r, 90*i-19, 45, true, brush);
-            c.drawCircle(x, y, size * .075f, brush);
-        } else if (!symbol.isEmpty()) {
-            icon(c, symbol, x, y, size, color);
-            if ("tube".equals(symbol)) icon(c, "play", x, y, size, color);
         } else if (drawable != null) {
             drawable.draw(c,x,y,size,color);
         } else if (!label.isEmpty()) {

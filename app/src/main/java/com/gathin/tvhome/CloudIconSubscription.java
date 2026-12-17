@@ -8,40 +8,73 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** WallpaperSubscription's serial worker owns the disk cache and all accepted revisions. */
 final class CloudIconSubscription {
     static final String CHANGE = "appIconGeneration";
     static final String LOCAL_SOURCE = "local";
     private static final String SOURCE = "appIconSource";
+    private static final String USE_OSS = "appIconsUseOss";
     private static final String TAG = "TvHome.Icons";
-    private static final Snapshot EMPTY = new Snapshot("", 0, 0, Collections.emptyMap());
+    private static final Revision EMPTY = new Revision("", 0, 0, Collections.emptyMap());
+    private static final Snapshot UNLOADED = new Snapshot(EMPTY, EMPTY, true);
     private static final AtomicBoolean LOAD_QUEUED = new AtomicBoolean();
+    private static final Object STATE = new Object();
+    private static final Object OSS = new Object();
     private static volatile Snapshot current;
 
     static final class Snapshot {
+        private final Revision local, remote;
+        private final boolean useOss;
+
+        private Snapshot(Revision local, Revision remote, boolean useOss) {
+            this.local = local;
+            this.remote = remote;
+            this.useOss = useOss;
+        }
+
+        CloudIconArtwork find(String pkg) {
+            CloudIconArtwork override = local.enabled.get(pkg);
+            return override != null ? override : useOss ? remote.enabled.get(pkg) : null;
+        }
+    }
+
+    private static final class Revision {
         final String etag;
         final int count, bytes;
-        private final Map<String, CloudIconArtwork> enabled;
+        final Map<String, CloudIconArtwork> enabled;
 
-        private Snapshot(String etag, int count, int bytes, Map<String, CloudIconArtwork> enabled) {
+        Revision(String etag, int count, int bytes, Map<String, CloudIconArtwork> enabled) {
             this.etag = etag;
             this.count = count;
             this.bytes = bytes;
             this.enabled = enabled;
         }
 
-        CloudIconArtwork find(String pkg) {
-            return enabled.get(pkg);
-        }
-
         private String summary() {
             return " count=" + count + " enabled=" + enabled.size() + " bytes=" + bytes;
+        }
+    }
+
+    static SharedPreferences prefs(Context context) {
+        // Keep the preference file used by existing installs and desktop listeners.
+        return context.getSharedPreferences("oss_subscription", Context.MODE_PRIVATE);
+    }
+
+    static boolean useOss(Context context) {
+        return prefs(context).getBoolean(USE_OSS, true);
+    }
+
+    static void useOss(Context context, boolean enabled) {
+        synchronized (STATE) {
+            if (useOss(context) == enabled) return;
+            load(context);
+            prefs(context).edit().putBoolean(USE_OSS, enabled).apply();
+            publish(context, current.local, current.remote);
         }
     }
 
@@ -50,13 +83,16 @@ final class CloudIconSubscription {
         if (ready != null) return ready;
         if (LOAD_QUEUED.compareAndSet(false, true)) {
             Context app = context.getApplicationContext();
-            WallpaperSubscription.runOnWorker(() -> load(app));
+            new Thread(() -> {
+                synchronized (STATE) {
+                    load(app);
+                }
+            }, "CoolTV app icons").start();
         }
-        return EMPTY;
+        return UNLOADED;
     }
 
-    private static File file(Context context) {
-        String scope = WallpaperSubscription.prefs(context).getString(SOURCE, "");
+    private static File file(Context context, String scope) {
         return new File(context.getNoBackupFilesDir(), cacheName(scope));
     }
 
@@ -65,70 +101,123 @@ final class CloudIconSubscription {
         return scope.matches("[0-9a-f]{64}") ? "oss-app-icons-" + scope + ".v1" : "oss-app-icons.v1";
     }
 
-    /** Switch the active snapshot on the same worker that owns icon reads and writes. */
     static void selectSource(Context context, String scope) {
-        SharedPreferences prefs = WallpaperSubscription.prefs(context);
-        if (scope.equals(prefs.getString(SOURCE, ""))) return;
-        prefs.edit().putString(SOURCE, scope).apply();
-        current = null;
-        load(context);
-        if (current == EMPTY) install(context, EMPTY);
+        synchronized (STATE) {
+            SharedPreferences prefs = prefs(context);
+            if (scope.equals(prefs.getString(SOURCE, ""))) {
+                load(context);
+                return;
+            }
+            Revision local = current == null ? read(context, LOCAL_SOURCE) : current.local;
+            Revision remote = LOCAL_SOURCE.equals(scope) ? EMPTY : read(context, scope);
+            prefs.edit().putString(SOURCE, scope).apply();
+            publish(context, local, remote);
+        }
     }
 
     static void restoreOfflineSource(Context context) {
         Context app = context.getApplicationContext();
-        WallpaperSubscription.runOnWorker(() -> {
-            if (!WallpaperPairReceiver.paired(app)
-                    && new File(app.getNoBackupFilesDir(), cacheName(LOCAL_SOURCE)).isFile()) {
-                selectSource(app, LOCAL_SOURCE);
+        new Thread(() -> {
+            synchronized (STATE) {
+                if (!WallpaperPairReceiver.paired(app)) selectSource(app, LOCAL_SOURCE);
             }
-        });
+        }, "CoolTV app icons").start();
     }
 
-    private static Snapshot compile(CloudIconCache cache) {
-        CloudIconCatalog catalog = CloudIconCatalog.parse(cache.bytes);
-        Map<String, CloudIconArtwork> enabled = new HashMap<>();
-        for (Map.Entry<String, List<CloudIconCatalog.VectorPath>> icon : catalog.enabled.entrySet()) {
-            enabled.put(icon.getKey(), new CloudIconArtwork(icon.getValue()));
+    static void installLocal(Context context, byte[] bytes) throws Exception {
+        synchronized (STATE) {
+            CloudIconCache cache = new CloudIconCache("\"local\"", bytes);
+            Revision next = compile(cache);
+            if (next.enabled.isEmpty()) {
+                clearLocal(context);
+                return;
+            }
+            cache.write(file(context, LOCAL_SOURCE));
+            Revision remote = current == null ? readRemote(context) : current.remote;
+            publish(context, next, remote);
         }
-        return new Snapshot(cache.etag, catalog.count, cache.bytes.length, Collections.unmodifiableMap(enabled));
     }
 
-    private static void install(Context context, Snapshot next) {
-        current = next;
+    static void clearLocal(Context context) throws Exception {
+        synchronized (STATE) {
+            boolean removed = Files.deleteIfExists(file(context, LOCAL_SOURCE).toPath());
+            if (!removed && current != null && current.local == EMPTY) return;
+            Revision remote = current == null ? readRemote(context) : current.remote;
+            publish(context, EMPTY, remote);
+        }
+    }
+
+    static int localCount(Context context) {
+        synchronized (STATE) {
+            load(context);
+            return current.local.enabled.size();
+        }
+    }
+
+    private static Revision compile(CloudIconCache cache) {
+        CloudIconCatalog catalog = CloudIconCatalog.parse(cache.bytes);
+        return new Revision(cache.etag, catalog.count, cache.bytes.length, CloudIconArtwork.compile(catalog));
+    }
+
+    private static void publish(Context context, Revision local, Revision remote) {
+        current = new Snapshot(local, remote, useOss(context));
         try {
-            SharedPreferences prefs = WallpaperSubscription.prefs(context);
+            SharedPreferences prefs = prefs(context);
             prefs.edit().putLong(CHANGE, prefs.getLong(CHANGE, 0) + 1).apply();
         } catch (RuntimeException | OutOfMemoryError failure) {
-            Log.w(TAG, "cached result=notification-failed error=" + failure.getClass().getSimpleName() + next.summary());
+            Log.w(TAG, "cached result=notification-failed error=" + failure.getClass().getSimpleName());
         }
     }
 
     private static void load(Context context) {
         if (current != null) return;
-        Snapshot next;
+        Revision local = read(context, LOCAL_SOURCE);
+        Revision remote = readRemote(context);
+        if (local == EMPTY && remote == EMPTY) current = UNLOADED;
+        else publish(context, local, remote);
+    }
+
+    private static Revision readRemote(Context context) {
+        String scope = prefs(context).getString(SOURCE, "");
+        return LOCAL_SOURCE.equals(scope) ? EMPTY : read(context, scope);
+    }
+
+    private static Revision read(Context context, String scope) {
         try {
-            next = compile(CloudIconCache.read(file(context)));
+            Revision next = compile(CloudIconCache.read(file(context, scope)));
+            Log.i(TAG, "loaded result=accepted" + next.summary());
+            return next;
         } catch (FileNotFoundException missing) {
-            current = EMPTY;
-            Log.i(TAG, "loaded result=missing" + EMPTY.summary());
-            return;
+            return EMPTY;
         } catch (Exception | OutOfMemoryError failure) {
-            current = EMPTY;
-            Log.w(TAG, "loaded result=rejected error=" + failure.getClass().getSimpleName() + EMPTY.summary());
-            return;
+            Log.w(TAG, "loaded result=rejected error=" + failure.getClass().getSimpleName());
+            return EMPTY;
         }
-        install(context, next);
-        Log.i(TAG, "loaded result=accepted" + next.summary());
     }
 
     static void listUnavailable(Context context) {
-        load(context);
-        Log.i(TAG, "reused reason=list-unavailable downloadedBytes=0" + current.summary());
+        synchronized (STATE) {
+            load(context);
+            Log.i(TAG, "reused reason=list-unavailable downloadedBytes=0" + current.remote.summary());
+        }
     }
 
     static void sync(Context context, WallpaperFeed.Source source, List<WallpaperFeed.Item> objects) {
-        load(context);
+        synchronized (OSS) {
+            String scope;
+            Revision remote;
+            synchronized (STATE) {
+                scope = prefs(context).getString(SOURCE, "");
+                if (LOCAL_SOURCE.equals(scope) || !useOss(context)) return;
+                load(context);
+                remote = current.remote;
+            }
+            sync(context, source, objects, scope, remote);
+        }
+    }
+
+    private static void sync(Context context, WallpaperFeed.Source source, List<WallpaperFeed.Item> objects,
+                             String scope, Revision remote) {
         long listedBytes = 0;
         int downloadedBytes = 0;
         String stage = "metadata";
@@ -140,14 +229,14 @@ final class CloudIconSubscription {
                 selected = item;
             }
             if (selected == null) {
-                Log.i(TAG, "reused reason=not-listed downloadedBytes=0" + current.summary());
+                Log.i(TAG, "reused reason=not-listed downloadedBytes=0" + remote.summary());
                 return;
             }
             listedBytes = selected.size;
             if (!CloudIconCache.validObject(selected.etag, listedBytes)) throw new IOException("icon object metadata");
-            if (selected.etag.equals(current.etag)) {
-                if (listedBytes != current.bytes) throw new IOException("icon object size changed under the same ETag");
-                Log.i(TAG, "reused reason=etag downloadedBytes=0" + current.summary());
+            if (selected.etag.equals(remote.etag)) {
+                if (listedBytes != remote.bytes) throw new IOException("icon object size changed under the same ETag");
+                Log.i(TAG, "reused reason=etag downloadedBytes=0" + remote.summary());
                 return;
             }
             stage = "download";
@@ -160,14 +249,17 @@ final class CloudIconSubscription {
             if (downloadedBytes != listedBytes) throw new IOException("incomplete icon object");
             stage = "validate";
             CloudIconCache cache = new CloudIconCache(selected.etag, payload.toByteArray());
-            Snapshot next = compile(cache);
+            Revision next = compile(cache);
             stage = "cache";
-            cache.write(file(context));
-            install(context, next);
+            synchronized (STATE) {
+                if (!useOss(context) || !scope.equals(prefs(context).getString(SOURCE, ""))) return;
+                cache.write(file(context, scope));
+                publish(context, current.local, next);
+            }
             Log.i(TAG, "updated downloadedBytes=" + downloadedBytes + next.summary());
         } catch (Exception | OutOfMemoryError failure) {
             Log.w(TAG, "reused reason=update-failed stage=" + stage + " error=" + failure.getClass().getSimpleName()
-                    + " listedBytes=" + listedBytes + " downloadedBytes=" + downloadedBytes + current.summary());
+                    + " listedBytes=" + listedBytes + " downloadedBytes=" + downloadedBytes + remote.summary());
         }
     }
 }

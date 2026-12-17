@@ -81,6 +81,15 @@
                 <data android:mimeType="image/png" />
                 <data android:mimeType="image/webp" />
                 <data android:mimeType="video/mp4" />
+                <data android:mimeType="application/vnd.cooltv.wallpapers" />
+                <data android:mimeType="application/vnd.cooltv.icons" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.cooltv" />
+                <data android:pathPattern=".*\\.coolicons" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -88,6 +97,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="video/mp4" />
+                <data android:mimeType="application/vnd.cooltv.wallpapers" />
+                <data android:mimeType="application/vnd.cooltv.icons" />
             </intent-filter>
         </activity>
         <activity android:name=".WallpaperLibraryActivity" android:exported="false" />

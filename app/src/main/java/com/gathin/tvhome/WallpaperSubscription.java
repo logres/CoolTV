@@ -43,7 +43,21 @@ final class WallpaperSubscription {
         return context.getSharedPreferences("oss_subscription", Context.MODE_PRIVATE);
     }
 
-    static boolean busy() { return running; }
+    static boolean busy() { return running || HttpsSubscription.busy(); }
+
+    static boolean connected(Context context) {
+        return WallpaperPairReceiver.paired(context) || HttpsSubscription.enabled(context);
+    }
+
+    static void requestAll(Context context, boolean manual, java.util.function.Consumer<Boolean> done) {
+        Context app = context.getApplicationContext();
+        request(app, manual, () -> {
+            boolean ossOk = !WallpaperPairReceiver.paired(app) || !prefs(app).getBoolean("failed",false);
+            HttpsSubscription.refresh(app, manual, webOk -> {
+                if (done != null) done.accept(ossOk && webOk);
+            });
+        });
+    }
 
     static void runOnWorker(Runnable task) { WORK.execute(task); }
 
@@ -170,6 +184,23 @@ final class WallpaperSubscription {
         });
     }
 
+    /** Turning on global icon overrides doesn't change the wallpaper refresh preference. */
+    static void refreshIcons(Context context) {
+        Context app=context.getApplicationContext();
+        runOnWorker(()->{
+            if (!WallpaperPairReceiver.paired(app) || !CloudIconSubscription.useOss(app)) return;
+            try {
+                OssWallpaperSource source=WallpaperPairReceiver.source(app);
+                String identity=source.scope();
+                SharedPreferences p=prefs(app);
+                String scope=!p.contains(WallpaperPairReceiver.BOUND_SOURCE) || identity.equals(p.getString(LEGACY_SOURCE,""))
+                        ? "" : identity;
+                CloudIconSubscription.selectSource(app,scope);
+                CloudIconSubscription.sync(app,source,source.list());
+            } catch (Exception unavailable) { CloudIconSubscription.listUnavailable(app); }
+        });
+    }
+
     private static void sync(Context context, SharedPreferences p) throws Exception {
         OssWallpaperSource source;
         String identity;
@@ -181,7 +212,7 @@ final class WallpaperSubscription {
             identity = source.scope();
             legacyBinding = !p.contains(WallpaperPairReceiver.BOUND_SOURCE);
             scope = legacyBinding || identity.equals(p.getString(LEGACY_SOURCE, "")) ? "" : identity;
-            CloudIconSubscription.selectSource(context, scope);
+            if (CloudIconSubscription.useOss(context)) CloudIconSubscription.selectSource(context, scope);
             objects = source.list();
         } catch (Exception | OutOfMemoryError failure) {
             CloudIconSubscription.listUnavailable(context);
@@ -190,7 +221,7 @@ final class WallpaperSubscription {
         try {
             syncWallpapers(context, p, source, objects, identity, scope, legacyBinding);
         } finally {
-            CloudIconSubscription.sync(context, source, objects);
+            if (CloudIconSubscription.useOss(context)) CloudIconSubscription.sync(context, source, objects);
         }
     }
 

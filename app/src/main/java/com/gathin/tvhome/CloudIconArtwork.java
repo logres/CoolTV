@@ -4,13 +4,13 @@ import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PixelFormat;
-import android.graphics.Rect;
-import android.graphics.drawable.Drawable;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-/** Geometry compiled off the UI thread and reused for every redraw. */
+/** Compiled icon geometry reused for every redraw. */
 final class CloudIconArtwork {
     private static final int VIEWPORT = 24;
     private final Layer[] layers;
@@ -21,11 +21,19 @@ final class CloudIconArtwork {
         for (int i = 0; i < layers.length; i++) layers[i] = new Layer(vector.get(i));
     }
 
-    void draw(Canvas canvas, float x, float y, float size, int color) {
-        draw(canvas, x, y, size, color, null);
+    CloudIconArtwork(Path path, float stroke) {
+        layers = new Layer[]{new Layer(path, false, stroke, Paint.Cap.ROUND, Paint.Join.ROUND)};
     }
 
-    private void draw(Canvas canvas, float x, float y, float size, int color, ColorFilter filter) {
+    static Map<String, CloudIconArtwork> compile(CloudIconCatalog catalog) {
+        Map<String, CloudIconArtwork> icons = new HashMap<>();
+        for (Map.Entry<String, List<CloudIconCatalog.VectorPath>> icon : catalog.enabled.entrySet()) {
+            icons.put(icon.getKey(), new CloudIconArtwork(icon.getValue()));
+        }
+        return Collections.unmodifiableMap(icons);
+    }
+
+    void draw(Canvas canvas, float x, float y, float size, int color, ColorFilter filter) {
         int save = canvas.save();
         canvas.translate(x - size / 2, y - size / 2);
         canvas.scale(size / VIEWPORT, size / VIEWPORT);
@@ -48,58 +56,23 @@ final class CloudIconArtwork {
         canvas.restoreToCount(save);
     }
 
-    IconDrawable drawable(int normal, int focused) {
-        return new IconDrawable(normal, focused);
-    }
-
-    final class IconDrawable extends Drawable {
-        private final int normal, focused;
-        private int ink, alpha = 255;
-        private ColorFilter filter;
-
-        IconDrawable(int normal, int focused) {
-            this.normal = normal;
-            this.focused = focused;
-            ink = normal;
-        }
-
-        void setFocused(boolean value) {
-            int next = value ? focused : normal;
-            if (ink == next) return;
-            ink = next;
-            invalidateSelf();
-        }
-
-        @Override public void draw(Canvas canvas) {
-            Rect bounds = getBounds();
-            int color = (ink & 0xffffff) | (((ink >>> 24) * alpha + 127) / 255 << 24);
-            CloudIconArtwork.this.draw(canvas, bounds.exactCenterX(), bounds.exactCenterY(),
-                    Math.min(bounds.width(), bounds.height()), color, filter);
-        }
-
-        @Override public int getIntrinsicWidth() { return VIEWPORT; }
-        @Override public int getIntrinsicHeight() { return VIEWPORT; }
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-
-        @Override public void setAlpha(int value) {
-            alpha = value;
-            invalidateSelf();
-        }
-
-        @Override public void setColorFilter(ColorFilter value) {
-            filter = value;
-            invalidateSelf();
-        }
-    }
-
     private static final class Layer {
-        final Path path = new Path();
+        final Path path;
         final boolean filled;
         final float stroke;
         final Paint.Cap cap;
         final Paint.Join join;
 
+        Layer(Path path, boolean filled, float stroke, Paint.Cap cap, Paint.Join join) {
+            this.path = path;
+            this.filled = filled;
+            this.stroke = stroke;
+            this.cap = cap;
+            this.join = join;
+        }
+
         Layer(CloudIconCatalog.VectorPath vector) {
+            path = new Path();
             filled = vector.fill != CloudIconCatalog.Fill.NONE;
             path.setFillType(vector.fill == CloudIconCatalog.Fill.EVENODD ? Path.FillType.EVEN_ODD : Path.FillType.WINDING);
             stroke = vector.stroke;

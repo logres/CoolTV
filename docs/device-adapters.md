@@ -6,7 +6,9 @@ CoolTV 可以作为普通应用启动。先确认方向键、确定、返回和�
 
 [AppAdapter](../app/src/main/java/com/gathin/tvhome/AppAdapter.java) 向 Android 查询可启动的应用，读取显示名并按设备设置排列。[PosterHome](../app/src/main/java/com/gathin/tvhome/PosterHome.java) 把这些应用放入桌面。应用图标可以用[单色图标清单](formats.md)替换。应用本身需要另外安装，第三方的内容与账号服务由相应应用提供。
 
-常用栏先匹配图库或订阅里的包名图标，再使用 [PosterPaint](../app/src/main/java/com/gathin/tvhome/PosterPaint.java) 内置的单色符号。两者都缺失时，尝试提取应用图标，最后用名称首字兜底。齿轮、全屏和全部应用等操作入口使用桌面自己的图形。图标清单无法安装应用或添加虚构的应用入口。
+桌面和应用列表通过 [PosterIcon](../app/src/main/java/com/gathin/tvhome/PosterIcon.java) 依次使用本地图标、开启的 OSS 图标、[内置图标](../app/src/main/java/com/gathin/tvhome/BuiltinAppIcons.java) 和应用自带图标。仍无法生成时使用文字兜底。齿轮、全屏和全部应用等入口使用桌面图形。管理入口是「布局 → 应用图标」，与当前壁纸和构图选择独立。
+
+应用列表里长按确定或按菜单键可收藏。最多四个桌面应用位优先显示星标，星标间按手排记录、名称排序。其余位置按从 CoolTV 最近打开的顺序填充，再用旧手排、配置及可选的自动补位。系统和其他应用直接唤起的记录不参与排序。
 
 项目图片和视频在 Android TV 14 模拟器录制。录制时在模拟器的 `config.json` 中用 `hidden_apps` 隐藏了预装内容应用，仅展示系统设置和应用入口。默认配置不会把这些应用隐藏，也不会下发演示用的设置。
 
@@ -35,7 +37,7 @@ CoolTV 可以作为普通应用启动。先确认方向键、确定、返回和�
 
 | 字段 | 作用 |
 | --- | --- |
-| `dock_apps`、`fill_dock` | 常用应用的包名顺序，是否从已安装的应用里补足空位 |
+| `dock_apps`、`fill_dock` | 星标和最近使用之后的候选包名顺序，是否用已安装的应用补足空位 |
 | `hidden_apps` | 从列表隐藏指定的应用，不卸载应用 |
 | `app_library` | 应用库入口 |
 | `animations`、`advanced_effects`、`reduced_motion` | 桌面动效、增强效果和减少运动 |

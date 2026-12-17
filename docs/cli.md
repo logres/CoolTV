@@ -46,7 +46,18 @@ node tools/cooltv.mjs icon io.github.logres.cooltv --label CoolTV --svg docs/med
 node tools/cooltv.mjs icon io.github.logres.cooltv --disable --library ./library
 ```
 
-首条命令加 `--apply` 后才有第二条对应的条目。图标用单色 SVG，工具会转换并校验路径。只改名称可传 `--label`，停用后通过 `--enable` 恢复。图标与作品清单分别存储。图标外的文字和选中颜色由当前壁纸决定。同步到 OSS 时加 `--icons`。
+首条命令加 `--apply` 后才有第二条对应的条目。图标用单色 SVG，工具会转换并校验路径。只改名称可传 `--label`，停用后通过 `--enable` 恢复。图标与作品清单分别存储。图标外的文字和选中颜色由当前壁纸决定。单独发布图标可用 `sync-icons`，需要与壁纸一起发布时才给 `seed` 或 `sync` 加 `--icons`。
+
+## 离线包和 HTTPS 站点
+
+```sh
+node tools/cooltv.mjs pack ./library --out ./Travel.cooltv --apply
+node tools/cooltv.mjs export ./library --out ./site --apply
+node tools/cooltv.mjs pack-icons ./library --out ./Icons.coolicons --apply
+node tools/cooltv.mjs sync-icons ./Icons.coolicons --config ./cloud.json --json
+```
+
+前三条命令分别生成独立壁纸包、待部署的静态目录和全局图标包，输出路径必须尚不存在。最后一条只预演图标合并。参阅[分享和订阅](sharing.md)。
 
 ## 交给电视
 

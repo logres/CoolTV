@@ -22,7 +22,34 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Imports are additive. Only a same-ID, same-version import can update an existing local entry. */
-final class LocalImport {
+final class LocalImport implements AutoCloseable {
+    private WallpaperPack archive;
+    private final List<File> uncommitted = new ArrayList<>();
+
+    static LocalImport pack(Node input, File cacheDir) throws Exception {
+        WallpaperPack archive = WallpaperPack.open(input,cacheDir);
+        LocalImport batch = archive.batch();
+        batch.archive = archive;
+        return batch;
+    }
+
+    static LocalImport icons(Node node) throws IOException {
+        if (node.directory()) throw new IOException();
+        LocalImport batch = new LocalImport();
+        batch.icons = read(node,CloudIconCatalog.MAX_BYTES);
+        CloudIconCatalog.parse(batch.icons);
+        return batch;
+    }
+
+    void committed() { uncommitted.clear(); }
+
+    @Override public void close() throws IOException {
+        for (File file : uncommitted) {
+            try { Files.deleteIfExists(file.toPath()); } catch (IOException ignored) {}
+        }
+        uncommitted.clear();
+        if (archive != null) archive.close();
+    }
     private static final int MAX_CATALOG = 1 << 20;
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9_-]{0,79}");
     private static final String PREFIX = OssWallpaperSource.PREFIX + "works/";
@@ -67,19 +94,14 @@ final class LocalImport {
         if (!requireCatalog && children.containsKey("tv")) children=index(children.get("tv"));
         if (!requireCatalog && children.containsKey("live")) children=index(children.get("live"));
         if (requireCatalog && !children.containsKey("_catalog.v1.json")) throw new IOException("缺少作品目录");
-        if (!children.containsKey("works") && !children.containsKey("_catalog.v1.json")
-                && !children.containsKey("_icons.v1.json"))
+        if (!children.containsKey("works") && !children.containsKey("_catalog.v1.json"))
             return files(new ArrayList<>(children.values()));
         LocalImport batch=new LocalImport();
-        Node catalog=children.get("_catalog.v1.json"), glyphs=children.get("_icons.v1.json");
+        Node catalog=children.get("_catalog.v1.json");
         if (catalog!=null) {
             JSONObject data=new JSONObject(new String(read(catalog,MAX_CATALOG),StandardCharsets.UTF_8));
             if (data.optInt("version")!=1) throw new IOException("作品目录版本不支持");
             batch.titles=data.getJSONObject("works");
-        }
-        if (glyphs!=null) {
-            batch.icons=read(glyphs,CloudIconCatalog.MAX_BYTES);
-            CloudIconCatalog.parse(batch.icons);
         }
         if (children.containsKey("works")) {
             for (Node work:index(children.get("works")).values()) {
@@ -130,6 +152,7 @@ final class LocalImport {
             this.skipped=skipped; this.issue=issue; this.icons=icons;
         }
         String summary() {
+            if (icons!=null) return CloudIconCatalog.parse(icons).enabled.isEmpty() ? "已恢复默认图标" : "图标包已应用";
             String s="新增 "+added+"   更新 "+updated+"   已有 "+reused;
             return skipped==0 ? s : s+"   跳过 "+skipped+"  "+issue;
         }
@@ -145,8 +168,9 @@ final class LocalImport {
 
     Result apply(File folder, List<WallpaperFeed.Item> previous, WallpaperFeed.Validator validator,
                  Recommender recommender) throws Exception {
+        if (icons!=null) return new Result(previous,0,0,0,0,"",icons);
         if (folder==null || !folder.isDirectory() && !folder.mkdirs()) throw new IOException("存储不可用");
-        if (picks.isEmpty() && icons==null) throw new IOException("没有找到图片或视频");
+        if (picks.isEmpty()) throw new IOException("没有找到图片或视频");
         Map<String,WallpaperFeed.Item> local=new LinkedHashMap<>();
         long total=0,pictures=0;
         for (WallpaperFeed.Item f:previous) if(f.imported) {
@@ -224,12 +248,14 @@ final class LocalImport {
                     if (WallpaperIndex.encode(f).toString().equals(WallpaperIndex.encode(old).toString())) reused++;
                     else updated++;
                 } else {
+                    if (archive!=null && !to.exists()) uncommitted.add(to);
                     Files.move(part.toPath(),to.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
                     f.stamp=to.lastModified();
                     if (old==null) added++; else updated++;
                 }
                 local.put(id,f); total=next; pictures=pics;
             } catch (Exception problem) {
+                if (archive!=null) throw problem;
                 if (rejected++==0) issue=problem instanceof WallpaperFeed.Failure ? problem.getMessage() : "无法读取文件";
             } finally {
                 if (part.isFile()) part.delete();
@@ -246,16 +272,5 @@ final class LocalImport {
         String title = name.substring(0, name.lastIndexOf('.')).replaceAll("\\p{Cntrl}", " ").trim();
         int end = title.offsetByCodePoints(0, Math.min(120, title.codePointCount(0, title.length())));
         return end > 0 ? title.substring(0, end) : "壁纸";
-    }
-
-    static void installIcons(android.content.Context context,byte[] bytes) throws Exception {
-        if(bytes==null || WallpaperPairReceiver.paired(context)) return;
-        CloudIconSubscription.selectSource(context, CloudIconSubscription.LOCAL_SOURCE);
-        List<WallpaperFeed.Item> objects=Collections.singletonList(new WallpaperFeed.Item(
-                OssWallpaperSource.ICONS_KEY,"\""+OssWallpaperSource.hex(MessageDigest.getInstance("MD5").digest(bytes))+"\"",bytes.length));
-        CloudIconSubscription.sync(context,new WallpaperFeed.Source() {
-            public List<WallpaperFeed.Item> list() { return objects; }
-            public void download(WallpaperFeed.Item item,java.io.OutputStream out) throws IOException { out.write(bytes); }
-        },objects);
     }
 }

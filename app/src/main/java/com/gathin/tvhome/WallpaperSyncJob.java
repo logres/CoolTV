@@ -23,11 +23,12 @@ public final class WallpaperSyncJob extends JobService {
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build()) == JobScheduler.RESULT_SUCCESS;
     }
 
-    static boolean scheduleAgent(Context context,String token) {
+    static boolean scheduleAgent(Context context,String token,String argument) {
         JobScheduler jobs=context.getSystemService(JobScheduler.class);
         if (jobs==null) return false;
         PersistableBundle extras=new PersistableBundle();
         extras.putString(TOKEN,token);
+        if (argument!=null) extras.putString("source",argument);
         try {
             return jobs.schedule(new JobInfo.Builder(AGENT,new ComponentName(context,WallpaperSyncJob.class))
                     .setExtras(extras).setOverrideDeadline(1).build())==JobScheduler.RESULT_SUCCESS;
@@ -45,7 +46,7 @@ public final class WallpaperSyncJob extends JobService {
     @Override public boolean onStartJob(JobParameters params) {
         if (params.getJobId()==AGENT) {
             agent=params;
-            if (WallpaperAgentTasks.run(getApplicationContext(),params.getExtras().getString(TOKEN),()->new Handler(getMainLooper()).post(()->{
+            if (WallpaperAgentTasks.run(getApplicationContext(),params.getExtras().getString(TOKEN),params.getExtras().getString("source"),()->new Handler(getMainLooper()).post(()->{
                 if (agent==params) {
                     agent=null;
                     jobFinished(params,false);

@@ -286,12 +286,9 @@ final class UnifiedWallpaperLibrary {
     }
 
     private void checkCloud(boolean manual) {
-        if (!WallpaperPairReceiver.paired(activity)) {
-            if (manual) toast("请先从电脑配对到 OSS");
-            return;
-        }
+        if (!WallpaperSubscription.connected(activity)) return;
         String index = WallpaperSubscription.prefs(activity).getString("index","[]");
-        WallpaperSubscription.request(activity, manual, () -> {
+        Runnable changed = () -> {
             if (!isShowing()) return;
             // A no-change sync must not clear twelve visible covers or steal focus from the current tab.
             if (!manual && index.equals(WallpaperSubscription.prefs(activity).getString("index","[]"))) {
@@ -304,13 +301,15 @@ final class UnifiedWallpaperLibrary {
                 ++focusRequest;
                 onRail.requestFocus();
             }
-        });
+        };
+        if (manual) WallpaperSubscription.request(activity,true,changed);
+        else WallpaperSubscription.requestAll(activity,false,ok -> changed.run());
         if (WallpaperSubscription.busy()) updateCloudSummary();
     }
 
     void sources() {
         WallpaperSheet sheet=new WallpaperSheet(activity,null);
-        WallpaperMenu menu=WallpaperMenus.sources(WallpaperPairReceiver.paired(activity));
+        WallpaperMenu menu=WallpaperMenus.sources(WallpaperPairReceiver.paired(activity),HttpsSubscription.enabled(activity));
         if(cloudCount>0) menu.caption(visibleEntries.size()+" 件     "+cloudCount+" 版     "+formatBytes(cloudBytes));
         sheet.page(menu,null,which -> {
             if(which==0) {
@@ -318,6 +317,8 @@ final class UnifiedWallpaperLibrary {
                     sheet.dismiss();
                     activity.chooseLocal(option);
                 });
+            } else if(which==1) {
+                new HttpsMenu(activity,sheet,()->{ if(isShowing()) refresh(); }).open();
             } else if(WallpaperPairReceiver.paired(activity)) {
                 cloudOptions(sheet,true);
             } else {

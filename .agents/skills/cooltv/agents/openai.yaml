@@ -1,5 +1,5 @@
 interface:
   display_name: "CoolTV"
-  short_description: "用 ADB 操作电视，整理壁纸与图标，管理本地图库和私有 OSS 订阅"
+  short_description: "用 ADB 操作电视，制作壁纸和图标包，管理 HTTPS 与私有 OSS 订阅"
   brand_color: "#137D80"
-  default_prompt: "使用 $cooltv 查看已授权电视和当前壁纸，预演通过 ADB 发送本地图库，并在执行后核对结果。"
+  default_prompt: "使用 $cooltv 查看已授权电视、应用顺序和当前壁纸，预演发送壁纸包并在执行后核对结果。"
