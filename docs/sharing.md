@@ -8,7 +8,7 @@
 | --- | --- |
 | [示例壁纸包](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv) | 「壁纸 → 图库 → 来源 → 本地导入 → 壁纸包」，直接选 `.cooltv` |
 | HTTPS 目录地址 | 「壁纸 → 图库 → 来源 → HTTPS 订阅」，填地址后选「订阅」 |
-| [示例图标包](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Icons.coolicons) | 「布局 → 应用图标 → 导入图标包」，选择 `.coolicons` |
+| [示例图标包](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Icons.coolicons) | 用 CoolTV CLI 的 `tv push` 发送 `.coolicons` |
 | [示例站点](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Website.zip) | 在电脑解压，部署到自己控制的 HTTPS 站点，把地址交给电视 |
 
 空图库直接从「壁纸」进入来源。没有文件选择器的电视可以用 [ADB](adb.md) 发送资源包。壁纸和图标各自单独导入，换壁纸时沿用全局图标。
@@ -54,27 +54,27 @@ node tools/cooltv.mjs tv status --serial TV_SERIAL --json
 
 ## 只换图标
 
-1.4 起支持直接预览。
-
-从「布局 → 应用图标」进入，在「预览范围」切换当前组合、内置、云端或本地。这里只展示已有的矢量图案，预览不改变设置，也不代表电视装了这些应用。
-
-桌面和「全部应用」共用一套图形。匹配顺序为本地启用的图标、已开启的 OSS 图标、内置图标、应用自带图形。单色图标跟随壁纸的前景色。桌面和应用列表中只显示已安装的应用。
+图标通过 [CoolTV CLI](adb.md) 导入，或者由已配对的电视拉取 OSS 图标订阅。可以直接让 Agent 操作。写操作加 `--apply` 才会执行。发送 `.coolicons` 会替换上一次的本地包，OSS 更新则按包名合并。
 
 ```sh
 node tools/cooltv.mjs pack-icons examples/library --out ./Icons.coolicons --apply
+node tools/cooltv.mjs tv push ./Icons.coolicons --serial TV_SERIAL --json
 node tools/cooltv.mjs tv push ./Icons.coolicons --serial TV_SERIAL --apply --json
+node tools/cooltv.mjs tv icons --serial TV_SERIAL --json
 ```
 
-电视上选择文件后先看图案和本机匹配数，确认才替换原本地包。返回会取消。选择「移除本地包」可撤销本地覆盖。已配对的设备还有「云端图标」开关，关闭后壁纸仍照常同步。要给多台已配对的电视更新图标，用 [sync-icons](sync.md) 按包名合并。
+从 1.5 起，电视打开「布局 → 应用图标」。在「整套使用」里移动焦点看预览，确定后生效。图标包预览也可能包含没有安装的应用。
 
-上面的 `tv push --apply` 直接应用文件。没有通用文件选择器的电视也可以先用 ADB 传到收件目录，再从「布局 → 应用图标 → 收到的图标包」预览确认。以下命令使用通用版应用 ID，执行前确认收件位置没有同名文件。
+| 选择 | 效果 |
+| --- | --- |
+| 自动 | 按本地、已启用的云端、内置、应用自带的顺序匹配 |
+| 内置、云端或本地 | 只用所选来源，缺少的应用直接显示原图 |
+| 应用原图 | 使用应用自己的图标 |
+| 我的搭配 | 恢复上次逐个指定的来源及基础方案 |
 
-```sh
-adb -s TV_SERIAL shell mkdir -p /sdcard/Android/data/io.github.logres.cooltv/files/inbox
-adb -s TV_SERIAL push ./Icons.coolicons /sdcard/Android/data/io.github.logres.cooltv/files/inbox/icons.coolicons
-```
+在「逐个选择」里比较同一个应用的图案。也能在桌面或应用列表长按确定，选「更换图标」。单独选择会以当前整套为基础建立搭配，「跟随整套」取消这一项。切到整套后，想继续编辑之前的搭配，先切回「我的搭配」。直接从整套指定新图标会开始新的搭配。指定来源暂时缺图时跟随基础方案，图标恢复后继续使用原选择。
 
-重新进入图标页时检测收件文件。应用成功后使用应用内副本，收件文件可自行移走。
+「启用云端」控制图标订阅，不影响壁纸订阅。「移除本地包」仅移除电视上的本地图标包。
 
 ## 文件约定
 

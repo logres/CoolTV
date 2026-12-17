@@ -25,12 +25,26 @@ final class PosterIcon {
         this.vector=vector;
     }
 
+    static PosterIcon vector(CloudIconArtwork icon) { return new PosterIcon(null,true,icon); }
+
     static PosterIcon resolve(Context context, CloudIconSubscription.Snapshot snapshot, String pkg, String label,
                               Supplier<Drawable> fallback) {
-        CloudIconArtwork artwork = snapshot.find(pkg);
-        if (artwork == null) artwork = BuiltinAppIcons.find(context, pkg, label);
-        if (artwork != null) return new PosterIcon(null, true, artwork);
-        return from(fallback.get(), context.getResources());
+        CloudIconArtwork builtin=BuiltinAppIcons.find(context,pkg,label);
+        String source=snapshot.source(pkg,builtin!=null);
+        return candidate(context,snapshot,pkg,builtin,source,fallback);
+    }
+
+    static PosterIcon candidate(Context context,CloudIconSubscription.Snapshot snapshot,String pkg,
+                                CloudIconArtwork builtin,String source,Supplier<Drawable> fallback) {
+        CloudIconArtwork artwork=snapshot.vector(pkg,source,builtin);
+        if (artwork!=null) return new PosterIcon(null,true,artwork);
+        Drawable app=fallback.get();
+        if (app==null && pkg!=null) {
+            try { app=context.getPackageManager().getApplicationIcon(pkg); }
+            catch (android.content.pm.PackageManager.NameNotFoundException missing) { return null; }
+        }
+        if (app==null) return null;
+        return IconPlan.ORIGINAL.equals(source) ? new PosterIcon(app,false,null) : from(app,context.getResources());
     }
 
     private static PosterIcon from(Drawable source, Resources resources) {

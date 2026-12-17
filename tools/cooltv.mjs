@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
 
-const help = `CoolTV 1.4.0    node tools/cooltv.mjs <命令> [参数]
+const help = `CoolTV 1.5.0    node tools/cooltv.mjs <命令> [参数]
 
 电视
   tv devices                                 列出已连接设备
   tv open                                    在前台打开 CoolTV
   tv status | dock | list                    读取状态、桌面应用顺序、作品与版本
+  tv icons [--app 包名] [--source 来源]       查看或设置整套、单独应用图标
   tv push <目录或单个资源包>                   发送图库、.cooltv 或 .coolicons
   tv subscribe <HTTPS 地址>                   新增一个静态图库订阅
   tv unsubscribe https                       停止 HTTPS 订阅，保留缓存
@@ -35,7 +36,7 @@ const help = `CoolTV 1.4.0    node tools/cooltv.mjs <命令> [参数]
 export async function run(args) {
   const [command, ...rest] = args;
   if (!command || command === '--help' || command === '-h') return console.log(help);
-  if (command === '--version') return console.log('1.4.0');
+  if (command === '--version') return console.log('1.5.0');
   switch (command) {
     case 'pack': case 'export': case 'pack-icons':
       return (await import('./pack.mjs')).runPack(args);

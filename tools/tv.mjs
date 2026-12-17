@@ -6,7 +6,7 @@ import { deviceOptions, planTv, runAdb, withVerifiedPayload } from './send-libra
 const receiver = 'com.gathin.tvhome.WallpaperPairReceiver';
 const tokenPattern = /^[a-f0-9]{32}$/;
 const sources = new Set(['local', 'oss', 'https']);
-const writes = new Set(['open', 'push', 'refresh', 'use', 'preset', 'subscribe', 'unsubscribe']);
+const writes = new Set(['icons', 'open', 'push', 'refresh', 'use', 'preset', 'subscribe', 'unsubscribe']);
 const commands = new Set(['devices', 'status', 'dock', 'list', 'result', ...writes]);
 const arity = new Map([['push', 1], ['subscribe', 1], ['unsubscribe', 1], ['use', 1], ['preset', 1], ['result', 1]]);
 const inProgress = new Set(['queued', 'running']);
@@ -15,6 +15,9 @@ const help = `用法
   node tools/cooltv.mjs tv devices [--json]
   node tools/cooltv.mjs tv open --serial <序列号> [--apply]    在前台打开桌面
   node tools/cooltv.mjs tv status|dock|list --serial <序列号> [--json]
+  node tools/cooltv.mjs tv icons [--app <应用包名>] --serial <序列号> [--json]
+  node tools/cooltv.mjs tv icons --source <auto|builtin|oss|local|original|mix> --serial <序列号> [--apply]
+  node tools/cooltv.mjs tv icons --app <应用包名> --source <follow|builtin|oss|local|original> --serial <序列号> [--apply]
   node tools/cooltv.mjs tv push <图库目录、.cooltv 或 .coolicons> --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
   node tools/cooltv.mjs tv subscribe <https://站点/目录/> --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
   node tools/cooltv.mjs tv unsubscribe https --serial <序列号> [--apply]    保留缓存，OSS 不受影响
@@ -47,7 +50,7 @@ export function subscriptionUrl(value) {
 
 function optionsFor(argv) {
   const definitions = { help: { type: 'boolean', short: 'h' }, apply: { type: 'boolean' }, json: { type: 'boolean' } };
-  for (const name of ['serial', 'adb', 'adb-server-port', 'package', 'timeout', 'token', 'variant', 'source', 'scope']) {
+  for (const name of ['serial', 'adb', 'adb-server-port', 'package', 'app', 'timeout', 'token', 'variant', 'source', 'scope']) {
     definitions[name] = { type: 'string' };
   }
   const { values, positionals, tokens } = parseArgs({ args: argv, options: definitions, allowPositionals: true, tokens: true });
@@ -65,8 +68,9 @@ function optionsFor(argv) {
     command === 'devices' ? 'devices 会列出所有设备，无需指定 --serial' : '必须使用 --serial 指定电视');
   requireValue(!values.apply || writes.has(command), '--apply 仅用于写操作');
   requireValue(command === 'use' || (values.variant === undefined && values.scope === undefined), '--variant 和 --scope 仅用于 use');
-  requireValue(command === 'use' || values.source === undefined ||
-    (command === 'refresh' && ['https','oss'].includes(values.source)), '--source 仅用于 use，或 refresh 的 https 与 oss');
+  requireValue(command === 'icons' || values.app === undefined, '--app 仅用于 icons');
+  requireValue(command === 'use' || command === 'icons' || values.source === undefined ||
+    (command === 'refresh' && ['https','oss'].includes(values.source)), '--source 仅用于 icons、use 和 refresh');
   requireValue(values.scope === undefined || /^[a-f0-9]{64}$/.test(values.scope), '来源编号无效');
   requireValue(values.token === undefined || ['push','refresh','subscribe'].includes(command), '--token 仅用于恢复 push、subscribe 或 refresh');
   requireValue(values.timeout === undefined || ['push', 'refresh', 'subscribe', 'result'].includes(command), '--timeout 仅用于 push、subscribe、refresh 或 result');
@@ -75,7 +79,14 @@ function optionsFor(argv) {
   const token = command === 'result' ? arg : values.token;
   requireValue(token === undefined || tokenPattern.test(token), '任务令牌须为 32 位小写十六进制字符');
   let request;
-  if (command === 'use') {
+  if (command === 'icons') {
+    const { app, source } = values;
+    requireValue(app === undefined || (app.length <= 200 && /^[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+$/.test(app)), '应用包名无效');
+    const allowed = ['builtin','oss','local','original',...(app ? ['follow'] : ['auto','mix'])];
+    requireValue(source === undefined || allowed.includes(source), '请从这些图标来源中选择 ' + allowed.join(', '));
+    requireValue(!values.apply || source !== undefined, '查询图标时无需 --apply');
+    request = { op: source ? 'setIcons' : 'icons', app, source };
+  } else if (command === 'use') {
     const text = value => typeof value === 'string' && value === value.trim() && !/[\x00-\x1f\x7f\\]/u.test(value);
     const segment = value => text(value) && value.length > 0 && value.length <= 200 && !value.includes('/') && value !== '.' && value !== '..';
     const id = /^[a-z0-9][a-z0-9_-]{0,79}$/.test(arg) ||
@@ -399,6 +410,15 @@ export async function runTv(argv, { adb = runAdb, delay = sleep } = {}) {
   if (command === 'devices') data = await devices(options, adb);
   else if (command === 'open') data = await openDesktop(options, adb);
   else if (command === 'status') data = await status(options, adb);
+  else if (command === 'icons') {
+    if (!options.apply && options.request.source) data = { mode: 'dry-run', serial, request: options.request };
+    else {
+      data = requireOk(await broadcast(options,options.request,adb));
+      requireValue(Array.isArray(data.available) && typeof data.mode === 'string' && typeof data.selected === 'string' &&
+        data.app === options.request.app && (!options.request.source || data.selected === options.request.source),
+        '图标回执与目标不符，请用 tv icons 重新查询');
+    }
+  }
   else if (command === 'dock') {
     data = requireOk(await broadcast(options, { op: 'dock' }, adb));
     requireValue(Array.isArray(data.slots) && data.slots.length <= 4 && data.slots.every(slot =>

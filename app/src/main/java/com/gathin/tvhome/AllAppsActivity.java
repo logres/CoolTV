@@ -208,28 +208,33 @@ public final class AllAppsActivity extends Activity {
     }
 
     private void loadApps() {
-        PackageManager pm = getPackageManager();
+        apps.clear();
+        apps.addAll(launchable(this));
+    }
+
+    static List<AppEntry> launchable(android.content.Context context) {
+        PackageManager pm = context.getPackageManager();
         Set<String> homePackages = new HashSet<>();
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         for (ResolveInfo r : pm.queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY)) {
             if (r.activityInfo != null) homePackages.add(r.activityInfo.packageName);
         }
-        homePackages.remove(getPackageName());
+        homePackages.add(context.getPackageName());
 
         Map<String, AppEntry> found = new LinkedHashMap<>();
         collect(pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), found, homePackages);
         collect(pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), found, homePackages);
-        apps.clear();
-        apps.addAll(found.values());
+        List<AppEntry> apps=new ArrayList<>(found.values());
         final Collator collator = Collator.getInstance(Locale.CHINA);
         Collections.sort(apps, (a, b) -> collator.compare(a.label, b.label));
+        return apps;
     }
 
-    private void collect(PackageManager pm, Intent query, Map<String, AppEntry> out, Set<String> homes) {
+    private static void collect(PackageManager pm, Intent query, Map<String, AppEntry> out, Set<String> homes) {
         for (ResolveInfo r : pm.queryIntentActivities(query, 0)) {
             ActivityInfo ai = r.activityInfo;
             if (ai == null || !ai.exported || !ai.enabled || !ai.applicationInfo.enabled) continue;
-            if (getPackageName().equals(ai.packageName) || homes.contains(ai.packageName)) continue;
+            if (homes.contains(ai.packageName)) continue;
             if (!out.containsKey(ai.packageName)) {
                 CharSequence label = r.loadLabel(pm);
                 out.put(ai.packageName, new AppEntry(ai.packageName,
@@ -393,7 +398,7 @@ public final class AllAppsActivity extends Activity {
         iconSnapshot = next;
         for (Map.Entry<AppEntry, ImageView> entry : visibleIcons.entrySet()) {
             AppEntry app = entry.getKey();
-            if (previous.find(app.pkg) == next.find(app.pkg)) continue;
+            if (!next.changed(previous,app.pkg)) continue;
             ImageView image = entry.getValue();
             bindIcon(image, app, ((View) image.getParent()).hasFocus());
         }
@@ -442,7 +447,7 @@ public final class AllAppsActivity extends Activity {
         return Math.round(units*Math.min(metrics.widthPixels/1920f,metrics.heightPixels/1080f));
     }
 
-    private static final class AppEntry {
+    static final class AppEntry {
         final String pkg;
         final ComponentName component;
         final String label;

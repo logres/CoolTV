@@ -99,7 +99,7 @@ final class PosterLayoutView extends View {
 
     private void confirm() {
         if (editor.focus()==PosterLayoutEditor.ICONS) {
-            openIcons(null);
+            openIcons();
             return;
         }
         if (!editor.confirm()) { preview(); return; }
@@ -107,12 +107,12 @@ final class PosterLayoutView extends View {
         home.closePosterPicker(true);
     }
 
-    void openIcons(AppIconMenu.Pending pending) {
+    private void openIcons() {
         if (released || icons!=null) return;
         editor.select(PosterLayoutEditor.ICONS);
         preview();
         setVisibility(INVISIBLE);
-        icons=AppIconMenu.open(home,pending,()->{
+        icons=AppIconMenu.open(home,()->{
             icons=null;
             if (!released) {
                 setVisibility(VISIBLE);

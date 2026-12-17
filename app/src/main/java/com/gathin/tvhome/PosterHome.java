@@ -126,7 +126,7 @@ final class PosterHome extends FrameLayout {
         if (next == previous) return;
         iconSnapshot = next;
         for (int i = 0; i < count; i++) {
-            if (previous.find(packages[i]) != next.find(packages[i])) prepareIcon(i);
+            if (!allApps[i] && next.changed(previous,packages[i])) prepareIcon(i);
         }
         invalidate();
     }

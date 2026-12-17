@@ -19,9 +19,10 @@ final class CloudIconSubscription {
     static final String LOCAL_SOURCE = "local";
     private static final String SOURCE = "appIconSource";
     private static final String USE_OSS = "appIconsUseOss";
+    private static final String MODE="icon.mode", BASE="icon.base", PICKS="icon.picks";
     private static final String TAG = "TvHome.Icons";
     private static final Revision EMPTY = new Revision("", 0, 0, Collections.emptyMap());
-    private static final Snapshot UNLOADED = new Snapshot(EMPTY, EMPTY, true);
+    private static final Snapshot UNLOADED = new Snapshot(EMPTY, EMPTY, true, IconPlan.DEFAULT);
     private static final AtomicBoolean LOAD_QUEUED = new AtomicBoolean();
     private static final Object STATE = new Object();
     private static final Object OSS = new Object();
@@ -30,22 +31,36 @@ final class CloudIconSubscription {
     static final class Snapshot {
         private final Revision local, remote;
         private final boolean useOss;
+        final IconPlan plan;
 
-        private Snapshot(Revision local, Revision remote, boolean useOss) {
+        private Snapshot(Revision local, Revision remote, boolean useOss, IconPlan plan) {
+            this.plan=plan;
             this.local = local;
             this.remote = remote;
             this.useOss = useOss;
         }
 
         Map<String, CloudIconArtwork> localPack() { return local.enabled; }
-        Map<String, CloudIconArtwork> cachedCloud() { return remote.enabled; }
         Map<String, CloudIconArtwork> cloudPack() {
             return useOss ? remote.enabled : Collections.emptyMap();
         }
 
-        CloudIconArtwork find(String pkg) {
-            CloudIconArtwork override = local.enabled.get(pkg);
-            return override != null ? override : useOss ? remote.enabled.get(pkg) : null;
+        String source(String pkg,boolean builtin) {
+            return plan.resolve(pkg,local.enabled.containsKey(pkg),cloudPack().containsKey(pkg),builtin);
+        }
+
+        CloudIconArtwork vector(String pkg,String source,CloudIconArtwork builtin) {
+            if (IconPlan.LOCAL.equals(source)) return local.enabled.get(pkg);
+            if (IconPlan.OSS.equals(source)) return cloudPack().get(pkg);
+            return IconPlan.BUILTIN.equals(source) ? builtin : null;
+        }
+
+        boolean changed(Snapshot previous,String pkg) {
+            if (previous==null) return true;
+            if (!plan.foundation().equals(previous.plan.foundation()) ||
+                    !plan.chosen(pkg).equals(previous.plan.chosen(pkg))) return true;
+            return local.enabled.get(pkg)!=previous.local.enabled.get(pkg)
+                    || cloudPack().get(pkg)!=previous.cloudPack().get(pkg);
         }
     }
 
@@ -153,6 +168,29 @@ final class CloudIconSubscription {
         }
     }
 
+    static Snapshot ready(Context context) {
+        synchronized (STATE) {
+            load(context);
+            return current;
+        }
+    }
+
+    static Snapshot choose(Context context,String pkg,String value) {
+        synchronized (STATE) {
+            load(context);
+            if (IconPlan.LOCAL.equals(value) && (pkg==null ? current.localPack().isEmpty() : !current.localPack().containsKey(pkg))
+                    || IconPlan.OSS.equals(value) && (pkg==null ? current.cloudPack().isEmpty() : !current.cloudPack().containsKey(pkg)))
+                throw new IllegalArgumentException("图标来源不可用");
+            IconPlan next=pkg==null ? current.plan.select(value) : current.plan.pick(pkg,value);
+            if (next.mode.equals(current.plan.mode) && next.base.equals(current.plan.base)
+                    && next.picks.equals(current.plan.picks)) return current;
+            prefs(context).edit().putString(MODE,next.mode).putString(BASE,next.base)
+                    .putStringSet(PICKS,next.entries()).apply();
+            publish(context,current.local,current.remote);
+            return current;
+        }
+    }
+
     static int localCount(Context context) {
         synchronized (STATE) {
             load(context);
@@ -166,7 +204,10 @@ final class CloudIconSubscription {
     }
 
     private static void publish(Context context, Revision local, Revision remote) {
-        current = new Snapshot(local, remote, useOss(context));
+        SharedPreferences store=prefs(context);
+        IconPlan plan=IconPlan.read(store.getString(MODE,IconPlan.AUTO),store.getString(BASE,IconPlan.AUTO),
+                store.getStringSet(PICKS,Collections.emptySet()));
+        current = new Snapshot(local,remote,useOss(context),plan);
         try {
             SharedPreferences prefs = prefs(context);
             prefs.edit().putLong(CHANGE, prefs.getLong(CHANGE, 0) + 1).apply();
@@ -179,8 +220,7 @@ final class CloudIconSubscription {
         if (current != null) return;
         Revision local = read(context, LOCAL_SOURCE);
         Revision remote = readRemote(context);
-        if (local == EMPTY && remote == EMPTY) current = UNLOADED;
-        else publish(context, local, remote);
+        publish(context, local, remote);
     }
 
     private static Revision readRemote(Context context) {

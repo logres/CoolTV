@@ -35,6 +35,8 @@ final class WallpaperAgentProtocol {
             List<String> allowed;
             switch (op) {
                 case "status": case "dock": allowed=Arrays.asList("op"); break;
+                case "icons": allowed=Arrays.asList("op","app"); break;
+                case "setIcons": allowed=Arrays.asList("op","app","source"); break;
                 case "list": allowed=Arrays.asList("op","offset","limit"); break;
                 case "import": allowed=Arrays.asList("op","token","fingerprint"); break;
                 case "subscribe": allowed=Arrays.asList("op","token","url"); break;
@@ -53,10 +55,18 @@ final class WallpaperAgentProtocol {
             if (allowed.contains("token") && !validToken(token)) throw new Invalid("任务令牌无效");
             fingerprint=text(fields,"fingerprint",!"import".equals(op));
             if (fingerprint!=null && !fingerprint.matches("[a-f0-9]{64}")) throw new Invalid("传输摘要无效");
-            id="use".equals(op)?text(fields,"id",false):null;
+            boolean iconCommand="icons".equals(op) || "setIcons".equals(op);
+            id=iconCommand ? text(fields,"app",true) : "use".equals(op)?text(fields,"id",false):null;
+            if (iconCommand && id!=null && (id.length()>200 ||
+                    !id.matches("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+")))
+                throw new Invalid("应用包名无效");
             variant=text(fields,"variant",true);
             source=text(fields,"source",true);
-            if (source!=null && !source.equals("local") && !source.equals("oss") && !source.equals("https"))
+            if ("setIcons".equals(op)) {
+                boolean allowedIcon=id==null ? IconPlan.whole(source) || IconPlan.MIX.equals(source)
+                        : IconPlan.explicit(source) || IconPlan.FOLLOW.equals(source);
+                if (!allowedIcon) throw new Invalid("图标来源无效");
+            } else if (source!=null && !source.equals("local") && !source.equals("oss") && !source.equals("https"))
                 throw new Invalid("来源无效");
             if ("refresh".equals(op) && "local".equals(source)) throw new Invalid("本地图库不支持远程刷新");
             if ("unsubscribe".equals(op) && !"https".equals(source)) throw new Invalid("仅能停止 HTTPS 订阅");

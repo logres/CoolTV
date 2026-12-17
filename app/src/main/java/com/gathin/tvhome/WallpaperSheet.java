@@ -17,6 +17,13 @@ import java.util.function.IntConsumer;
 final class WallpaperSheet extends Dialog {
     interface Preview { void draw(Canvas canvas,PosterPaint pen); }
     private Preview preview;
+    private java.util.Map<WallpaperMenu.Row,PosterIcon> rowArt;
+    private java.util.function.Consumer<WallpaperMenu> highlight;
+    void highlight(java.util.function.Consumer<WallpaperMenu> listener) { highlight=listener; }
+    void artwork(WallpaperMenu.Row row,PosterIcon art) {
+        if (rowArt==null) rowArt=new java.util.WeakHashMap<>();
+        rowArt.put(row,art);
+    }
     void preview(Preview value) { preview=value; panel.invalidate(); }
     private final Panel panel;
     private final android.view.ViewGroup beneath;
@@ -74,12 +81,15 @@ final class WallpaperSheet extends Dialog {
         panel.update();
     }
 
-    void push(WallpaperMenu next, IntConsumer action) {
+    void push(WallpaperMenu next, IntConsumer action) { push(next,action,null); }
+
+    void push(WallpaperMenu next, IntConsumer action, Runnable returned) {
         WallpaperMenu previous = menu;
         Runnable up = back;
         IntConsumer handler = select;
         page(next,() -> {
             page(previous,up,handler);
+            if (returned!=null) returned.run();
             if (up != null) pages.shift(panel,false);
         },action);
         pages.shift(panel,true);
@@ -192,6 +202,7 @@ final class WallpaperSheet extends Dialog {
         }
 
         void update() {
+            if (highlight!=null) highlight.accept(menu);
             notes=menu.caption.isEmpty()?new String[0]:menu.caption.split("\\n");
             for (int i=0;i<targets.length;i++) {
                 int index = menu.first+i;
@@ -259,7 +270,9 @@ final class WallpaperSheet extends Dialog {
             boolean danger = "remove".equals(row.icon);
             int glyph = danger ? focused ? 0xffad383c : 0xffffaaa3 : focused ? PosterStyle.INK : accent;
             if (focused) pen.mark(c,93,cy-49,551,98,PosterRibbon.PAPER,danger ? 0xffff9388 : accent);
-            if (!row.icon.isEmpty()) pen.icon(c,row.icon,164,cy,46,glyph);
+            PosterIcon art=rowArt==null ? null : rowArt.get(row);
+            if (art!=null) art.draw(c,164,cy,60,ink);
+            else if (!row.icon.isEmpty()) pen.icon(c,row.icon,164,cy,46,glyph);
             String value = row.value;
             boolean toggle = row.toggle;
             boolean arrow = row.opens;

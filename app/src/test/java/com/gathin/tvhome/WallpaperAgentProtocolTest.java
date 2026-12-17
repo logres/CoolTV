@@ -50,6 +50,14 @@ public class WallpaperAgentProtocolTest {
         assertThrows(WallpaperAgentProtocol.Invalid.class,()->WallpaperAgentProtocol.decode("_w"));
     }
 
+    @Test public void iconChoicesSeparateWholeSetsFromIndividualApps() throws Exception {
+        assertEquals("builtin",request("{\"op\":\"setIcons\",\"source\":\"builtin\"}").source);
+        assertEquals("com.example.tv",request("{\"op\":\"icons\",\"app\":\"com.example.tv\"}").id);
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request("{\"op\":\"setIcons\",\"source\":\"follow\"}"));
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request("{\"op\":\"setIcons\",\"source\":\"mix\",\"app\":\"com.example.tv\"}"));
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request("{\"op\":\"icons\",\"app\":\"../bad\"}"));
+    }
+
     @Test public void publicSubscriptionRequestsAreScopedAndCannotUnpairOss() throws Exception {
         String start="{\"op\":\"subscribe\",\"token\":\""+TOKEN+"\",\"url\":\"";
         assertEquals("https://site.org/download/index.json",request(start+"https://site.org/download\"}").url);

@@ -30,6 +30,7 @@ final class WallpaperAgent {
         switch (request.op) {
             case "status": return status(app);
             case "dock": return dock(app);
+            case "icons": case "setIcons": return icons(app,request);
             case "list": return page(WallpaperSubscription.works(app,true),request.offset,request.limit);
             case "use": return use(app,request);
             case "preset": return preset(app,request.number);
@@ -43,6 +44,42 @@ final class WallpaperAgent {
                 return receipt==null?object("ok",false,"error","任务不存在"):receipt;
             default: throw new WallpaperAgentProtocol.Invalid("命令无效");
         }
+    }
+
+    private static JSONObject icons(Context app,WallpaperAgentProtocol.Request request) throws Exception {
+        String pkg=request.id, label=null;
+        CloudIconSubscription.Snapshot snapshot=CloudIconSubscription.ready(app);
+        JSONArray choices=new JSONArray();
+        boolean built=false;
+        if (pkg!=null) {
+            for (AllAppsActivity.AppEntry entry:AllAppsActivity.launchable(app))
+                if (entry.pkg.equals(pkg)) { label=entry.label; break; }
+            if (label==null) throw new WallpaperAgentProtocol.Invalid("未找到可启动的应用");
+            built=BuiltinAppIcons.find(app,pkg,label)!=null;
+            choices.put(IconPlan.FOLLOW);
+            if (built) choices.put(IconPlan.BUILTIN);
+            if (snapshot.cloudPack().containsKey(pkg)) choices.put(IconPlan.OSS);
+            if (snapshot.localPack().containsKey(pkg)) choices.put(IconPlan.LOCAL);
+        } else {
+            choices.put(IconPlan.AUTO).put(IconPlan.BUILTIN);
+            if (!snapshot.cloudPack().isEmpty()) choices.put(IconPlan.OSS);
+            if (!snapshot.localPack().isEmpty()) choices.put(IconPlan.LOCAL);
+            if (!snapshot.plan.picks.isEmpty()) choices.put(IconPlan.MIX);
+        }
+        choices.put(IconPlan.ORIGINAL);
+        if ("setIcons".equals(request.op)) {
+            if (pkg!=null && IconPlan.BUILTIN.equals(request.source) && !built)
+                throw new WallpaperAgentProtocol.Invalid("该应用没有内置图标");
+            try { snapshot=CloudIconSubscription.choose(app,pkg,request.source); }
+            catch (IllegalArgumentException unavailable) { throw new WallpaperAgentProtocol.Invalid("图标来源不可用"); }
+        }
+        IconPlan plan=snapshot.plan;
+        return object("ok",true,"mode",plan.mode,"base",plan.foundation(),"app",pkg,"label",label,
+                "selected",pkg==null ? plan.mode : plan.chosen(pkg),
+                "effective",pkg==null ? null : snapshot.source(pkg,built),
+                "available",choices,"saved",plan.picks.size(),
+                "builtin",BuiltinAppIcons.refined(app).size(),"local",snapshot.localPack().size(),
+                "oss",snapshot.cloudPack().size());
     }
 
     private static JSONObject dock(Context app) {
@@ -69,6 +106,7 @@ final class WallpaperAgent {
         JSONObject last=WallpaperAgentTasks.last(app);
         return object("ok",true,"paired",WallpaperPairReceiver.paired(app),"busy",WallpaperSubscription.busy() || WallpaperAgentTasks.busy(last),
                 "https",HttpsSubscription.enabled(app),"httpsHost",HttpsSubscription.host(app),"packages",true,
+                "iconMode",CloudIconSubscription.ready(app).plan.mode,
                 "localIcons",CloudIconSubscription.localCount(app),"ossIcons",WallpaperPairReceiver.paired(app) && CloudIconSubscription.useOss(app),
                 "works",works.size(),"versions",count,"presets",presets,"active",active(app),"last",last);
     }

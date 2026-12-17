@@ -15,6 +15,19 @@ node tools/cooltv.mjs tv list --serial TV_SERIAL --json
 
 `tv dock` 从后台读取最多四个应用位，依次返回显示名、包名和入选原因。`pinned` 对应固定项，`recent` 是从 CoolTV 打开的应用，`fallback` 是手排或配置补位。CLI 也能识别 1.2 设备返回的 `star`。命令不会启动应用，也不需要系统使用记录权限。
 
+## 查看和选择图标
+
+1.5 起可后台读取整套选择，或传 `--app` 查询某个已安装应用。`--package` 始终指 CoolTV 自己的安装包。下例中，读取和预演都不会切换图标。
+
+```sh
+node tools/cooltv.mjs tv icons --serial TV_SERIAL --json
+node tools/cooltv.mjs tv icons --app org.videolan.vlc --serial TV_SERIAL --json
+node tools/cooltv.mjs tv icons --source builtin --serial TV_SERIAL --json
+node tools/cooltv.mjs tv icons --app org.videolan.vlc --source original --serial TV_SERIAL --json
+```
+
+查看 `available` 后按需要给其中一条选择命令加 `--apply`。整套可选 `auto`、`builtin`、`oss`、`local`、`original` 和已保存的 `mix`。逐个应用可选现有来源或 `follow`。`selected` 是保存的选择，`effective` 是实际匹配到的来源。`saved` 为本机记住的逐应用选择数。见[图标搭配](sharing.md)。
+
 ## 安装与首次打开
 
 已安装时跳过安装命令。`open` 会把 CoolTV 切到前台，不会修改系统默认桌面。已打开过的电视通常可以保持当前画面直接导入。新安装后 Android 可能暂不调度后台任务。若错误含有 `"next":"open"`，先确认可以切屏，打开一次再按下方的令牌恢复。

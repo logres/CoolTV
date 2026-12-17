@@ -122,7 +122,7 @@ final class ImportNodes {
         return new ArrayList<>(uris);
     }
 
-    static final int MEDIA=0, TREE=1, AUTO=2, PACK=3, ICONS=4;
+    static final int MEDIA=0, TREE=1, AUTO=2, PACK=3;
 
     private static boolean isPack(String name) {
         return name!=null && name.toLowerCase(Locale.ROOT).endsWith(".cooltv");
@@ -152,12 +152,12 @@ final class ImportNodes {
             }
             items.add(new DocumentNode(resolver,media,null,name,false,size));
         }
-        if (kind==PACK || kind==ICONS || kind==AUTO && items.size()==1) {
+        if (kind==PACK || kind==AUTO && items.size()==1) {
             if (items.size()!=1) throw new IOException();
             LocalImport.Node item=items.get(0);
             String name=item.name();
             if (kind==PACK || kind==AUTO && isPack(name)) return LocalImport.pack(item,app.getCacheDir());
-            if (kind==ICONS || kind==AUTO && name!=null && name.toLowerCase(Locale.ROOT).endsWith(".coolicons"))
+            if (kind==AUTO && name!=null && name.toLowerCase(Locale.ROOT).endsWith(".coolicons"))
                 return LocalImport.icons(item);
         }
         return LocalImport.files(items);

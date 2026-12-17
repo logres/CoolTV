@@ -14,7 +14,7 @@
 
 ## 导入壁纸包
 
-下载 [CoolTV-Samples.cooltv](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv)。在「本地导入 → 壁纸包」直接选该文件。包里有四幅 4K 插画，《星环天文台》另有一版带音轨的 1080p 循环视频。媒体独立于安装包。要导入图标，请从「布局 → 应用图标」单独选择 [图标包](sharing.md)。
+下载 [CoolTV-Samples.cooltv](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv)。在「本地导入 → 壁纸包」直接选该文件。包里有四幅 4K 插画，《星环天文台》另有一版带音轨的 1080p 循环视频。媒体独立于安装包。图标包单独用 [CoolTV CLI 或 OSS](sharing.md) 发送和更新。
 
 ## 导入一个文件夹
 

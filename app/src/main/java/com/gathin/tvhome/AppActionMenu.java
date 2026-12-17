@@ -65,9 +65,15 @@ final class AppActionMenu {
         rows.add(from>=0 ? new Row("unpin","取消固定") :
                 full ? link("pin","固定到桌面") : new Row("pin","固定到桌面"));
         if (from>=0 && pins.size()>1) rows.add(link("order","调整位置"));
+        int icons=rows.size();
+        rows.add(link("apps","更换图标"));
         rows.add(link("info","应用信息"));
         sheet.page(new WallpaperMenu(label,0,rows.size()-1,rows),null,which -> {
             if (which==rows.size()-1) { info(true); return; }
+            if (which==icons) {
+                AppIconMenu.pick(host,sheet,pkg,label,sheet::leave);
+                return;
+            }
             if (which==1 || from<0 && full) { positions(from); return; }
             if (from>=0) pins.remove(from);
             else pins.add(pkg);
