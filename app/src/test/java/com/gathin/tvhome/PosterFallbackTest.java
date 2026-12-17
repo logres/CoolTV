@@ -5,26 +5,6 @@ import java.util.Arrays;
 import static org.junit.Assert.*;
 
 public final class PosterFallbackTest {
-    @Test public void extractsAFlatBackedGlyphWithoutTintingBackground() {
-        int[] icon=new int[32*32];Arrays.fill(icon,0xffffffff);
-        for(int i=4;i<28;i++) for(int j=4;j<28;j++)
-            if(Math.abs(i-j)<4 || Math.abs(i+j-31)<4)icon[32*i+j]=0xff1266ee;
-        int[] mask=PosterGlyph.silhouette(icon,32,false);
-        assertNotNull(mask);
-        assertEquals(255,mask[32*16+16]>>>24);
-        assertEquals(0,mask[32*4+14]>>>24);
-        assertEquals(0xffffffff,icon[0]);
-    }
-
-    @Test public void multicolouredBordersAndFlatBlobsKeepTheirOriginalIcon() {
-        int[] icon=new int[32*32];
-        for(int i=0;i<icon.length;i++)icon[i]=(i%2==0)?0xfffd4761:0xff2460f1;
-        assertNull(PosterGlyph.silhouette(icon,32,false));
-        Arrays.fill(icon,0xff1144ff);
-        assertNull(PosterGlyph.silhouette(icon,32,false));
-        assertNull(PosterGlyph.silhouette(new int[2],32,true));
-    }
-
     @Test public void onlyStaticFilesCanUsePaper() {
         int[] image=new int[80*45];Arrays.fill(image,0xffffffff);
         for(int i=15;i<35;i++)for(int j=30;j<60;j++)image[i*80+j]=0xffd61b55;

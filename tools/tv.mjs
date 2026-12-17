@@ -1,10 +1,26 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+import path from 'node:path';
+import library from './core/library.cjs';
 import { parseArgs } from 'node:util';
 import { deviceOptions, planTv, runAdb, withVerifiedPayload } from './send-library.mjs';
 
 const receiver = 'com.gathin.tvhome.WallpaperPairReceiver';
 const tokenPattern = /^[a-f0-9]{32}$/;
+function validIconId(id, remoteOnly = false) {
+  if (!remoteOnly && ['builtin', 'original'].includes(id)) return true;
+  const [base, name, ...more] = id.split(':');
+  return (base === 'local' && !remoteOnly || /^oss(?:@[0-9a-f]{64})?$/.test(base)) &&
+    !more.length && (name === undefined || library.validLibraryName(name));
+}
+
+function kitName(arg) {
+  const base = path.basename(path.resolve(arg)).replace(/\.(?:cooltv|coolicons)$/i, '');
+  if (library.validLibraryName(base)) return base;
+  const stem = base.replace(/[^A-Za-z0-9一-鿿 _-]/gu, ' ').replace(/^[ _-]+/u, '').trim().slice(0, 22);
+  return (stem || '导入') + '-' + createHash('sha256').update(base).digest('hex').slice(0, 8);
+}
+
 const sources = new Set(['local', 'oss', 'https']);
 const writes = new Set(['icons', 'open', 'push', 'refresh', 'oss', 'use', 'preset', 'subscribe', 'unsubscribe']);
 const commands = new Set(['devices', 'status', 'dock', 'list', 'result', ...writes]);
@@ -16,12 +32,12 @@ const help = `用法
   node tools/cooltv.mjs tv open --serial <序列号> [--apply]    在前台打开桌面
   node tools/cooltv.mjs tv status|dock|list --serial <序列号> [--json]
   node tools/cooltv.mjs tv icons [--app <应用包名>] --serial <序列号> [--json]
-  node tools/cooltv.mjs tv icons --source <auto|builtin|oss|local|original|mix> --serial <序列号> [--apply]
-  node tools/cooltv.mjs tv icons --app <应用包名> --source <follow|builtin|oss|local|original> --serial <序列号> [--apply]
-  node tools/cooltv.mjs tv push <图库目录、.cooltv 或 .coolicons> --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
-  node tools/cooltv.mjs tv subscribe <https://站点/目录/> --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
-  node tools/cooltv.mjs tv unsubscribe https --serial <序列号> [--apply]    保留缓存，OSS 不受影响
-  node tools/cooltv.mjs tv oss <icons|wallpapers> --mode <once|sync|pause> --serial <序列号> [--replace] [--apply]
+  node tools/cooltv.mjs tv icons --source <图标库 ID> --serial <序列号> [--apply]
+  node tools/cooltv.mjs tv push <图库目录、.cooltv 或 .coolicons> [--name <名称>] --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
+  node tools/cooltv.mjs tv subscribe <https://站点/目录/> [--source oss] --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
+  node tools/cooltv.mjs tv unsubscribe https [--scope <来源编号>] --serial <序列号> [--apply]    保留缓存，OSS 不受影响
+  node tools/cooltv.mjs tv oss <icons|wallpapers> --mode <once|sync|pause> --serial <序列号> [--library <图标库 ID>] [--replace] [--apply]
+  node tools/cooltv.mjs tv oss icons --mode update [--library <图标库 ID>] --serial <序列号> [--apply]
   node tools/cooltv.mjs tv refresh [--source https|oss] --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
   node tools/cooltv.mjs tv use <作品 ID> [--variant <版本 ID>] [--source local|oss|https] [--scope <来源编号>] --serial <序列号> [--apply]
   node tools/cooltv.mjs tv preset <1–5> --serial <序列号> [--apply]
@@ -51,7 +67,7 @@ export function subscriptionUrl(value) {
 
 function optionsFor(argv) {
   const definitions = { replace: { type: 'boolean' }, mode: { type: 'string' }, help: { type: 'boolean', short: 'h' }, apply: { type: 'boolean' }, json: { type: 'boolean' } };
-  for (const name of ['serial', 'adb', 'adb-server-port', 'package', 'app', 'timeout', 'token', 'variant', 'source', 'scope']) {
+  for (const name of ['serial', 'adb', 'adb-server-port', 'package', 'app', 'timeout', 'token', 'variant', 'source', 'scope', 'name', 'library']) {
     definitions[name] = { type: 'string' };
   }
   const { values, positionals, tokens } = parseArgs({ args: argv, options: definitions, allowPositionals: true, tokens: true });
@@ -71,10 +87,15 @@ function optionsFor(argv) {
   requireValue(command === 'oss' || values.mode === undefined, '--mode 仅用于 oss');
   requireValue(!values.replace || (command === 'oss' && arg === 'icons' && values.mode === 'once'),
     '--replace 仅在明确替换本地图标包时与 oss icons --mode once 一同使用');
-  requireValue(command === 'use' || (values.variant === undefined && values.scope === undefined), '--variant 和 --scope 仅用于 use');
+  requireValue(command === 'use' || values.variant === undefined, '--variant 仅用于 use');
+  requireValue(['use','unsubscribe'].includes(command) || values.scope === undefined, '--scope 仅用于 use 或 unsubscribe');
+  requireValue(values.name === undefined || command === 'push' && library.validLibraryName(values.name),
+    '请给 push 指定 1 到 32 个字的名称，可用中文、字母、数字、空格、下划线和短横线');
+  requireValue(values.library === undefined || command === 'oss' && arg === 'icons' &&
+    ['update','once'].includes(values.mode) && validIconId(values.library,true), '--library 请指定 OSS 图标库 ID，用于 update 或 once');
   requireValue(command === 'icons' || values.app === undefined, '--app 仅用于 icons');
   requireValue(command === 'use' || command === 'icons' || values.source === undefined ||
-    (command === 'refresh' && ['https','oss'].includes(values.source)), '--source 仅用于 icons、use 和 refresh');
+    (command === 'subscribe' && values.source === 'oss') || (command === 'refresh' && ['https','oss'].includes(values.source)), '--source 仅用于 icons、use、subscribe 和 refresh');
   requireValue(values.scope === undefined || /^[a-f0-9]{64}$/.test(values.scope), '来源编号无效');
   requireValue(values.token === undefined || ['push','refresh','subscribe','oss'].includes(command), '--token 仅用于恢复 push、oss、subscribe 或 refresh');
   requireValue(values.timeout === undefined || ['push', 'refresh', 'subscribe', 'oss', 'result'].includes(command), '--timeout 仅用于 push、oss、subscribe、refresh 或 result');
@@ -86,8 +107,8 @@ function optionsFor(argv) {
   if (command === 'icons') {
     const { app, source } = values;
     requireValue(app === undefined || (app.length <= 200 && /^[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+$/.test(app)), '应用包名无效');
-    const allowed = ['builtin','oss','local','original',...(app ? ['follow'] : ['auto','mix'])];
-    requireValue(source === undefined || allowed.includes(source), '请从这些图标来源中选择 ' + allowed.join(', '));
+    requireValue(!app || source === undefined, '每次只用一套图标库，--app 仅供查询');
+    requireValue(source === undefined || validIconId(source), '请从 tv icons 复制图标库 ID');
     requireValue(!values.apply || source !== undefined, '查询图标时无需 --apply');
     request = { op: source ? 'setIcons' : 'icons', app, source };
   } else if (command === 'use') {
@@ -101,14 +122,19 @@ function optionsFor(argv) {
     request = { op: 'use', id: arg, variant: values.variant, source: values.source };
     if (values.scope) request.scope = values.scope;
   } else if (command === 'oss') {
-    requireValue(['icons','wallpapers'].includes(arg) && ['once','sync','pause'].includes(values.mode),
-      '用法为 tv oss icons|wallpapers --mode once|sync|pause');
+    requireValue((arg === 'icons' && values.mode === 'update') || ['icons','wallpapers'].includes(arg) && ['once','sync','pause'].includes(values.mode),
+      '图标库可用 update，图标库与壁纸均可用 once、sync 或 pause');
     request = { op: 'oss', source: arg + '-' + (values.replace ? 'replace' : values.mode) };
+    if (values.library) request.library = values.library;
+  } else if (command === 'push') {
+    request = { op: 'import', name: values.name ?? kitName(arg) };
   } else if (command === 'subscribe') {
     request = { op: 'subscribe', url: subscriptionUrl(arg) };
+    if (values.source) request.source = values.source;
   } else if (command === 'unsubscribe') {
     requireValue(arg === 'https', '仅可用 unsubscribe https 停止 HTTPS 订阅');
     request = { op: 'unsubscribe', source: 'https' };
+    if (values.scope) request.scope = values.scope;
   } else if (command === 'refresh') {
     request = { op: 'refresh' };
     if (values.source) request.source = values.source;
@@ -116,7 +142,7 @@ function optionsFor(argv) {
     requireValue(/^[1-5]$/.test(arg), '预设编号须为 1 至 5');
     request = { op: 'preset', number: Number(arg) };
   }
-  return { ...deviceOptions(values, command === 'devices'), command, arg, request, token,
+  return { ...deviceOptions(values, command === 'devices'), command, arg, request, token, explicitName: values.name !== undefined,
     apply: Boolean(values.apply), json: Boolean(values.json), timeout: Number(timeout) };
 }
 
@@ -398,7 +424,9 @@ function display(options, data) {
         '，图标 ' + (data.ossIcons ? (data.iconsFailed ? '待重试' : '持续同步') : '已暂停'));
       console.log(data.scheduled ? '后台检查间隔 ' + data.intervalMinutes + ' 分钟' : '无后台任务');
     }
-    if (data.https) console.log('HTTPS 订阅 ' + JSON.stringify(data.httpsHost));
+    if (data.httpsFeeds) for (const feed of data.httpsFeeds)
+      console.log((feed.oss ? '公开 OSS ' : 'HTTPS 订阅 ') + JSON.stringify(feed.host) + '  ' + feed.scope);
+    else if (data.https) console.log('HTTPS 订阅 ' + JSON.stringify(data.httpsHost));
     if (data.localIcons !== undefined) console.log('本地图标 ' + data.localIcons + ' 枚');
     if (data.active) console.log('当前选择 ' + JSON.stringify(data.active));
     for (const preset of data.presets ?? []) console.log('预设 ' + preset.number + '  ' + JSON.stringify(preset.name) + '  ' + preset.count + ' 项');
@@ -462,7 +490,11 @@ export async function runTv(argv, { adb = runAdb, delay = sleep } = {}) {
       if (command === 'refresh' && !options.token) requireValue(connected, '电视尚未完成 OSS 配对或没有所选 HTTPS 订阅');
       if (command === 'oss' && !options.token) {
         requireValue(deviceState.paired, '请先用 PairTv 配对 OSS 仓库');
-        requireValue(job.source !== 'icons-once' || !deviceState.localIcons, '已有本地图标包，确认替换后加 --replace');
+        requireValue(job.source !== 'icons-once' || deviceState.iconLibraries || !deviceState.localIcons, '已有本地图标包，确认替换后加 --replace');
+      }
+      if (job.name && !deviceState.iconLibraries) {
+        requireValue(!options.explicitName, '命名导入需要 CoolTV 1.7 或更高版本');
+        delete job.name;
       }
       if (plan?.single) requireValue(deviceState.packages, '请先升级到 CoolTV 1.2 再发送资源包');
       if (deviceState.busy && deviceState.last?.token && deviceState.last.token !== options.token &&

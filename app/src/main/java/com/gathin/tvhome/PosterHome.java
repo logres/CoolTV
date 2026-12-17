@@ -26,7 +26,6 @@ final class PosterHome extends FrameLayout {
     private final int[] appIndex = new int[5];
     private final String[] appKeys = new String[5], names = new String[5], packages = new String[5];
     private final boolean[] allApps = new boolean[5];
-    private final boolean[] pinned = new boolean[5];
     private final PosterIcon[] icons = new PosterIcon[5];
     private CloudIconSubscription.Snapshot iconSnapshot;
     private final SharedPreferences choices, returnFocus;
@@ -108,8 +107,8 @@ final class PosterHome extends FrameLayout {
             names[n] = BuiltinAppIcons.friendlyName(packages[n], label);
             prepareIcon(n);
             if (keep != null && keep.equals(appKeys[n])) old = n;
-            pinned[n] = !allApps[n] && pins.contains(pkg);
-            targets[n].setContentDescription(names[n]+(pinned[n] ? "，已固定" : ""));
+            boolean pinned = !allApps[n] && pins.contains(pkg);
+            targets[n].setContentDescription(names[n]+(pinned ? "，已固定" : ""));
         }
         selected = Math.max(0, Math.min(count - 1, old));
         if (focused < GALLERY) focused = count == 0 ? GALLERY : selected;
@@ -393,7 +392,6 @@ final class PosterHome extends FrameLayout {
             float cx = x + (row && !showName ? 49 : active ? (row ? 68 : 60) : 50);
             float iconSize = row ? 47 : 43;
             pen.app(c, allApps[i], names[i], icons[i], cx, y+h/2, iconSize, ink);
-            if (pinned[i]) pen.icon(c,"pin",cx+28,y+h/2-24,23,ink);
             if (showName) pen.text(c, names[i], cx+44, y+h/2, row ? 34 : 37,
                     ink, active ? 2 : 1, x+width-cx-57, false, !active && shadow);
         }

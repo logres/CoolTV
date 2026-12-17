@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Canvas;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -50,7 +49,6 @@ public final class AllAppsActivity extends Activity {
     };
     private CloudIconSubscription.Snapshot iconSnapshot;
     private WallpaperSheet actions;
-    private PosterPaint pen;
     private GridLayout grid;
     private TextView empty, mostHeading, recentHeading;
     private int shelfSplit;
@@ -61,7 +59,6 @@ public final class AllAppsActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(10, 12, 17));
         getWindow().setNavigationBarColor(Color.rgb(10, 12, 17));
-        pen = new PosterPaint(this);
         buildUi();
     }
 
@@ -304,17 +301,7 @@ public final class AllAppsActivity extends Activity {
     }
 
     private View createCard(AppEntry app, boolean pinned) {
-        LinearLayout card = new LinearLayout(this) {
-            @Override protected void dispatchDraw(Canvas canvas) {
-                super.dispatchDraw(canvas);
-                if (!pinned) return;
-                canvas.save();
-                float scale=getWidth()/250f;
-                canvas.scale(scale,scale);
-                pen.icon(canvas,"pin",209,37,36,isFocused() ? PosterStyle.INK : Color.WHITE);
-                canvas.restore();
-            }
-        };
+        LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         card.setPadding(px(14),px(12),px(11),px(5));

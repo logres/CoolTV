@@ -37,6 +37,15 @@ public final class PairTvTest {
             return "PAIRED";
         },env->new PairTv.Credentials(ID.toCharArray(),SECRET.toCharArray()));
         require("PAIRED".equals(linked),"Manual pairing did not complete");
+        PairTv.Options more=PairTv.Options.parse(new String[] {
+                "add","--serial",SERIAL,"--bucket",BUCKET,"--region",REGION
+        });
+        String appended=PairTv.execute(more,(config,command,envelope)->{
+            if ("prepare-add".equals(command)) return publicKey;
+            require("add".equals(command) && envelope!=null,"Additional pairing needs a separate encrypted request");
+            return "PAIRED";
+        },env->new PairTv.Credentials(ID.toCharArray(),SECRET.toCharArray()));
+        require("PAIRED".equals(appended),"Additional pairing did not complete");
         rejectsUnsafeInputs(options, publicKey);
         checksBroadcastReplies();
         managesStatusAndRefresh();

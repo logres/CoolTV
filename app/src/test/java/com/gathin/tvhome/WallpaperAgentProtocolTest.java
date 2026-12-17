@@ -62,6 +62,8 @@ public class WallpaperAgentProtocolTest {
 
     @Test public void iconChoicesSeparateWholeSetsFromIndividualApps() throws Exception {
         assertEquals("builtin",request("{\"op\":\"setIcons\",\"source\":\"builtin\"}").source);
+        assertEquals("oss:墨线",request("{\"op\":\"setIcons\",\"source\":\"oss:墨线\"}").source);
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request("{\"op\":\"setIcons\",\"source\":\"builtin\",\"app\":\"com.example.tv\"}"));
         assertEquals("com.example.tv",request("{\"op\":\"icons\",\"app\":\"com.example.tv\"}").id);
         assertThrows(WallpaperAgentProtocol.Invalid.class,()->request("{\"op\":\"setIcons\",\"source\":\"follow\"}"));
         assertThrows(WallpaperAgentProtocol.Invalid.class,()->request("{\"op\":\"setIcons\",\"source\":\"mix\",\"app\":\"com.example.tv\"}"));

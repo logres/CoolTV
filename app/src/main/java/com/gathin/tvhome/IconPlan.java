@@ -1,86 +1,24 @@
 package com.gathin.tvhome;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
-
-/** Source choices are relative to a package. They never pin an old copy of the vector. */
+/** One library per device. Imports and refreshes never implicitly select the first available pack. */
 final class IconPlan {
-    static final String AUTO="auto", BUILTIN="builtin", OSS="oss", LOCAL="local",
-            ORIGINAL="original", MIX="mix", FOLLOW="follow";
-    static final IconPlan DEFAULT=new IconPlan(ORIGINAL,ORIGINAL,Collections.emptyMap());
-    final String mode, base;
-    final Map<String,String> picks;
+    static final String BUILTIN="builtin", OSS="oss", LOCAL="local", ORIGINAL="original";
+    static final IconPlan DEFAULT=new IconPlan(ORIGINAL);
+    final String mode;
 
-    IconPlan(String mode, String base, Map<String,String> picks) {
-        this.base=whole(base) ? base : ORIGINAL;
-        this.mode=whole(mode) || MIX.equals(mode) && !picks.isEmpty() ? mode : ORIGINAL;
-        this.picks=Collections.unmodifiableMap(new LinkedHashMap<>(picks));
+    private IconPlan(String mode) { this.mode=mode; }
+
+    static boolean whole(String id) {
+        return ORIGINAL.equals(id) || BUILTIN.equals(id) || IconLibrary.local(id) || IconLibrary.remote(id);
     }
 
-    static boolean explicit(String name) {
-        return LOCAL.equals(name) || OSS.equals(name) || BUILTIN.equals(name) || ORIGINAL.equals(name);
+    static IconPlan read(String stored,String legacyBase) {
+        String primary="mix".equals(stored)?legacyBase:stored;
+        return whole(primary) ? new IconPlan(primary) : DEFAULT;
     }
 
-    static boolean whole(String name) { return AUTO.equals(name) || explicit(name); }
-
-    static String label(String name) {
-        switch (name) {
-            case AUTO: return "自动搭配";
-            case BUILTIN: return "内置";
-            case OSS: return "OSS 订阅";
-            case LOCAL: return "本地导入";
-            case ORIGINAL: return "应用原图";
-            case MIX: return "我的搭配";
-            default: return "跟随整套";
-        }
-    }
-
-    static IconPlan read(String mode,String base,Set<String> saved) {
-        Map<String,String> choices=new LinkedHashMap<>();
-        for (String entry:saved) {
-            int i=entry.indexOf('=');
-            if (i>0 && explicit(entry.substring(i+1))) choices.put(entry.substring(0,i),entry.substring(i+1));
-        }
-        return new IconPlan(mode,base,choices);
-    }
-
-    Set<String> entries() {
-        Set<String> out=new LinkedHashSet<>();
-        for (Map.Entry<String,String> item:picks.entrySet()) out.add(item.getKey()+"="+item.getValue());
-        return out;
-    }
-
-    IconPlan select(String next) {
-        if (!whole(next) && !(MIX.equals(next) && !picks.isEmpty())) throw new IllegalArgumentException();
-        return new IconPlan(next,base,picks);
-    }
-
-    String foundation() { return MIX.equals(mode) ? base : mode; }
-    String chosen(String pkg) { return MIX.equals(mode) ? picks.getOrDefault(pkg,FOLLOW) : FOLLOW; }
-
-    IconPlan pick(String pkg,String value) {
-        if (!explicit(value) && !FOLLOW.equals(value)) throw new IllegalArgumentException();
-        if (FOLLOW.equals(value) && !MIX.equals(mode)) return this;
-        Map<String,String> next=new LinkedHashMap<>(picks);
-        if (FOLLOW.equals(value)) next.remove(pkg); else next.put(pkg,value);
-        return new IconPlan(next.isEmpty() ? foundation() : MIX,foundation(),next);
-    }
-
-    /** A missing explicitly selected pack falls back to the application's own artwork.
-     * A missing individual override temporarily follows the base without erasing the choice. */
-    String resolve(String pkg,boolean local,boolean oss,boolean builtin) {
-        String pick=chosen(pkg);
-        if (available(pick,local,oss,builtin)) return pick;
-        String main=foundation();
-        if (AUTO.equals(main)) return local ? LOCAL : oss ? OSS : builtin ? BUILTIN : AUTO;
-        return available(main,local,oss,builtin) ? main : ORIGINAL;
-    }
-
-    private static boolean available(String name,boolean local,boolean oss,boolean builtin) {
-        return ORIGINAL.equals(name) || LOCAL.equals(name) && local || OSS.equals(name) && oss
-                || BUILTIN.equals(name) && builtin;
+    String resolve(boolean inPrimary,boolean builtin) {
+        if (BUILTIN.equals(mode)) return builtin?BUILTIN:ORIGINAL;
+        return inPrimary ? mode : ORIGINAL;
     }
 }

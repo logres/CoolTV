@@ -6,9 +6,9 @@ CoolTV 可以作为普通应用启动。先确认方向键、确定、返回和�
 
 [AppAdapter](../app/src/main/java/com/gathin/tvhome/AppAdapter.java) 向 Android 查询可启动的应用，读取显示名并按设备设置排列。[PosterHome](../app/src/main/java/com/gathin/tvhome/PosterHome.java) 把这些应用放入桌面。应用图标可以用[单色图标清单](formats.md)替换。应用本身需要另外安装，第三方的内容与账号服务由相应应用提供。
 
-桌面和应用列表通过 [PosterIcon](../app/src/main/java/com/gathin/tvhome/PosterIcon.java) 读取来源。默认保留应用原图，缺失时用[内置图形](../app/src/main/java/com/gathin/tvhome/BuiltinAppIcons.java) 兜底。只有主动选「自动搭配」才优先使用本地包、OSS 订阅和内置图形。首页「图标」可以[选用整套或单个图标](sharing.md)，也可以在应用上长按确定进入「更换图标」。
+桌面和应用列表通过 [PosterIcon](../app/src/main/java/com/gathin/tvhome/PosterIcon.java) 读取来源。默认保留应用原图，缺失时用[内置图形](../app/src/main/java/com/gathin/tvhome/BuiltinAppIcons.java) 兜底。从首页「图标」[预览和切换主用库](sharing.md)。没有匹配的应用沿用原图。
 
-在桌面或「全部应用」长按确定，可固定、取消固定或查看应用信息。固定两项后可以调整位置，固定四项后再添加会让你选择替换对象。剩余位置按最近使用、旧手排和配置补位。取消固定后，最近用过的应用仍可能留在桌面，图钉会消失。
+在桌面或「全部应用」长按确定，可固定、取消固定或查看应用信息。固定两项后可以调整位置，固定四项后再添加会让你选择替换对象。剩余位置按最近使用、旧手排和配置补位。取消固定后，最近用过的应用仍可能留在桌面。
 
 「常用」排在「全部」上方，有记录时默认打开。上排「使用最多」取最近 64 次从 CoolTV 启动的应用，至少两次才上榜，同次数时最近打开的靠前。下排「最近打开」按时间倒序补充，打开一次就能出现。每排最多五个，两排不重复。没有重复使用时只显示最近一排，全新安装先打开「全部」。旧版的最近使用记录可直接沿用，未记录的次数不做推算。
 

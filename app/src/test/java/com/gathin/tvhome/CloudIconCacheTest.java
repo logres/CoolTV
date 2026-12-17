@@ -21,11 +21,15 @@ public final class CloudIconCacheTest {
 
     @Test public void completeListingsDistinguishRemovalFromMalformedUpdates() throws Exception {
         WallpaperFeed.Item icons=new WallpaperFeed.Item(OssWallpaperSource.ICONS_KEY,"\"v2\"",99);
-        assertEquals(icons,CloudIconSubscription.listed(java.util.Collections.singletonList(icons)));
-        assertEquals(null,CloudIconSubscription.listed(java.util.Collections.emptyList()));
-        assertThrows(IOException.class,()->CloudIconSubscription.listed(java.util.Arrays.asList(icons,icons)));
-        assertThrows(IOException.class,()->CloudIconSubscription.listed(java.util.Collections.singletonList(
-                new WallpaperFeed.Item(OssWallpaperSource.ICONS_KEY,"bad",0))));
+        WallpaperFeed.Item other=new WallpaperFeed.Item("tv/live/icons/墨线.coolicons","\"v3\"",50);
+        java.util.List<WallpaperFeed.Item> both=java.util.Arrays.asList(icons,other);
+        assertEquals(icons,IconLibrary.catalogs(both,null).get("oss"));
+        assertEquals(2,IconLibrary.catalogs(both,null).size());
+        assertEquals(java.util.Collections.singletonMap("oss:墨线",other),IconLibrary.catalogs(both,"oss:墨线"));
+        assertTrue(IconLibrary.catalogs(java.util.Collections.emptyList(),null).isEmpty());
+        assertThrows(IOException.class,()->IconLibrary.catalogs(java.util.Arrays.asList(icons,icons),null));
+        assertFalse(CloudIconCache.validObject("bad",0));
+        assertEquals(null,IconLibrary.fromKey("tv/live/icons/../other.coolicons"));
     }
 
     @Test public void atomicallyReplacesPayloadAndRevisionTogether() throws Exception {

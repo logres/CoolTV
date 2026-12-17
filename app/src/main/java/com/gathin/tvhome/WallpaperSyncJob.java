@@ -19,7 +19,7 @@ public final class WallpaperSyncJob extends JobService {
     private JobParameters agent,periodic;
 
     static boolean wanted(Context context) {
-        return WallpaperPairReceiver.paired(context) && (WallpaperSubscription.prefs(context).getBoolean("auto",true)
+        return WallpaperPairReceiver.paired(context) && (OssRepositories.automatic(context)
                     || CloudIconSubscription.useOss(context))
                 || HttpsSubscription.enabled(context) && HttpsSubscription.automatic(context);
     }
@@ -51,10 +51,14 @@ public final class WallpaperSyncJob extends JobService {
         } catch (RuntimeException unavailable) { return false; }
     }
 
-    static boolean schedule(Context context) {
+    static boolean schedule(Context context) { return schedule(context,false); }
+
+    static boolean schedule(Context context,boolean pairing) {
+        PersistableBundle extras=new PersistableBundle();
+        extras.putBoolean("pairing",pairing);
         JobScheduler jobs = context.getSystemService(JobScheduler.class);
         return jobs != null && jobs.schedule(new JobInfo.Builder(CHECK, new ComponentName(context, WallpaperSyncJob.class))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build()) == JobScheduler.RESULT_SUCCESS;
+                .setExtras(extras).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build()) == JobScheduler.RESULT_SUCCESS;
     }
 
     static boolean scheduleAgent(Context context,String token,String argument) {
@@ -103,7 +107,7 @@ public final class WallpaperSyncJob extends JobService {
             return true;
         }
         current = params;
-        WallpaperSubscription.request(this, true, () -> {
+        WallpaperSubscription.request(this,!params.getExtras().getBoolean("pairing",false),()->{
             if (current == params) {
                 current = null;
                 jobFinished(params, false);

@@ -19,7 +19,6 @@ import android.widget.LinearLayout;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadPoolExecutor;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -43,8 +42,10 @@ final class UnifiedWallpaperLibrary {
     private CardAdapter adapter;
     private TextView title, status;
     private String cloudFilter, collection="", focusedKey;
-    private int scrollY, scrollPosition, generation, focusRequest, cloudCount;
-    private long cloudBytes;
+    private int scrollY, scrollPosition, generation, focusRequest;
+    private GallerySources manager;
+    private String sourceKey,sourceName="全部",savedKey,savedFilter,savedCollection;
+    private int sourceCategory=-1,savedY,savedPosition;
     private boolean showing, removedOnly;
     private String previousKey;
     private int previousPosition, previousY, afterChange=-1;
@@ -82,11 +83,13 @@ final class UnifiedWallpaperLibrary {
         if(!showing) return;
         showing=false;
         ++generation; ++focusRequest;
+        if (manager!=null) { manager.close(); manager=null; }
         if (preview!=null) { preview.dismiss(); preview=null; }
         grid.setAdapter(null);
     }
     void close() { hide(); thumbs.shutdownNow(); }
-    void refresh() { if (isShowing()) { remember(); render(); } }
+    void refresh() { if (isShowing()) { remember(); render(); refreshSources(); } }
+    void refreshSources() { if (manager!=null) manager.refresh(); }
 
     void openSubscription() {
         if (showing) { refresh(); return; }
@@ -135,7 +138,7 @@ final class UnifiedWallpaperLibrary {
         root.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
         activity.setContentView(root);
         render();
-        checkCloud(false);
+        checkCloud();
     }
 
     private void remember() {
@@ -143,6 +146,7 @@ final class UnifiedWallpaperLibrary {
         scrollPosition=Math.max(0,layout.findFirstVisibleItemPosition());
         View first=layout.findViewByPosition(scrollPosition);
         scrollY=first==null?0:first.getTop()-grid.getPaddingTop();
+        if (sourceKey!=null) return;
         prefs().edit().putInt("unified_scroll_cloud_all",scrollY)
                 .putInt("unified_position_cloud_all",scrollPosition)
                 .putString("unified_card_cloud_all",focusedKey).apply();
@@ -176,12 +180,12 @@ final class UnifiedWallpaperLibrary {
         grid.setPadding(inset,dp(7),inset,dp(7));
         ++generation; ++focusRequest;
         visibleEntries.clear();
-        cloudCount=0; cloudBytes=0;
         File folder=WallpaperSubscription.directory(activity);
         java.util.Set<String> hidden=LocalWallpapers.removed(activity);
         List<WallpaperWorks.Work> works=WallpaperSubscription.visibleWorks(activity,hidden,removedOnly);
         if (removedOnly && works.isEmpty()) { showRemoved(false); return; }
         if (folder!=null) for (WallpaperWorks.Work work:works) {
+            if (!removedOnly && sourceKey!=null && !sourceKey.equals(GallerySources.key(work.selected))) continue;
             WallpaperFeed.Item item=removedOnly?work.selected:work.matching(cloudFilter);
             if(!removedOnly && anchor!=null && work.id.equals(anchor.workId()) && "all".equals(cloudFilter)) {
                 for(WallpaperFeed.Item version:work.variants) if(anchor.same(version)) { item=version; break; }
@@ -190,8 +194,6 @@ final class UnifiedWallpaperLibrary {
             try {
                 File file=item.local(folder);
                 visibleEntries.add(new Entry(work,item,file));
-                cloudCount+=work.variants.size();
-                for (WallpaperFeed.Item variant:work.variants) cloudBytes+=variant.size;
             } catch (Exception ignored) { }
         }
         Button filter=rail.findViewWithTag("rail-filter");
@@ -204,9 +206,9 @@ final class UnifiedWallpaperLibrary {
         if (afterChange>=0 && !visibleEntries.isEmpty())
             focusedKey=visibleEntries.get(Math.min(afterChange,visibleEntries.size()-1)).key;
         afterChange=-1;
-        boolean scoped=!collection.isEmpty() || cloudIndex()!=0;
+        boolean scoped=sourceKey!=null || !collection.isEmpty() || cloudIndex()!=0;
         filter.setSelected(scoped);
-        filter.setText(cloudIndex()==0 ? "筛选" : WallpaperMenus.MEDIA[cloudIndex()]);
+        filter.setText(cloudIndex()==0 ? scoped?"已筛选":"筛选" : WallpaperMenus.MEDIA[cloudIndex()]);
         title.setText(visibleEntries.isEmpty()?scoped?"没有匹配的壁纸":"暂无壁纸":"");
         updateCloudSummary();
         adapter.notifyDataSetChanged();
@@ -248,10 +250,10 @@ final class UnifiedWallpaperLibrary {
     }
     private void setCloudFilter(String value) {
         cloudFilter = value;
-        WallpaperSubscription.prefs(activity).edit().putString("cloudFilter", value).apply();
+        if(sourceKey==null) WallpaperSubscription.prefs(activity).edit().putString("cloudFilter", value).apply();
 
     }
-    private static String formatBytes(long n) {
+    static String formatBytes(long n) {
         if (n >= 1073741824L) return String.format(java.util.Locale.ROOT,"%.2f GiB",n / 1073741824d);
         if (n >= 1048576L) return String.format(java.util.Locale.ROOT,"%.1f MiB",n / 1048576d);
         return Math.round(n / 1024d) + " KiB";
@@ -261,6 +263,7 @@ final class UnifiedWallpaperLibrary {
         List<String> options = new ArrayList<>();
         options.add("全部作品集");
         for (WallpaperWorks.Work work : WallpaperSubscription.works(activity)) {
+            if (sourceKey!=null && !sourceKey.equals(GallerySources.key(work.selected))) continue;
             String group = work.selected.collection;
             if (!group.isEmpty() && !options.contains(group)) options.add(group);
         }
@@ -285,14 +288,13 @@ final class UnifiedWallpaperLibrary {
         status.setContentDescription(collection.isEmpty()?position:collection+"，"+position);
     }
 
-    private void checkCloud(boolean manual) {
+    private void checkCloud() {
         if (!WallpaperSubscription.connected(activity)) return;
         String index = WallpaperSubscription.prefs(activity).getString("index","[]");
         Runnable changed = () -> {
             if (!isShowing()) return;
-            if (manual) toast(WallpaperSubscription.status(activity));
             // A no-change sync must not clear twelve visible covers or steal focus from the current tab.
-            if (!manual && index.equals(WallpaperSubscription.prefs(activity).getString("index","[]"))) {
+            if (index.equals(WallpaperSubscription.prefs(activity).getString("index","[]"))) {
                 updateCloudSummary();
                 return;
             }
@@ -303,74 +305,71 @@ final class UnifiedWallpaperLibrary {
                 onRail.requestFocus();
             }
         };
-        if (manual) WallpaperSubscription.request(activity,true,changed);
-        else WallpaperSubscription.requestAll(activity,false,ok -> changed.run());
+        WallpaperSubscription.requestAll(activity,false,ok -> changed.run());
         if (WallpaperSubscription.busy()) updateCloudSummary();
     }
 
-    void sources() {
-        WallpaperSheet sheet=new WallpaperSheet(activity,null);
-        WallpaperMenu menu=WallpaperMenus.sources(WallpaperPairReceiver.paired(activity),HttpsSubscription.enabled(activity));
-        if(cloudCount>0) menu.caption(visibleEntries.size()+" 件     "+cloudCount+" 版     "+formatBytes(cloudBytes));
-        sheet.page(menu,null,which -> {
-            if(which==0) {
-                sheet.push(WallpaperMenus.imports(),option -> {
-                    sheet.dismiss();
-                    activity.chooseLocal(option);
-                });
-            } else if(which==1) {
-                new HttpsMenu(activity,sheet,()->{ if(isShowing()) refresh(); }).open();
-            } else if(WallpaperPairReceiver.paired(activity)) {
-                cloudOptions(sheet,true);
-            } else {
-                TvStyle.dialog(activity).setTitle("连接私有 OSS")
-                        .setMessage("在电脑上运行 PairTv，用电视专属的只读账户配对。")
-                        .setPositiveButton(android.R.string.ok,null).show();
-            }
-        });
-        sheet.show();
+    void sources() { sources(-1,null); }
+
+    private void sources(int category,String preferred) {
+        if (manager!=null && manager.showing()) return;
+        manager=new GallerySources(activity,this);
+        manager.open(category,preferred);
     }
 
-    void sound() {
-        WallpaperSheet.open(activity,WallpaperMenus.sound(WallpaperSound.read(prefs())),
-                selected -> WallpaperSound.values()[selected].save(prefs()));
+    void viewSource(GallerySources.Group group,int category) {
+        if (removedOnly) showRemoved(false);
+        if (group==null) {
+            sourceCategory=-1;
+            if (!backFromSource()) restoreFocus();
+            return;
+        }
+        if (sourceKey==null) {
+            remember();
+            savedKey=focusedKey; savedY=scrollY; savedPosition=scrollPosition;
+            savedFilter=cloudFilter; savedCollection=collection;
+        }
+        sourceCategory=category;
+        sourceKey=group.id; sourceName=group.title;
+        if (category>=0) { cloudFilter="all"; collection=""; }
+        focusedKey=null; scrollY=scrollPosition=0; afterChange=-1;
+        render();
+    }
+
+    boolean backFromSource() {
+        if (sourceKey==null || preview!=null || !isShowing()) return false;
+        int category=sourceCategory;
+        String key=sourceKey;
+        sourceKey=null; sourceName="全部"; sourceCategory=-1;
+        focusedKey=savedKey; scrollY=savedY; scrollPosition=savedPosition;
+        cloudFilter=savedFilter; collection=savedCollection; afterChange=-1;
+        render();
+        if (category>=0) sources(category,key);
+        return true;
+    }
+
+    private void pickSource(WallpaperSheet sheet) {
+        List<GallerySources.Group> items=new ArrayList<>();
+        List<String> titles=new ArrayList<>();
+        titles.add("全部来源");
+        int selected=0;
+        for (GallerySources.Group group:GallerySources.groups(activity)) if (group.count>0) {
+            items.add(group);
+            titles.add(group.title+"    "+group.count+" 件");
+            if (group.id.equals(sourceKey)) selected=items.size();
+        }
+        sheet.push(WallpaperMenus.choose("来源","folder",titles.toArray(new String[0]),selected),which->{
+            sheet.leave();
+            viewSource(which==0?null:items.get(which-1),-1);
+        });
     }
 
     void importing(boolean running) {
         Button add=rail.findViewWithTag("rail-sources");
         add.setText(running?"导入中":"来源");
         if (running || !isShowing()) return;
-        cloudFilter="all"; collection=""; removedOnly=false; anchor=null;
+        cloudFilter="all"; collection=""; removedOnly=false; anchor=null; sourceKey=null; sourceName="全部"; sourceCategory=-1;
         render();
-    }
-
-    private void cloudOptions(WallpaperSheet sheet,boolean enter) {
-        android.content.SharedPreferences options=WallpaperSubscription.prefs(activity);
-        boolean enabled=options.getBoolean("auto",true);
-        String status=WallpaperSubscription.status(activity).replaceFirst("^.*?(\\d\\d:\\d\\d)$","$1");
-        WallpaperMenu menu=WallpaperMenus.repository(enabled,status);
-        java.util.function.IntConsumer action=which -> {
-            if(which==0) {
-                sheet.leave();
-                toast(enabled?"正在同步 OSS":"正在导入 OSS 壁纸");
-                checkCloud(true);
-            }
-            else if(which==1) {
-                options.edit().putBoolean("auto",!enabled).apply();
-                WallpaperSyncJob.reconcile(activity);
-                if(!enabled) checkCloud(true);
-                cloudOptions(sheet,false);
-            } else {
-                TvStyle.dialog(activity).setTitle("解除这台电视的配对？")
-                        .setMessage("保留已下载的壁纸，删除本机读取凭据。请到阿里云 RAM 停用原密钥。")
-                        .setNegativeButton("取消",null).setPositiveButton("解除配对",(dialog,w)->{
-                            if(!WallpaperPairReceiver.forget(activity)) toast("刷新中或密钥暂不可用，请稍后再试");
-                            sheet.leave(); refresh();
-                        }).show();
-            }
-        };
-        if(enter) sheet.push(menu,action);
-        else sheet.replacePage(menu,action);
     }
 
     private final class CardHolder extends RecyclerView.ViewHolder {
@@ -409,7 +408,7 @@ final class UnifiedWallpaperLibrary {
                 if (key==KeyEvent.KEYCODE_DPAD_UP && index<4) {
                     if (down) {
                         remember(); ++focusRequest;
-                        rail.findViewWithTag(index<3 ? (removedOnly?"rail-removed":"rail-filter") : "rail-sound").requestFocus();
+                        rail.findViewWithTag(index<2 ? "rail-sources" : (removedOnly?"rail-removed":"rail-filter")).requestFocus();
                     }
                     return true;
                 }
@@ -476,8 +475,7 @@ final class UnifiedWallpaperLibrary {
             holder.token = new Object(); holder.card.setTag(entry.key);
             RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(cardWidth(), cardHeight());
             lp.setMargins(dp(4), dp(4), dp(4), dp(4)); holder.card.setLayoutParams(lp);
-            WallpaperFeed.Item spec = entry.spec;
-            holder.flags.bind(false,entry.video,spec.audio,entry.work.variants.size());
+            holder.flags.bind(false,entry.video,false,entry.work.variants.size());
             holder.updateLabel(); loadThumb(entry, holder, generation);
         }
         @Override public void onViewRecycled(CardHolder holder) { holder.clear(); }
@@ -539,8 +537,9 @@ final class UnifiedWallpaperLibrary {
     void showFilters() {
         int current=cloudIndex();
         WallpaperSheet sheet=new WallpaperSheet(activity,null);
-        sheet.page(WallpaperMenus.filter(current,collection),null,which -> {
+        sheet.page(WallpaperMenus.filter(current,collection,sourceName),null,which -> {
             if (which==4) { pickCollection(sheet); return; }
+            if (which==5) { pickSource(sheet); return; }
             sheet.leave();
             if(which==current) { restoreFocus(); return; }
             setCloudFilter(CLOUD_TYPES[which]);
@@ -549,7 +548,6 @@ final class UnifiedWallpaperLibrary {
         sheet.show();
     }
     private android.content.SharedPreferences prefs() { return activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
-    private void toast(String value) { Toast.makeText(activity, value, Toast.LENGTH_SHORT).show(); }
     private int dp(int value) { return Math.round(value * activity.getResources().getDisplayMetrics().density); }
     private TextView text(String value, int size) { TextView t = new TextView(activity); t.setText(value); t.setTextSize(size); t.setTextColor(TEXT); t.setGravity(Gravity.CENTER_VERTICAL); return t; }
     private StateListDrawable focusBackground() {

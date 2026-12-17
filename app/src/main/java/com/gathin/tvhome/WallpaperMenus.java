@@ -9,18 +9,6 @@ import static com.gathin.tvhome.WallpaperMenu.*;
 final class WallpaperMenus {
     private WallpaperMenus() {}
 
-    static WallpaperMenu sources(boolean paired,boolean web) {
-        return new WallpaperMenu("外部资源",0,-1,Arrays.asList(
-                link("folder","本地导入"),link("network","HTTPS 订阅",web?"已订阅":"添加"),
-                link("folder","OSS 仓库",paired?"已连接":"未连接")));
-    }
-
-    static WallpaperMenu repository(boolean automatic,String status) {
-        return new WallpaperMenu("OSS 仓库",0,2,Arrays.asList(
-                new Row(automatic?"refresh":"input",automatic?"立即同步":"导入一次",status),toggle("cycle","持续同步",automatic),
-                new Row("remove","解除配对")));
-    }
-
     static WallpaperMenu imports() {
         return new WallpaperMenu("本地导入",0,3,Arrays.asList(
                 link("gallery","图片和视频"),link("stack","壁纸包"),link("folder","图库文件夹"),
@@ -29,11 +17,12 @@ final class WallpaperMenus {
 
     static final String[] MEDIA={"全部类型","静态图","视频","带音轨"};
 
-    static WallpaperMenu filter(int type,String group) {
+    static WallpaperMenu filter(int type,String group,String source) {
         List<Row> rows=new ArrayList<>();
         String[] icons={"stack","gallery","play","sound"};
         for (int i=0;i<MEDIA.length;i++) rows.add(choice(icons[i],MEDIA[i],type==i));
         rows.add(link("folder","作品集",group.isEmpty()?"全部":group));
+        rows.add(link("network","来源",source));
         return new WallpaperMenu("筛选",type,4,rows);
     }
 

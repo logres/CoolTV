@@ -20,6 +20,7 @@
       "Resource": [
         "acs:oss:*:*:your-private-wallpaper-bucket/tv/live/_catalog.v1.json",
         "acs:oss:*:*:your-private-wallpaper-bucket/tv/live/_icons.v1.json",
+        "acs:oss:*:*:your-private-wallpaper-bucket/tv/live/icons/*.coolicons",
         "acs:oss:*:*:your-private-wallpaper-bucket/tv/live/works/*"
       ]
     }

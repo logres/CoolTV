@@ -49,6 +49,7 @@ public final class PairTv {
     private static final String USAGE = """
             CoolTV OSS pairing (JDK 17+)
               java tools/PairTv.java pair --serial SERIAL --bucket BUCKET --region REGION [options]
+              java tools/PairTv.java add --serial SERIAL --bucket BUCKET --region REGION [options]
               java tools/PairTv.java status --serial SERIAL [options]
               java tools/PairTv.java refresh --serial SERIAL [options]
 
@@ -57,9 +58,10 @@ public final class PairTv {
               --adb PATH                    ADB executable, defaults to adb on PATH
               --adb-server-port PORT        Local ADB server port, defaults to 5037
               --manual                      Pair only, without downloading or subscribing (CoolTV 1.6+)
-              --credentials-from-env        For pair only; use COOLTV_OSS_KEY_ID and COOLTV_OSS_KEY_SECRET
+              --credentials-from-env        For pair or add; use COOLTV_OSS_KEY_ID and COOLTV_OSS_KEY_SECRET
 
-            By default, pair reads a read-only RAM AccessKey ID and secret from the terminal without echo.
+            Use add to pair another private bucket without removing existing ones (CoolTV 1.7+).
+            By default, pairing reads a read-only RAM AccessKey ID and secret from the terminal without echo.
             """;
 
     private PairTv() {}
@@ -89,8 +91,8 @@ public final class PairTv {
                    String app, String adb, int serverPort, boolean fromEnv, boolean manual) {
         static Options parse(String[] args) throws UsageError {
             String command = args[0];
-            if (!Set.of("pair", "status", "refresh").contains(command)) {
-                throw new UsageError("Expected pair, status or refresh.");
+            if (!Set.of("pair", "add", "status", "refresh").contains(command)) {
+                throw new UsageError("Expected pair, add, status or refresh.");
             }
             String serial = "", bucket = "", region = "", app = APP, adb = "adb";
             int serverPort = 5037;
@@ -125,11 +127,11 @@ public final class PairTv {
             if (!supportedApp(app, System.getenv("COOLTV_APPLICATION_ID"))) throw new UsageError("Unsupported CoolTV package.");
             if (adb.isBlank() || adb.chars().anyMatch(Character::isISOControl)) throw new UsageError("Invalid ADB executable path.");
             if (serverPort < 1 || serverPort > 65535) throw new UsageError("Invalid local ADB server port.");
-            if (command.equals("pair")) {
+            if (command.equals("pair") || command.equals("add")) {
                 if (!BUCKET.matcher(bucket).matches()) throw new UsageError("Provide a valid OSS bucket name.");
                 if (!REGION.matcher(region).matches()) throw new UsageError("Provide a valid OSS region ID.");
             } else if (seen.contains("--bucket") || seen.contains("--region") || fromEnv || seen.contains("--manual")) {
-                throw new UsageError("OSS settings apply only to pair.");
+                throw new UsageError("OSS settings apply only to pair or add.");
             }
             return new Options(command, serial, bucket, region, app, adb, serverPort, fromEnv, seen.contains("--manual"));
         }
@@ -196,15 +198,15 @@ public final class PairTv {
                 }
                 yield "QUEUED";
             }
-            case "pair" -> {
-                String prepare = transport.send(options, "prepare", null);
+            case "pair", "add" -> {
+                String prepare = transport.send(options, options.command.equals("add") ? "prepare-add" : "prepare", null);
                 if (prepare.equals("ALREADY_BOUND")) throw alreadyBound();
                 RSAPublicKey key = publicKey(prepare);
                 String envelope;
                 try (Credentials credentials = reader.read(options.fromEnv)) {
                     envelope = seal(key, options.bucket, options.region, credentials);
                 }
-                String reply = transport.send(options, options.manual ? "pair-manual" : "pair", envelope);
+                String reply = transport.send(options, options.command + (options.manual ? "-manual" : ""), envelope);
                 if (reply.equals("ALREADY_BOUND")) throw alreadyBound();
                 if (!reply.equals("PAIRED")) {
                     throw new SetupError("The TV did not save the pairing. Check the package and status before trying again.");
@@ -216,7 +218,7 @@ public final class PairTv {
     }
 
     private static SetupError alreadyBound() {
-        return new SetupError("ALREADY_BOUND. Unpair in the CoolTV TV settings before changing credentials.");
+        return new SetupError("ALREADY_BOUND. Use add for a different bucket. To replace credentials unpair only the matching bucket.");
     }
 
     private static RSAPublicKey publicKey(String reply) throws SetupError {

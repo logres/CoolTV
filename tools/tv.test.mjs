@@ -87,6 +87,9 @@ test('写命令预演不会启动 ADB，参数错误会在设备调用前返回'
   const plan = await runTv(['push', source, ...options], client);
   assert.equal(plan.mode, 'dry-run');
   assert.equal(plan.files.length, 6);
+  assert.equal(plan.request.name, 'library');
+  assert.equal((await runTv(['push',source,'--name','画集',...options],client)).request.name,'画集');
+  await assert.rejects(runTv(['push',source,'--name','../bad',...options],client));
   assert.equal(plan.files.some(row => row.key.endsWith('_icons.v1.json')), false);
   assert.ok(plan.files.every(file => file.key.startsWith('tv/live/') && /^[a-f0-9]{64}$/.test(file.sha256)));
   assert.equal((await runTv(['refresh', ...options], client)).request.op, 'refresh');
@@ -104,19 +107,20 @@ test('写命令预演不会启动 ADB，参数错误会在设备调用前返回'
   assert.deepEqual(target.requests, [{ op: 'use', id: 'star-watch', variant: 'motion', source: 'oss' }]);
 });
 
-test('icon choices distinguish package and launcher and only write on apply',async () => {
+test('one primary library and read-only per-application inspection',async () => {
   const app = 'org.sample.player';
-  const client = agentCalls(request => ({ ok:true,mode:'mix',app:request.app,
-    available:['builtin','original','follow'],selected:'builtin',effective:'builtin' }));
-  const args = ['icons','--app',app,'--source','builtin',...options];
+  const client = agentCalls(request => ({ ok:true,mode:'oss:墨线',app:request.app,
+    available:['builtin','original','oss:墨线'],selected:'oss:墨线',effective:'original' }));
+  const args = ['icons','--source','oss:墨线',...options];
   assert.equal((await runTv(args,client)).mode,'dry-run');
-  await assert.rejects(runTv(['icons','--app',app,'--source','mix',...options],client));
-  await assert.rejects(runTv(['icons','--source','follow',...options],client));
-  await assert.rejects(runTv(['icons','--app',app,'--apply',...options],client));
+  await assert.rejects(runTv(['icons','--app',app,'--source','builtin',...options],client));
+  for (const id of ['mix','auto','follow','oss:../bad']) await assert.rejects(runTv(['icons','--source',id,...options],client));
+  const update = await runTv(['oss','icons','--mode','update','--library','oss:墨线',...options],client);
+  assert.equal(update.request.library,'oss:墨线');
   assert.equal(client.requests.length,0);
   await runTv([...args,'--apply'],client);
   await runTv(['icons','--app',app,...options],client);
-  assert.deepEqual(client.requests,[{op:'setIcons',app,source:'builtin'},{op:'icons',app}]);
+  assert.deepEqual(client.requests,[{op:'setIcons',source:'oss:墨线'},{op:'icons',app}]);
 });
 
 test('dock reads only visible positions and their sources', async () => {

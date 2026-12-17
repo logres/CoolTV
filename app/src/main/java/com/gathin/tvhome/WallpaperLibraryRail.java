@@ -36,7 +36,6 @@ final class WallpaperLibraryRail {
         add(activity,bar,"已移除","removed",()->{});
         bar.findViewWithTag("rail-removed").setVisibility(View.GONE);
         add(activity,bar,"筛选","filter",filter);
-        add(activity,bar,"声音","sound",activity::showSound);
         return bar;
     }
 

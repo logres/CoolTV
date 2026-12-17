@@ -75,6 +75,15 @@ final class LocalImport implements AutoCloseable {
     private final Set<String> names=new HashSet<>();
     private JSONObject titles;
     private byte[] icons;
+    private String kit="", kitScope="";
+    String iconId=IconPlan.LOCAL;
+    LocalImport named(String title) throws Exception {
+        if (title==null || title.isEmpty()) return this;
+        if (!IconLibrary.validName(title)) throw new IOException("资源名称无效");
+        if (icons!=null) iconId="local:"+title;
+        else { kit=title; kitScope=OssWallpaperSource.digest("kit-v1/"+title); }
+        return this;
+    }
 
     private int rejected;
     private String issue="";
@@ -153,7 +162,7 @@ final class LocalImport implements AutoCloseable {
             this.skipped=skipped; this.issue=issue; this.icons=icons;
         }
         String summary() {
-            if (icons!=null) return CloudIconCatalog.parse(icons).enabled.isEmpty() ? "已恢复默认图标" : "图标包已应用";
+            if (icons!=null) return "已导入图标库";
             String s="新增 "+added+"   更新 "+updated+"   已有 "+reused;
             return skipped==0 ? s : s+"   跳过 "+skipped+"  "+issue;
         }
@@ -209,7 +218,8 @@ final class LocalImport implements AutoCloseable {
                 }
                 String hash=OssWallpaperSource.hex(sha.digest());
                 String work=pick.work==null?"file-"+hash:pick.work;
-                WallpaperFeed.Item f=new WallpaperFeed.Item(pick.key(work),"\""+OssWallpaperSource.hex(md5.digest())+"\"",part.length(),true);
+                WallpaperFeed.Item f=new WallpaperFeed.Item(pick.key(work),"\""+OssWallpaperSource.hex(md5.digest())+"\"",part.length(),true,kitScope);
+                f.kit=kit;
                 if (!f.supported() || pick.source.size()>0 && pick.source.size()!=f.size)
                     throw new WallpaperFeed.Failure("文件不完整");
                 if (pick.work!=null && titles!=null) {

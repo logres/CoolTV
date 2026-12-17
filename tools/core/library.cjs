@@ -8,6 +8,18 @@ const {videoTone,sampleVideo}=require('./tone.cjs');
 const MB = 1024**2, GB = 1024**3;
 const PREFIX='tv/live/', CATALOG=PREFIX+'_catalog.v1.json';
 const ICONS=PREFIX+'_icons.v1.json';
+function validLibraryName(name) {
+  return typeof name==='string' && /^[A-Za-z0-9一-鿿][A-Za-z0-9一-鿿 _-]{0,31}$/u.test(name) && name===name.trim();
+}
+function iconKey(name) {
+  if(name===undefined)return ICONS;
+  check(validLibraryName(name),'图标库名称无效');
+  return PREFIX+'icons/'+name+'.coolicons';
+}
+function isIconKey(key) {
+  return key===ICONS || (typeof key==='string' && key.startsWith(PREFIX+'icons/') &&
+    key.endsWith('.coolicons') && validLibraryName(key.slice((PREFIX+'icons/').length,-'.coolicons'.length)));
+}
 const MEDIA_KEY=/^tv\/live\/works\/[a-z0-9][a-z0-9_-]{0,79}\/[a-z0-9][a-z0-9_-]{0,79}\.(?:mp4|jpe?g|webp|png)$/;
 const JSON_MIME='application/json; charset=utf-8';
 const allowed={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.png':'image/png','.mp4':'video/mp4'};
@@ -65,7 +77,7 @@ function info(obj) {
 }
 function revision(items){
   // The two manifests share a LIST, but a glyph edit must not invalidate a wallpaper draft.
-  return digest(JSON.stringify([...items].filter(([key])=>key!==ICONS).map(([k,v])=>[k,v.etag,v.bytes]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)));
+  return digest(JSON.stringify([...items].filter(([key])=>!isIconKey(key)).map(([k,v])=>[k,v.etag,v.bytes]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)));
 }
 function checkMedia(files) {
   check(files.length<=500,'电视最多可管理 500 个文件');
@@ -156,11 +168,13 @@ class Aliyun {
     check(object.bytes===bytes.length && digest(bytes,'md5')===object.etag,'目录刚刚发生变化，请刷新',409);
     return bytes;
   }
-  async readIcons(){
-    return this.cli('get-object','--key',ICONS);
+  async readIcons(key=ICONS){
+    check(isIconKey(key),'图标库地址无效');
+    return this.cli('get-object','--key',key);
   }
-  async putIcons(file,sha256,create){
-    await this.write(ICONS,file,JSON_MIME,sha256,create);
+  async putIcons(file,sha256,create,key=ICONS){
+    check(isIconKey(key),'图标库地址无效');
+    await this.write(key,file,JSON_MIME,sha256,create);
   }
   async createCatalog(file,sha256){
     await this.write(CATALOG,file,JSON_MIME,sha256,true);
@@ -226,7 +240,7 @@ function view(snapshot) {
   let bytes=0, highest=Math.max(0,...Object.values(catalog.works).map(w=>Number(w.number)||0));
   for(const o of objects.values()) {
     bytes+=o.bytes;
-    if(o.key===CATALOG||o.key===ICONS)continue;
+    if(o.key===CATALOG||isIconKey(o.key))continue;
     const file=info(o);
     if(!file){other.push(o.key.slice(PREFIX.length));continue}
     const {id,variant,etag}=file;
@@ -517,4 +531,4 @@ class Library {
     this.compositions.clear();
   }
 }
-module.exports={Aliyun,Library,info,view,metadata,changes,dimensions,digest,revision,hashFile,openVerifiedFile,allowed,PREFIX,CATALOG,ICONS,MEDIA_KEY,JSON_MIME,MB,GB,inspect,check,fail,mark,cleanUrl,normalizeDesign,designEdits};
+module.exports={Aliyun,Library,iconKey,isIconKey,validLibraryName,info,view,metadata,changes,dimensions,digest,revision,hashFile,openVerifiedFile,allowed,PREFIX,CATALOG,ICONS,MEDIA_KEY,JSON_MIME,MB,GB,inspect,check,fail,mark,cleanUrl,normalizeDesign,designEdits};

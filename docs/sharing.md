@@ -2,12 +2,10 @@
 
 有文件就用壁纸包，想让多台电视跟着更新就用 HTTPS。两种方式都能保留标题、版本、首选项和推荐布局，电视上的手动调整始终留在本机。自己的私有图库可继续使用 [OSS](oss.md)。
 
-![在图库的来源菜单选择接入方式](media/sources.jpg)
-
 | 拿到什么 | 在电视上怎么用 |
 | --- | --- |
-| [示例壁纸包](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv) | 「壁纸 → 图库 → 来源 → 本地导入 → 壁纸包」，直接选 `.cooltv` |
-| HTTPS 目录地址 | 「壁纸 → 图库 → 来源 → HTTPS 订阅」，填地址后选「订阅」 |
+| [示例壁纸包](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv) | 用 `tv push` 导入到本地图集 |
+| HTTPS 目录地址 | 「壁纸 → 图库 → 来源 → HTTPS 订阅 → 添加链接」 |
 | [示例图标包](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Icons.coolicons) | 用 CoolTV CLI 的 `tv push` 发送 `.coolicons` |
 | [示例站点](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Website.zip) | 在电脑解压，部署到自己控制的 HTTPS 站点，把地址交给电视 |
 
@@ -49,12 +47,13 @@ node tools/cooltv.mjs tv status --serial TV_SERIAL --json
 电视会先校验清单和每个新增文件，全部成功才保存地址和新索引。同一地址、相同路径、长度和 SHA-256 的正常缓存会复用。只改标题或构图时只需刷新清单。更新时导出到新目录，优先整站切换。逐个上传时先传媒体、最后替换清单，同时刷新 CDN 缓存。站点返回错误、内容不符或清单为空时，电视继续使用上一次成功的版本。
 
 - 使用系统信任的 TLS 证书和最终地址。路径可用英文字母、数字、`/`、`-`、`_`、`.` 和 `~`。禁用重定向、登录信息、查询参数、锚点和相对跳转。目录自动补 `index.json`。站点须允许匿名读取，地址应按公开信息处理。
-- 可以同时保留一个 HTTPS 地址、一份私有 OSS 配对和本地导入。不同来源的同名作品分别显示。如有重复，按 `tv list --json` 的 `source`、`scope`、`id` 和 `variant` 区分。
-- 在「HTTPS 订阅」里可切换持续同步、立即同步和停止订阅。更换站点前先停止旧地址。`node tools/cooltv.mjs tv unsubscribe https --serial TV_SERIAL --apply` 只停止该地址更新，保留已下载内容、预设和 OSS 配对。
+- 1.7 可同时添加多个 HTTPS 地址、多个私有 OSS 和本地图集。公开 OSS 上的静态站点可从「OSS 仓库 → 添加链接」接入。私有桶用 [PairTv](oss.md)。
+- 每条链接有「地址」「更新」「自动更新」和「退订」。退订保留本地内容和预设。多条链接时从 `tv status --json` 的 `httpsFeeds` 复制目标 `scope`，执行 `node tools/cooltv.mjs tv unsubscribe https --scope SCOPE --serial TV_SERIAL --apply`。
+- 图库打开时列出所有来源的作品。进入「筛选 → 来源」选某个地址或图集，按返回恢复之前的位置。不同来源的同名作品可用 `tv list --json` 的 `source`、`scope`、`id` 和 `variant` 区分。
 
 ## 只换图标
 
-图标通过 [CoolTV CLI](adb.md) 导入，或者由已配对的电视拉取 OSS 图标订阅。可以直接让 Agent 操作。写操作加 `--apply` 才会执行。发送 `.coolicons` 会替换上一次的本地包，OSS 更新则按包名合并。
+在 [CoolTV CLI](adb.md) 用 `tv push` 发送独立图标包。1.7 默认以文件名作为库名，可用 `--name` 指定名称。同名包会替换，不同名包并存。
 
 ```sh
 node tools/cooltv.mjs pack-icons examples/library --out ./Icons.coolicons --apply
@@ -63,29 +62,17 @@ node tools/cooltv.mjs tv push ./Icons.coolicons --serial TV_SERIAL --apply --jso
 node tools/cooltv.mjs tv icons --serial TV_SERIAL --json
 ```
 
-从 1.6 起，首页的「图标」打开一张六列应用表。能更换图案的应用靠前。选中应用后按确定，移动焦点对照大图和桌面选中效果，再按确定保存。返回取消预览。长按桌面或应用列表中的应用也能进入「更换图标」。
+首页「图标」列出应用原图、CoolTV 内置库、已导入的本地库和已同步的 OSS 库。打开一套即可看全部图标，按确定对照亮底和暗底，左右翻看。预览不会切换图标库。
 
-从第一行向上到「整套使用」或「外部资源」。菜单键可直接回到「整套使用」。
+上移到「设为主用」并确认，或用菜单键直接跳到顶部。一次只用一套，不支持跨库混搭。主用库没有覆盖的应用显示原图。应用自身也没有图标时尝试内置图形，再用 Android 默认图标。
 
-| 选择 | 效果 |
+| 操作 | 作用 |
 | --- | --- |
-| 应用原图（默认） | 保留应用自己的颜色。缺图时依次试用内置图形与安卓默认图标 |
-| 内置、OSS 订阅、本地导入 | 选定整套，缺少的应用回到原图 |
-| 自动搭配 | 主动选择后按本地包、OSS 订阅、内置、应用图案的顺序匹配 |
-| 我的搭配 | 恢复逐项指定的来源和基础方案 |
-| 跟随整套 | 取消当前应用的单独选择 |
-
-逐个指定过的应用有勾。改用整套会暂时停用已保存的搭配。在另一整套上编辑单个应用时，会沿用之前的逐项选择，并以新整套为基础。指定来源暂时缺图时使用基础方案，图标重新可用后恢复。
-
-### 图标的外部资源
-
-| 操作 | 后续行为 |
-| --- | --- |
-| 从 OSS 导入 | 下载并校验一次，保存为本地包。已有本地包时先确认替换 |
-| OSS 订阅 | 电视按仓库变化更新独立缓存。断网沿用上次成功的图案，关闭开关则暂时停用该来源 |
-| 移除本地包 | 只清除本地包，保留订阅和逐应用选择 |
-
-本地包和订阅可以同时存在。导入不切换整套方案。已指定某个来源的应用会跟随该来源更新。壁纸走「壁纸 → 图库 → 来源 → OSS 仓库」，详见 [OSS 设置](oss.md)。
+| 库内「更新」 | 只更新当前在线库 |
+| 库内「存到本地」 | 保存一份独立副本，同名时先确认 |
+| 库内「移除」 | 移除该本地库，移除主用库后恢复应用原图 |
+| 外层「全部更新」 | 检查所有已配对仓库，也会发现新库 |
+| 外层「自动更新」 | 控制图标库的持续同步。关闭后仍可使用缓存和手动更新 |
 
 ## 文件约定
 

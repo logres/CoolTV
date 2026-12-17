@@ -17,7 +17,7 @@ const usage = {
   check: 'check <图库根目录或 tv/live>',
   list: 'list (--library <图库根目录> | --config <OSS 配置>)',
   init: 'init --config <OSS 配置> [--apply]',
-  'sync-icons': 'sync-icons <图库、_icons.v1.json 或 .coolicons> --config <OSS 配置> [--revision <iconRevision>] [--apply]',
+  'sync-icons': 'sync-icons <图库、_icons.v1.json 或 .coolicons> --config <OSS 配置> [--name <图标库名>] [--revision <iconRevision>] [--apply]',
   seed: 'seed <图库根目录或 tv/live> --config <OSS 配置> [--icons] [--apply]',
   icon: `icon <应用包名> --library <图库根目录> [--apply]
     [--svg <单色 SVG>] [--label <应用名>] [--enable | --disable]
@@ -37,7 +37,7 @@ const options = {
   check: [1, [], []],
   list: [0, ['library', 'config'], []],
   init: [0, ['config'], ['apply']],
-  'sync-icons': [1, ['config', 'revision'], ['apply']],
+  'sync-icons': [1, ['config', 'revision', 'name'], ['apply']],
   seed: [1, ['config'], ['apply', 'icons']],
   icon: [1, ['library', 'svg', 'label', 'revision'], ['apply', 'enable', 'disable']],
   edit: [1, ['library', 'title', 'collection', 'order', 'preferred', 'variant', 'label', 'revision',
@@ -159,8 +159,8 @@ async function editIcon(lib, v) {
 // Merge only the supplied packages. No wallpaper manifest or media is read or published.
 export async function syncIcons(lib, v) {
   const { icons: incoming } = await readIconSet(v.item);
+  const store = new IconLibrary(lib, v.name);
   await lib.remote.verifyBucket();
-  const store = new IconLibrary(lib);
   const state = await store.state();
   verifyRevision(v, state.revision);
   const merged = new Map(state.icons.map(item => [item.packageName, item]));
@@ -173,7 +173,7 @@ export async function syncIcons(lib, v) {
   const icons = normalizeIcons([...merged.values()]);
   const changed = packages.length > 0;
   const next = changed && v.apply ? await store.publish({ revision: state.revision, icons }) : state;
-  return { mode: v.mode, changed, packages, iconRevision: next.revision };
+  return { mode: v.mode, ...(v.name ? { name: v.name } : {}), changed, packages, iconRevision: next.revision };
 }
 
 async function manage(command, v, tmp) {

@@ -17,23 +17,25 @@ node tools/cooltv.mjs tv list --serial TV_SERIAL --json
 
 ## 查看和选择图标
 
-1.5 起可后台读取整套选择，或传 `--app` 查询某个已安装应用。`--package` 始终指 CoolTV 自己的安装包。下例中，读取和预演都不会切换图标。
+1.7 起仅支持单库生效。可在后台读主用库，或传 `--app` 查询某个已安装应用。`--package` 始终指 CoolTV 自己的安装包。下例中，读取和预演都不会切换图标。
 
 ```sh
 node tools/cooltv.mjs tv icons --serial TV_SERIAL --json
 node tools/cooltv.mjs tv icons --app org.videolan.vlc --serial TV_SERIAL --json
 node tools/cooltv.mjs tv icons --source builtin --serial TV_SERIAL --json
-node tools/cooltv.mjs tv icons --app org.videolan.vlc --source original --serial TV_SERIAL --json
+node tools/cooltv.mjs tv icons --source original --serial TV_SERIAL --json
 ```
 
-查看 `available` 后按需要给其中一条选择命令加 `--apply`。整套可选 `auto`、`builtin`、`oss`、`local`、`original` 和已保存的 `mix`。逐个应用可选现有来源或 `follow`。`selected` 是保存的选择，`effective` 是实际匹配到的来源。`saved` 为本机记住的逐应用选择数。见[图标搭配](sharing.md)。
+从 `libraries` 查看每个库的 `id`、`name`、`count`、`active` 和 `updatable`。从 `available` 复制一个库 ID，传给 `--source`，核对后加 `--apply`。`selected` 是主用库。`--app` 仅供查询，`effective` 表示某应用匹配的来源。主用库缺少图标时回退到应用原图。详见[图标库](sharing.md)。
 
 ## 从已配对的 OSS 取资源
 
-CoolTV 1.6 起可指定 `icons` 或 `wallpapers`。下列命令默认预演，执行时追加 `--apply`。无需把设备密钥交给 Agent。
+CoolTV 1.6 起可指定 `icons` 或 `wallpapers`。单库更新需要 1.7。下列命令默认预演，执行时追加 `--apply`。无需把设备密钥交给 Agent。
 
 ```sh
 node tools/cooltv.mjs tv oss icons --mode once --serial TV_SERIAL --json
+node tools/cooltv.mjs tv oss icons --mode update --serial TV_SERIAL --json
+node tools/cooltv.mjs tv oss icons --mode update --library oss:墨线 --serial TV_SERIAL --json
 node tools/cooltv.mjs tv oss icons --mode sync --serial TV_SERIAL --json
 node tools/cooltv.mjs tv oss wallpapers --mode pause --serial TV_SERIAL --json
 node tools/cooltv.mjs tv oss wallpapers --mode once --serial TV_SERIAL --json
@@ -42,12 +44,13 @@ node tools/cooltv.mjs tv oss wallpapers --mode once --serial TV_SERIAL --json
 | 模式 | 图标 | 壁纸 |
 | --- | --- | --- |
 | `once` | 另存为本地包，已有包时须明确加 `--replace` | 按当前仓库更新离线图库，复用已下载文件 |
-| `sync` | 启用 OSS 图标并立即检查 | 启用持续同步并立即检查 |
-| `pause` | 暂停并停用 OSS 图标来源 | 停止自动更新，保留现有内容 |
+| `update` | 立即刷新所有在线库或指定库，保留自动更新开关 | 用 `tv refresh` |
+| `sync` | 启用图标自动更新并立即检查 | 启用持续同步并立即检查 |
+| `pause` | 暂停自动更新，保留缓存和当前选择 | 停止自动更新，保留现有内容 |
 
-`once` 保留此前的订阅开关。仅希望手动导入时，初次配对加 `--manual` 或暂停对应订阅。图标来源通过 `tv icons` 选择。已选某来源的应用会显示这个来源的新版本。
+`once` 保留此前的订阅开关。图标可用 `--library` 指定 OSS 库，省略时取首个配对的默认库。`sync` 和 `pause` 作用于该类的全部私有仓库。若只调一个仓库的壁纸开关，在电视「图库 → 来源」操作。
 
-`tv status --json` 的 `ossWallpapers`、`ossIcons`、`httpsSync` 分别表示三个开关。`scheduled` 列出是否已安排后台检查，`intervalMinutes` 为申请的分钟数。`ossChecked`、`iconsChecked` 是壁纸和图标最近一次检查成功的 Unix 毫秒时间，零表示尚无记录。`iconsFailed` 表示上一次图标检查失败。
+`tv status --json` 的 `ossWallpapers` 和 `httpsSync` 表示该类至少有一条自动更新，`ossIcons` 表示私有 OSS 图标的全局开关。`scheduled` 列出是否已安排后台检查，`intervalMinutes` 为申请的分钟数。`ossChecked`、`iconsChecked` 是主私有仓库壁纸和图标库最近一次全量检查成功的 Unix 毫秒时间，零表示尚无记录。`iconsFailed` 表示上一次图标检查失败。
 
 ## 安装与首次打开
 
@@ -62,11 +65,13 @@ node tools/cooltv.mjs tv open --serial TV_SERIAL --apply --json
 
 ## 导入本机图库
 
+1.7 把每个本地图集独立编组。以文件名或文件夹名为默认名称，预演的 `request.name` 给出实际名称。`--name` 可指定 1 到 32 个字符，首字为中英文或数字，后续可含空格、下划线和短横线，末尾不可为空格。同名图集增量导入，同名图标包完整替换。已有无名导入保留在「本地导入」一组。
+
 `push` 接受 [v1 图库](formats.md) 的根目录或 `tv/live`。先看预演，确认文件和大小，再加 `--apply`。预演只读取本机文件。目录发送只包含作品清单和清单明确列出、仍在订阅的媒体。图标用独立的 `.coolicons` 发送。重复推送同一套文件会再次传输，但电视可复用本地已有内容。新导入不会因本批省略某件作品而移除已经导入的本地副本。
 
 ```powershell
-node tools/cooltv.mjs tv push './我的图库' --serial TV_SERIAL --json
-node tools/cooltv.mjs tv push './我的图库' --serial TV_SERIAL --apply --json
+node tools/cooltv.mjs tv push './我的图库' --name 群像 --serial TV_SERIAL --json
+node tools/cooltv.mjs tv push './我的图库' --name 群像 --serial TV_SERIAL --apply --json
 ```
 
 工具为这次传输创建独立目录 `/sdcard/Android/data/<包名>/files/.cooltv-inbox/<令牌>/tv/live/`。二进制文件先用 `adb push` 传到随机暂存的兄弟目录，校验 SHA-256 后以无覆盖方式放入正式传输目录，再请电视导入。任务完成且没有跳过时，逐个删除本批摘要匹配的传输文件和已经空出的子目录。普通 `files/inbox` 和其他令牌的目录继续独立使用。
@@ -85,17 +90,19 @@ node tools/cooltv.mjs tv preset 2 --serial TV_SERIAL --apply
 
 ## 独立资源包和 HTTPS
 
-以下命令适用于 1.2.0 起的电视端。每行可独立使用。示例地址须替换为自己的[静态站点](sharing.md)。
+以下示例以 1.7 为准。示例地址须替换为自己的[静态站点](sharing.md)。
 
 ```sh
 node tools/cooltv.mjs tv push ./Travel.cooltv --serial TV_SERIAL --apply
 node tools/cooltv.mjs tv push ./Icons.coolicons --serial TV_SERIAL --apply
 node tools/cooltv.mjs tv subscribe https://example.org/art/ --serial TV_SERIAL --apply
 node tools/cooltv.mjs tv refresh --source https --serial TV_SERIAL --apply
-node tools/cooltv.mjs tv unsubscribe https --serial TV_SERIAL --apply
+node tools/cooltv.mjs tv unsubscribe https --scope SCOPE --serial TV_SERIAL --apply
 ```
 
-`status --json` 的 `paired` 表示私有 OSS，`https` 和 `httpsHost` 表示普通订阅。`localIcons` 为本地启用数量，`ossIcons` 为是否启用已配对的 OSS 图标。查询只显示站点主机名。`tv use` 的 `--source` 支持 `local`、`oss` 和 `https`。同类来源的 ID 冲突时，把 `tv list --json` 返回的 `scope` 原样传给 `--scope`。停止 HTTPS 订阅后，缓存和原有配对都保留。
+`status --json` 的 `privateBuckets` 是私有桶数量。`httpsFeeds` 列出公开地址的主机名、`scope` 和更新开关。上例将 `SCOPE` 替换为实际编号，多地址时必须指定。公开 OSS 走同样的 HTTPS 接口，自定义域名可在 `tv subscribe` 后加 `--source oss` 归入 OSS。停止订阅后保留缓存和已有私有配对。
+
+`tv list --json` 返回命名图集的 `kit`。`tv use` 支持 `--source local|oss|https`，同类来源 ID 冲突时再复制对应 `scope` 给 `--scope`。公开 OSS 链接的传输来源是 `https`。
 
 ## 查询或恢复任务
 

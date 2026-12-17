@@ -185,4 +185,12 @@ test('public CLI publishes only the selected manifest changes, including explici
   assert.deepEqual(writes, [CATALOG]);
   assert.equal(objects.size, 7);
   assert.equal((await command('list')).works.find(w => w.id === 'star-watch').subscribed, false);
+  const defaultIcons=objects.get(ICONS), catalogue=objects.get(CATALOG);
+  writes.length=0;
+  await command('sync-icons',dir,'--name','墨线','--apply');
+  assert.deepEqual(writes,['tv/live/icons/墨线.coolicons']);
+  assert.equal(objects.get(ICONS),defaultIcons);
+  assert.equal(objects.get(CATALOG),catalogue);
+  assert.equal((await command('sync-icons',dir,'--name','墨线')).changed,false);
+  await assert.rejects(command('sync-icons',dir,'--name','../bad','--apply'), /名称/);
 });

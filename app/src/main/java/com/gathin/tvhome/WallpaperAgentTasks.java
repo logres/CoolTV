@@ -86,6 +86,13 @@ final class WallpaperAgentTasks {
         String op=request.op, token=request.token;
         String argument=request.url==null ? request.source : request.url;
         String fingerprint=argument==null ? request.fingerprint : OssWallpaperSource.digest(argument);
+        if (request.name!=null) {
+            argument=request.name;
+            fingerprint=OssWallpaperSource.digest(request.fingerprint+"\n"+argument);
+        } else if (request.library!=null || "subscribe".equals(op) && "oss".equals(request.source)) {
+            argument=request.library==null?"oss|"+request.url:request.source+"|"+request.library;
+            fingerprint=OssWallpaperSource.digest(argument);
+        }
         JSONObject prior=record(app,token);
         if (prior!=null) {
             if (!op.equals(prior.optString("op"))) throw new WallpaperAgentProtocol.Invalid("该令牌已用于其他操作");
@@ -102,8 +109,6 @@ final class WallpaperAgentTasks {
                 || "https".equals(argument) && !HttpsSubscription.enabled(app)
                 || "oss".equals(argument) && !WallpaperPairReceiver.paired(app)))
             throw new WallpaperAgentProtocol.Invalid("没有该来源的订阅");
-        if ("subscribe".equals(op) && HttpsSubscription.enabled(app) && !request.url.equals(HttpsSubscription.url(app)))
-            throw new WallpaperAgentProtocol.Invalid("请先停止已有的 HTTPS 订阅");
         JSONObject queued=object("ok",true,"state","queued","token",token);
         if (!save(app,token,op,queued,fingerprint)) throw new WallpaperAgentProtocol.Invalid("无法保存任务回执");
         if (WallpaperSyncJob.scheduleAgent(app,token,argument)) return queued;
@@ -135,7 +140,10 @@ final class WallpaperAgentTasks {
                         :failed(token,web?HttpsSubscription.status(app):"刷新失败或部分媒体待重试");
                 finish(app,token,op,receipt,complete);
             };
-            if ("subscribe".equals(op)) HttpsSubscription.connect(app,argument,done);
+            if ("subscribe".equals(op)) {
+                boolean oss=argument.startsWith("oss|");
+                HttpsSubscription.connect(app,oss?argument.substring(4):argument,oss,done);
+            }
             else if ("https".equals(argument)) {
                 if (HttpsSubscription.enabled(app)) HttpsSubscription.refresh(app,true,done);
                 else done.accept(false);
@@ -153,7 +161,7 @@ final class WallpaperAgentTasks {
         WallpaperSubscription.runOnWorker(()->{
             JSONObject outcome;
             try {
-                LocalImport batch=ImportNodes.agentInbox(app.getExternalFilesDir(null),token,app.getCacheDir());
+                LocalImport batch=ImportNodes.agentInbox(app.getExternalFilesDir(null),token,app.getCacheDir()).named(argument);
                 LocalImport.Result result=LibraryImport.saveResult(app,batch);
                 outcome=object("ok",true,"state","done","token",token,"added",result.added,"updated",result.updated,
                         "reused",result.reused,"skipped",result.skipped,
@@ -169,7 +177,10 @@ final class WallpaperAgentTasks {
         return true;
     }
 
-    private static void manageOss(Context app,String action,String token,Runnable complete) {
+    private static void manageOss(Context app,String argument,String token,Runnable complete) {
+        int split=argument==null?-1:argument.indexOf('|');
+        String action=split<0?argument:argument.substring(0,split);
+        String library=split<0?null:argument.substring(split+1);
         java.util.function.Consumer<JSONObject> end=outcome->new Handler(app.getMainLooper())
                 .post(()->finish(app,token,"oss",outcome,complete));
         if (action==null || !WallpaperPairReceiver.paired(app)) {
@@ -179,7 +190,7 @@ final class WallpaperAgentTasks {
         if ("icons-once".equals(action) || "icons-replace".equals(action)) {
             WallpaperSubscription.runOnWorker(()->{
                 try {
-                    int count=CloudIconSubscription.importOnce(app,"icons-replace".equals(action));
+                    int count=CloudIconSubscription.importOnce(app,library==null?IconPlan.OSS:library,"icons-replace".equals(action));
                     end.accept(object("ok",true,"state","done","token",token,"icons",count,"message","已导入本地图标包"));
                 } catch (WallpaperFeed.Failure problem) { end.accept(failed(token,problem.getMessage())); }
                 catch (Exception | OutOfMemoryError problem) { end.accept(failed(token,"图标导入失败，保留本地包")); }
@@ -188,19 +199,16 @@ final class WallpaperAgentTasks {
         }
         boolean icons=action.startsWith("icons-");
         boolean pause=action.endsWith("-pause");
-        SharedPreferences prefs=WallpaperSubscription.prefs(app);
-        if (icons) CloudIconSubscription.useOss(app,!pause);
-        else if (!action.endsWith("-once")) {
-            prefs.edit().putBoolean("auto",!pause).apply();
-            WallpaperSyncJob.reconcile(app);
-        }
+        if (icons) {
+            if (!"icons-update".equals(action)) CloudIconSubscription.useOss(app,!pause);
+        } else if (!action.endsWith("-once")) OssRepositories.setAutomatic(app,null,!pause);
         java.util.function.Consumer<Boolean> result=ok->end.accept(ok?
                 object("ok",true,"state","done","token",token,"message",pause?"已暂停同步":"已更新",
-                        "sync",icons?CloudIconSubscription.useOss(app):prefs.getBoolean("auto",true))
+                        "sync",icons?CloudIconSubscription.useOss(app):OssRepositories.automatic(app))
                 :failed(token,"本次同步未完成，请查看 tv status"));
         if (pause) result.accept(true);
-        else if (icons) WallpaperSubscription.refreshIcons(app,true,result);
-        else WallpaperSubscription.request(app,true,()->result.accept(!prefs.getBoolean("failed",false)));
+        else if (icons) WallpaperSubscription.refreshIcons(app,true,library,result);
+        else WallpaperSubscription.updateRepository(app,null,result);
     }
 
     private static void finish(Context app,String token,String op,JSONObject receipt,Runnable complete) {

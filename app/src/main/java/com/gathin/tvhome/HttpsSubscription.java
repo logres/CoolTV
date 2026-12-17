@@ -9,101 +9,141 @@ import android.util.Log;
 import java.io.File;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 
-/** One public feed alongside the private OSS feed. The index is the only shared state. */
+/** A validated public gallery is registered only after its media and index commit together. */
 final class HttpsSubscription {
-    static final String AUTO = "https.auto";
-    private static final String URL = "https.url", LAST = "https.last", FAILED = "https.failed",
-            ATTEMPT = "https.attempt", STATUS = "https.status";
-    private static final List<Consumer<Boolean>> listeners = new ArrayList<>();
-    private static String pending;
+    private static final String LEGACY="https.url", URLS="https.urls";
+    private static volatile int pending;
+
+    static final class Feed {
+        final String url,id,scope,host;
+        final boolean oss;
+        Feed(String address,boolean asOss) throws Exception {
+            URI uri=HttpsWallpaperSource.address(address);
+            url=uri.toASCIIString();
+            host=uri.getHost();
+            id=OssWallpaperSource.digest(url);
+            scope="https:"+id;
+            oss=asOss || host.matches(".+[.]oss[.-][a-z0-9-]+[.]aliyuncs[.]com");
+        }
+        String key(String field) { return "https."+id+"."+field; }
+        String label() {
+            String path=URI.create(url).getPath().replaceFirst("/index[.]json$","");
+            return URI.create(url).getAuthority()+(path.isEmpty()?"":path);
+        }
+        boolean automatic(SharedPreferences p) {
+            return p.getBoolean(key("auto"),!url.equals(p.getString(LEGACY,"")) || p.getBoolean("https.auto",true));
+        }
+    }
 
     private HttpsSubscription() {}
-
-    static boolean busy() { return pending != null; }
-    static String url(Context app) { return WallpaperSubscription.prefs(app).getString(URL,""); }
-    static boolean enabled(Context app) { return !url(app).isEmpty(); }
-
-    static String host(Context app) {
-        try { return enabled(app) ? new URI(url(app)).getHost() : ""; }
-        catch (Exception invalid) { return ""; }
+    private static SharedPreferences prefs(Context app) { return WallpaperSubscription.prefs(app); }
+    private static Set<String> urls(SharedPreferences p) {
+        Set<String> urls=new LinkedHashSet<>(p.getStringSet(URLS,Collections.emptySet()));
+        String old=p.getString(LEGACY,"");
+        if (!old.isEmpty()) urls.add(old);
+        return urls;
     }
 
-    static String status(Context app) {
-        if (busy()) return "正在刷新";
-        return WallpaperSubscription.prefs(app).getString(STATUS, enabled(app) ? "已订阅" : "未订阅");
-    }
-
-    static boolean automatic(Context app) {
-        return WallpaperSubscription.prefs(app).getBoolean(AUTO,true);
-    }
-
-    /** Unlink only. Cached files remain playable from fixed selections and presets. */
-    static boolean stop(Context app) {
-        if (busy()) return false;
-        boolean stopped=WallpaperSubscription.prefs(app).edit().remove(URL).remove(ATTEMPT)
-                .remove(AUTO).remove(FAILED).remove(STATUS).remove(LAST).commit();
-        if (stopped) WallpaperSyncJob.reconcile(app);
-        return stopped;
-    }
-
-    static void refresh(Context app, boolean manual, Consumer<Boolean> ready) {
-        SharedPreferences prefs = WallpaperSubscription.prefs(app);
-        long elapsed = System.currentTimeMillis() - prefs.getLong(ATTEMPT,0);
-        long cooldown = prefs.getBoolean(FAILED,false) ? 120000 : 60000;
-        if (!enabled(app) || !manual && (!automatic(app) || elapsed >= 0 && elapsed < cooldown)) {
-            if (ready != null) ready.accept(true);
-            return;
-        }
-        connect(app, url(app), ready);
-    }
-
-    /** Called on the main thread. Only commit a new URL together with a complete, verified catalog. */
-    static void connect(Context context, String address, Consumer<Boolean> ready) {
-        Context app = context.getApplicationContext();
-        URI endpoint;
-        try { endpoint = HttpsWallpaperSource.address(address); }
-        catch (WallpaperFeed.Failure invalid) { if (ready != null) ready.accept(false); return; }
-        String next = endpoint.toASCIIString();
-        if (enabled(app) && !url(app).equals(next) || busy() && !next.equals(pending)) {
-            if (ready != null) ready.accept(false);
-            return;
-        }
-        if (ready != null) listeners.add(ready);
-        if (busy()) return;
-        pending = next;
-        SharedPreferences prefs = WallpaperSubscription.prefs(app);
-        WallpaperSubscription.runOnWorker(() -> {
-            boolean success = false;
+    static List<Feed> all(Context app) {
+        SharedPreferences p=prefs(app);
+        List<Feed> list=new ArrayList<>();
+        for (String url:new TreeSet<>(urls(p))) {
             try {
-                prefs.edit().putLong(ATTEMPT,System.currentTimeMillis()).apply();
-                File folder = WallpaperSubscription.directory(app);
-                List<WallpaperFeed.Item> before = WallpaperSubscription.items(app);
-                HttpsWallpaperSource source = new HttpsWallpaperSource(endpoint);
-                WallpaperFeed.Result result = source.refresh(folder,before,WallpaperSubscription::decodes,after -> {
-                    if (!prefs.edit().putString(URL,next).putString("index",WallpaperIndex.write(after))
-                            .putBoolean(FAILED,false).putLong(LAST,System.currentTimeMillis())
-                            .putString(STATUS,"已更新").commit())
-                        throw new WallpaperFeed.Failure("无法保存订阅");
-                    WallpaperSubscription.retire(app,folder,before,after);
-                });
+                String id=OssWallpaperSource.digest(url);
+                list.add(new Feed(url,p.getBoolean("https."+id+".oss",false)));
+            } catch (Exception ignored) { /* Invalid stored URLs are never contacted. */ }
+        }
+        return list;
+    }
+
+    static boolean busy() { return pending>0; }
+    static boolean enabled(Context app) { return !urls(prefs(app)).isEmpty(); }
+    static String host(Context app) { List<Feed> all=all(app); return all.isEmpty()?"":all.get(0).host; }
+    static boolean automatic(Context app) {
+        for (Feed f:all(app)) if (f.automatic(prefs(app))) return true;
+        return false;
+    }
+    static void automatic(Context app,Feed f,boolean on) {
+        prefs(app).edit().putBoolean(f.key("auto"),on).apply();
+        WallpaperSyncJob.reconcile(app);
+    }
+    static String status(Context app) { return prefs(app).getString("https.status","未订阅"); }
+
+    static boolean stop(Context app,String id) {
+        if (busy()) return false;
+        List<Feed> list=all(app);
+        if (id==null && list.size()>1) return false;
+        SharedPreferences p=prefs(app);
+        for (Feed f:list) if (id==null || f.id.equals(id)) {
+            Set<String> next=urls(p);
+            next.remove(f.url);
+            SharedPreferences.Editor edit=p.edit().putStringSet(URLS,next);
+            if (f.url.equals(p.getString(LEGACY,""))) edit.remove(LEGACY).remove("https.auto");
+            for (String name:new String[]{"auto","oss","failed","status","attempt","last"}) edit.remove(f.key(name));
+            boolean ok=edit.commit();
+            WallpaperSyncJob.reconcile(app);
+            return ok;
+        }
+        return id==null;
+    }
+
+    static void refresh(Context app,boolean manual,Consumer<Boolean> ready) {
+        request(app,all(app),manual,ready);
+    }
+    static void connect(Context app,String address,Consumer<Boolean> ready) {
+        connect(app,address,false,ready);
+    }
+    static void connect(Context app,String address,boolean oss,Consumer<Boolean> ready) {
+        try { request(app,Collections.singletonList(new Feed(address,oss)),true,ready); }
+        catch (Exception invalid) { if (ready!=null) ready.accept(false); }
+    }
+
+    private static void request(Context context,List<Feed> feeds,boolean manual,Consumer<Boolean> ready) {
+        if (feeds.isEmpty()) { if (ready!=null) ready.accept(true); return; }
+        Context app=context.getApplicationContext();
+        SharedPreferences p=prefs(app);
+        pending++;
+        WallpaperSubscription.runOnWorker(()->{
+            String failure=null;
+            try {
+                for (Feed feed:feeds) {
+                    long elapsed=System.currentTimeMillis()-p.getLong(feed.key("attempt"),0);
+                    long cooldown=p.getBoolean(feed.key("failed"),false)?120000:60000;
+                    if (!manual && (!feed.automatic(p) || elapsed>=0 && elapsed<cooldown)) continue;
+                    try {
+                        p.edit().putLong(feed.key("attempt"),System.currentTimeMillis()).apply();
+                        File folder=WallpaperSubscription.directory(app);
+                        List<WallpaperFeed.Item> before=WallpaperSubscription.items(app);
+                        HttpsWallpaperSource source=new HttpsWallpaperSource(URI.create(feed.url));
+                        WallpaperFeed.Result result=source.refresh(folder,before,WallpaperSubscription::decodes,after->{
+                            Set<String> next=urls(p);
+                            boolean fresh=next.add(feed.url);
+                            SharedPreferences.Editor edit=p.edit().putStringSet(URLS,next)
+                                    .putString("index",WallpaperIndex.write(after))
+                                    .putLong(feed.key("last"),System.currentTimeMillis()).putBoolean(feed.key("failed"),false)
+                                    .putString(feed.key("status"),"已更新");
+                            if (fresh || feed.oss) edit.putBoolean(feed.key("oss"),feed.oss);
+                            if (!edit.commit()) throw new WallpaperFeed.Failure("无法保存订阅");
+                            WallpaperSubscription.retire(app,folder,before,after);
+                        });
+                        Log.i("CoolTV.HTTPS","updated="+result.added+" reused="+result.kept+" bytes="+result.downloaded);
+                    } catch (Exception | OutOfMemoryError problem) {
+                        failure=problem instanceof WallpaperFeed.Failure?problem.getMessage():"无法读取 HTTPS 订阅";
+                        p.edit().putBoolean(feed.key("failed"),true).putString(feed.key("status"),failure).apply();
+                    }
+                }
+                p.edit().putString("https.status",failure==null?"已更新":failure).apply();
                 WallpaperSyncJob.reconcile(app);
-                success = true;
-                Log.i("CoolTV.HTTPS","updated=" + result.added + " reused=" + result.kept + " bytes=" + result.downloaded);
-            } catch (Exception | OutOfMemoryError problem) {
-                String message = problem instanceof WallpaperFeed.Failure ? problem.getMessage() : "无法读取 HTTPS 订阅";
-                prefs.edit().putBoolean(FAILED,true).putString(STATUS,message).apply();
-                Log.w("CoolTV.HTTPS","refresh failed " + problem.getClass().getSimpleName());
             } finally {
-                final boolean completed = success;
-                new Handler(Looper.getMainLooper()).post(() -> {
-                    pending = null;
-                    List<Consumer<Boolean>> done = new ArrayList<>(listeners);
-                    listeners.clear();
-                    for (Consumer<Boolean> callback : done) callback.accept(completed);
-                });
+                boolean ok=failure==null;
+                new Handler(Looper.getMainLooper()).post(()->{ pending--; if (ready!=null) ready.accept(ok); });
             }
         });
     }

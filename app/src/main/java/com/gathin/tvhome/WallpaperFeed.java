@@ -43,7 +43,7 @@ final class WallpaperFeed {
         private volatile String work, fileName;
         final long size;
         long stamp;
-        String original = "", title = "", variantLabel = "";
+        String original = "", title = "", variantLabel = "", kit = "";
         WallpaperDesign design;
         boolean audio, preferred;
         boolean subscribed = true;
@@ -73,7 +73,7 @@ final class WallpaperFeed {
         String source() { return imported ? "local" : https() ? "https" : "oss"; }
 
         String workId() {
-            if (imported) return "local/" + catalogId();
+            if (imported) return "local/" + (sourceScope.isEmpty()?"":sourceScope+"/") + catalogId();
             if (https()) return "https/" + sourceScope.substring(6) + "/" + catalogId();
             return sourceScope.isEmpty() ? catalogId() : "oss/" + sourceScope + "/" + catalogId();
         }

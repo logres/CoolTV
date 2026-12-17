@@ -17,13 +17,10 @@ import android.util.Log;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,14 +33,13 @@ final class WallpaperSubscription {
     private static final String LEGACY_SOURCE = "legacyCloudSource";
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static final Handler UI = new Handler(Looper.getMainLooper());
-    private static final List<Runnable> WAITERS = new ArrayList<>();
-    private static volatile boolean running, iconsRunning;
+    private static volatile int pending;
 
     static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("oss_subscription", Context.MODE_PRIVATE);
     }
 
-    static boolean busy() { return running || iconsRunning || HttpsSubscription.busy(); }
+    static boolean busy() { return pending>0 || HttpsSubscription.busy(); }
 
     static boolean connected(Context context) {
         return WallpaperPairReceiver.paired(context) || HttpsSubscription.enabled(context);
@@ -54,18 +50,13 @@ final class WallpaperSubscription {
         java.util.function.Consumer<Boolean> web=ossOk->HttpsSubscription.refresh(app,manual,webOk->{
             if (done!=null) done.accept(ossOk && webOk);
         });
-        if (!manual && WallpaperPairReceiver.paired(app) && !prefs(app).getBoolean("auto",true)) {
-            if (CloudIconSubscription.useOss(app)) refreshIcons(app,false,web);
-            else web.accept(true);
-            return;
-        }
-        request(app,manual,()->web.accept(ossOk(app)));
+        enqueue(app,manual,true,CloudIconSubscription.useOss(app),null,null,web);
     }
 
     static boolean ossOk(Context app) {
         SharedPreferences p=prefs(app);
-        return !WallpaperPairReceiver.paired(app) || !p.getBoolean("failed",false)
-                && (!CloudIconSubscription.useOss(app) || !p.getBoolean(CloudIconSubscription.FAILED,false));
+        for (OssRepositories.Repo r:OssRepositories.all(app)) if (p.getBoolean(r.key("failed"),false)) return false;
+        return !CloudIconSubscription.useOss(app) || !p.getBoolean(CloudIconSubscription.FAILED,false);
     }
 
     static void runOnWorker(Runnable task) { WORK.execute(task); }
@@ -75,11 +66,11 @@ final class WallpaperSubscription {
         Context app = context.getApplicationContext();
         try {
             WallpaperSyncJob.reconcile(app);
-            if (WallpaperSyncJob.schedule(app)) return;
+            if (WallpaperSyncJob.schedule(app,true)) return;
         } catch (RuntimeException unavailable) {
             Log.w(TAG, "initial sync job unavailable: " + unavailable.getClass().getSimpleName());
         }
-        UI.post(() -> request(app, true, null));
+        UI.post(() -> request(app,false,null));
     }
 
     static File directory(Context context) {
@@ -149,112 +140,108 @@ final class WallpaperSubscription {
     }
 
     static String status(Context context) {
-        if (running) return "正在同步 OSS…";
-        if (!WallpaperPairReceiver.paired(context)) return "尚未配对";
-        SharedPreferences p = prefs(context);
-        long success = p.getLong("success", 0);
-        String when = success == 0 || p.getBoolean("failed", false) ? "" : "   " + new SimpleDateFormat("HH:mm", Locale.CHINA).format(new Date(success));
-        return p.getString("status", "已配对") + when;
+        return prefs(context).getString("status","已配对");
     }
 
-    // Calls originate from the main thread. A job, Home and the library can share one flight.
-    static void request(Context context, boolean manual, Runnable ready) {
-        if (running) {
-            if (ready != null) WAITERS.add(ready);
-            return;
-        }
-        Context app = context.getApplicationContext();
-        SharedPreferences p = prefs(app);
-        long elapsed = System.currentTimeMillis() - p.getLong("attempt", 0);
-        long cooldown = p.getBoolean("failed", false) ? 120000 : 60000;
-        if (!WallpaperPairReceiver.paired(app) || !manual &&
-                (!p.getBoolean("auto", true) || elapsed >= 0 && elapsed < cooldown)) {
-            if (ready != null) UI.post(ready);
-            return;
-        }
-        if (ready != null) WAITERS.add(ready);
-        running = true;
-        WORK.execute(() -> {
+    static void request(Context app,boolean manual,Runnable ready) {
+        enqueue(app,manual,true,CloudIconSubscription.useOss(app),null,null,ok->{ if (ready!=null) ready.run(); });
+    }
+
+    static void updateRepository(Context app,String id,java.util.function.Consumer<Boolean> done) {
+        enqueue(app,true,true,false,id,null,done);
+    }
+
+    static void refreshIcons(Context app,boolean manual,java.util.function.Consumer<Boolean> done) {
+        refreshIcons(app,manual,null,done);
+    }
+
+    static void refreshIcons(Context app,boolean manual,String only,java.util.function.Consumer<Boolean> done) {
+        enqueue(app,manual,false,true,null,only,done);
+    }
+
+    /** All sources share a serialized writer. A single-library action never joins a different request. */
+    private static void enqueue(Context context,boolean manual,boolean wallpapers,boolean icons,
+                                String repoId,String library,java.util.function.Consumer<Boolean> done) {
+        Context app=context.getApplicationContext();
+        pending++;
+        WORK.execute(()->{
+            boolean ok=true;
+            boolean seen=false,checked=false,iconsOk=true;
             try {
-                p.edit().putLong("attempt", System.currentTimeMillis()).apply();
-                sync(app, p);
-            } catch (Exception | OutOfMemoryError e) {
-                String why = e instanceof WallpaperFeed.Failure ? e.getMessage() :
-                        e instanceof java.io.IOException ? "连接失败" : "刷新失败";
-                p.edit().putBoolean("failed", true).putString("status", why + "   保留本地壁纸").commit();
-                Log.w(TAG, "sync failed: " + e.getClass().getSimpleName() + " " + why);
+                OssRepositories.hydrate(app);
+                SharedPreferences p=prefs(app);
+                for (OssRepositories.Repo repo:OssRepositories.all(app)) {
+                    if (repoId!=null && !repo.id.equals(repoId) || library!=null && !repo.owns(library)) continue;
+                    seen=true;
+                    boolean walls=wallpapers && (manual || repo.automatic(p));
+                    boolean art=icons && (manual || CloudIconSubscription.useOss(app));
+                    if (!manual) {
+                        long now=System.currentTimeMillis();
+                        long delta=now-p.getLong(repo.key("attempt"),0);
+                        if (delta>=0 && delta<(p.getBoolean(repo.key("failed"),false)?120000:60000)) walls=false;
+                        long since=now-p.getLong(repo.key("icons.attempt"),0);
+                        if (since>=0 && since<60000) art=false;
+                    }
+                    if (!walls && !art) continue;
+                    if (walls) p.edit().putLong(repo.key("attempt"),System.currentTimeMillis()).apply();
+                    if (art) {
+                        checked=true;
+                        p.edit().putLong(repo.key("icons.attempt"),System.currentTimeMillis()).apply();
+                    }
+                    OssWallpaperSource source;
+                    List<WallpaperFeed.Item> objects;
+                    try {
+                        source=WallpaperPairReceiver.source(app,repo);
+                        objects=source.list();
+                    } catch (Exception | OutOfMemoryError e) {
+                        if (walls) failed(p,repo,e);
+                        if (art) iconsOk=false;
+                        ok=false;
+                        continue;
+                    }
+                    if (art) {
+                        try {
+                            if (!CloudIconSubscription.sync(app,repo,source,objects,library)) iconsOk=false;
+                        } catch (Exception | OutOfMemoryError e) { iconsOk=false; }
+                    }
+                    if (walls) {
+                        try {
+                            syncWallpapers(app,p,source,objects,repo);
+                            if (p.getBoolean(repo.key("failed"),false)) ok=false;
+                        } catch (Exception | OutOfMemoryError e) { failed(p,repo,e); ok=false; }
+                    }
+                }
+                if (checked) {
+                    SharedPreferences.Editor edit=p.edit();
+                    if (library==null || !iconsOk) edit.putBoolean(CloudIconSubscription.FAILED,!iconsOk);
+                    if (iconsOk && library==null) edit.putLong(CloudIconSubscription.CHECKED,System.currentTimeMillis());
+                    edit.apply();
+                }
+            } catch (RuntimeException | OutOfMemoryError error) {
+                ok=false;
+                Log.w(TAG,"Repository check failed: "+error.getClass().getSimpleName());
             } finally {
-                UI.post(() -> {
-                    running = false;
-                    List<Runnable> done = new ArrayList<>(WAITERS);
-                    WAITERS.clear();
-                    for (Runnable callback : done) callback.run();
-                });
+                boolean result=ok && iconsOk && (seen || wallpapers && repoId==null);
+                UI.post(()->{ pending--; if (done!=null) done.accept(result); });
             }
         });
     }
 
-    /** Icon-only refresh also runs while wallpaper sync is paused. */
-    static void refreshIcons(Context context,boolean manual,java.util.function.Consumer<Boolean> done) {
-        Context app=context.getApplicationContext();
-        SharedPreferences p=prefs(app);
-        long elapsed=System.currentTimeMillis()-p.getLong(CloudIconSubscription.CHECKED,0);
-        if (!WallpaperPairReceiver.paired(app) || !CloudIconSubscription.useOss(app) || iconsRunning
-                || !manual && elapsed>=0 && elapsed<60000) {
-            if (done!=null) UI.post(()->done.accept(!manual));
-            return;
-        }
-        iconsRunning=true;
-        runOnWorker(()->{
-            boolean success=false;
-            try {
-                OssWallpaperSource source=WallpaperPairReceiver.source(app);
-                String identity=source.scope();
-                String scope=!p.contains(WallpaperPairReceiver.BOUND_SOURCE) || identity.equals(p.getString(LEGACY_SOURCE,""))
-                        ? "" : identity;
-                CloudIconSubscription.selectSource(app,scope);
-                success=CloudIconSubscription.sync(app,source,source.list());
-            } catch (Exception | OutOfMemoryError unavailable) { CloudIconSubscription.listUnavailable(app); }
-            boolean result=success;
-            UI.post(()->{
-                iconsRunning=false;
-                if (done!=null) done.accept(result);
-            });
-        });
-    }
-
-    private static void sync(Context context, SharedPreferences p) throws Exception {
-        OssWallpaperSource source;
-        String identity;
-        String scope;
-        boolean legacyBinding;
-        List<WallpaperFeed.Item> objects;
-        try {
-            source = WallpaperPairReceiver.source(context);
-            identity = source.scope();
-            legacyBinding = !p.contains(WallpaperPairReceiver.BOUND_SOURCE);
-            scope = legacyBinding || identity.equals(p.getString(LEGACY_SOURCE, "")) ? "" : identity;
-            if (CloudIconSubscription.useOss(context)) CloudIconSubscription.selectSource(context, scope);
-            objects = source.list();
-        } catch (Exception | OutOfMemoryError failure) {
-            CloudIconSubscription.listUnavailable(context);
-            throw failure;
-        }
-        try {
-            syncWallpapers(context, p, source, objects, identity, scope, legacyBinding);
-        } finally {
-            if (CloudIconSubscription.useOss(context)) CloudIconSubscription.sync(context, source, objects);
-        }
+    private static void failed(SharedPreferences p,OssRepositories.Repo repo,Throwable error) {
+        String why=error instanceof WallpaperFeed.Failure?error.getMessage():"连接失败";
+        p.edit().putBoolean(repo.key("failed"),true).putString(repo.key("status"),why+"   保留本地壁纸").apply();
+        Log.w(TAG,"Wallpaper check failed: "+error.getClass().getSimpleName());
     }
 
     private static void syncWallpapers(Context context, SharedPreferences p, OssWallpaperSource source,
-                                       List<WallpaperFeed.Item> objects, String identity, String scope,
-                                       boolean legacyBinding) throws Exception {
+                                       List<WallpaperFeed.Item> objects,OssRepositories.Repo repo) throws Exception {
+        String identity=repo.id,scope=repo.scope;
+        boolean legacyBinding=repo.primary && !p.contains(WallpaperPairReceiver.BOUND_SOURCE);
         File folder = directory(context);
         if (folder == null) throw new WallpaperFeed.Failure("存储不可用");
-        boolean sameCatalog = legacyBinding || identity.equals(p.getString(CATALOG_SOURCE, ""));
-        String catalogText = sameCatalog ? p.getString("catalog", "{}") : "{}";
-        String catalogRevision = sameCatalog ? p.getString("catalogETag", "") : "";
+        boolean sameCatalog = legacyBinding || identity.equals(p.getString(repo.key(CATALOG_SOURCE), ""));
+        String catalogText = sameCatalog ? p.getString(repo.key("catalog"), "{}") : "{}";
+        String catalogRevision = sameCatalog ? p.getString(repo.key("catalogETag"), "") : "";
         boolean catalogChanged = false;
         boolean listedCatalog = false;
         for (WallpaperFeed.Item object : objects) if (object.key.equals(OssWallpaperSource.PREFIX + "_catalog.v1.json")) {
@@ -304,12 +291,12 @@ final class WallpaperSubscription {
                 : result.failed > 0 ? result.failed + " 项待重试   " + result.issue
                 : result.added + result.adopted == 0 && result.removed == 0 ? (catalogChanged ? "已刷新作品目录" : "已是最新")
                 : "同步 " + (result.added + result.adopted) + " 项" + (result.removed == 0 ? "" : "   移出 " + result.removed + " 项");
-        SharedPreferences.Editor changes = p.edit().putString("status", summary).putBoolean("failed", result.failed > 0);
+        SharedPreferences.Editor changes = p.edit().putString(repo.key("status"), summary).putBoolean(repo.key("failed"), result.failed > 0 || result.emptyGuard);
         if (legacyBinding) changes.putString(WallpaperPairReceiver.BOUND_SOURCE, identity)
                 .putString(LEGACY_SOURCE, identity);
-        if (!result.emptyGuard) changes.putString("catalog", catalogText).putString("catalogETag", catalogRevision)
-                .putString(CATALOG_SOURCE, identity).putString("index", WallpaperIndex.write(index))
-                .putLong("success", System.currentTimeMillis());
+        if (!result.emptyGuard) changes.putString(repo.key("catalog"), catalogText).putString(repo.key("catalogETag"), catalogRevision)
+                .putString(repo.key(CATALOG_SOURCE), identity).putString("index", WallpaperIndex.write(index))
+                .putLong(repo.key("success"), System.currentTimeMillis());
         if (!changes.commit()) throw new WallpaperFeed.Failure("无法保存清单");
         int visible = 0;
         List<WallpaperWorks.Work> groups = WallpaperWorks.group(result.items, PosterSlots.choices(context));

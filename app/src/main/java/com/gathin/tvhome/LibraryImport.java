@@ -37,7 +37,7 @@ final class LibraryImport {
             List<WallpaperFeed.Item> before=WallpaperSubscription.items(context);
             LocalImport.Result result=opened.apply(folder,before,WallpaperSubscription::decodes);
             if (result.icons!=null) {
-                CloudIconSubscription.installLocal(context,result.icons);
+                CloudIconSubscription.installLocal(context,result.icons,opened.iconId,true);
                 return result;
             }
             if(result.added+result.updated>0) {

@@ -1,16 +1,11 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
-import android.content.res.Resources;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.drawable.AdaptiveIconDrawable;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 
 import java.util.function.Supplier;
 
@@ -50,45 +45,12 @@ final class PosterIcon {
         if (builtin!=null && (app==null || isPlaceholder(pm,app))) return vector(builtin);
         if (app==null) app=pm.getDefaultActivityIcon();
         if (app==null) return null;
-        return IconPlan.AUTO.equals(source) ? from(app,context.getResources()) : new PosterIcon(app,false,null);
+        return new PosterIcon(app,false,null);
     }
 
     private static boolean isPlaceholder(android.content.pm.PackageManager pm, Drawable icon) {
         Drawable fallback=pm.getDefaultActivityIcon();
         return fallback!=null && icon.getConstantState()!=null && icon.getConstantState()==fallback.getConstantState();
-    }
-
-    private static PosterIcon from(Drawable source, Resources resources) {
-        if (source == null) return null;
-        try {
-            Drawable original = source;
-            boolean system = false;
-            if (Build.VERSION.SDK_INT >= 33 && source instanceof AdaptiveIconDrawable) {
-                Drawable mono = ((AdaptiveIconDrawable)source).getMonochrome();
-                if (mono != null) { original = mono; system=true; }
-            }
-            final int n=84;
-            int[] pixels=new int[n*n];
-            Bitmap sample=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888);
-            try {
-                Rect saved=original.copyBounds();
-                try {
-                    original.setBounds(0,0,n,n);
-                    original.draw(new Canvas(sample));
-                } finally { original.setBounds(saved); }
-                sample.getPixels(pixels,0,n,0,0,n,n);
-            } finally { sample.recycle(); }
-            int[] mask=PosterGlyph.silhouette(pixels,n,system);
-            if (mask != null) {
-                int l=n,t=n,r=0,b=0;
-                for(int i=0;i<mask.length;i++) if ((mask[i]>>>24)>32) {
-                    l=Math.min(l,i%n); r=Math.max(r,i%n); t=Math.min(t,i/n); b=Math.max(b,i/n);
-                }
-                Bitmap cut=Bitmap.createBitmap(mask,t*n+l,n,r-l+1,b-t+1,Bitmap.Config.ARGB_8888);
-                return new PosterIcon(new BitmapDrawable(resources,cut).mutate(), true, null);
-            }
-        } catch (RuntimeException | OutOfMemoryError ignored) { }
-        return new PosterIcon(source, false, null);
     }
 
     void draw(Canvas canvas, float x, float y, float size, int color) {
@@ -100,12 +62,8 @@ final class PosterIcon {
             vector.draw(canvas, x, y, size, color, filter);
             return;
         }
-        if (monochrome) {
-            image.setTint(color);
-            image.setColorFilter(filter);
-        }
         int w=image.getIntrinsicWidth(),h=image.getIntrinsicHeight();
-        float scale = (monochrome ? .86f : 1f) * size;
+        float scale = size;
         float halfW = scale / 2, halfH=halfW;
         if (w>0 && h>0) {halfW *= (float)w/Math.max(w,h);halfH *= (float)h/Math.max(w,h);}
         Rect saved=image.copyBounds();

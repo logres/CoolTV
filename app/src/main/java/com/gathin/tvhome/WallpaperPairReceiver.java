@@ -25,7 +25,6 @@ import javax.crypto.spec.PSource;
  */
 public final class WallpaperPairReceiver extends BroadcastReceiver {
     private static final String STORE = "AndroidKeyStore", ALIAS = "wallpaper-oss-device-v1";
-    private static final String ENVELOPE = "device_envelope";
     static final String BOUND_SOURCE = "device_source";
     private static final int B64 = Base64.NO_WRAP | Base64.URL_SAFE | Base64.NO_PADDING;
 
@@ -36,7 +35,7 @@ public final class WallpaperPairReceiver extends BroadcastReceiver {
     }
 
     static boolean paired(Context context) {
-        return WallpaperSubscription.prefs(context).contains(ENVELOPE);
+        return !OssRepositories.all(context).isEmpty();
     }
 
     private static synchronized String publicKey() throws Exception {
@@ -68,38 +67,34 @@ public final class WallpaperPairReceiver extends BroadcastReceiver {
         }
     }
 
-    static OssWallpaperSource source(Context context) throws Exception {
-        return open(WallpaperSubscription.prefs(context).getString(ENVELOPE, null));
+    static OssWallpaperSource source(Context context,OssRepositories.Repo repo) throws Exception {
+        OssWallpaperSource source=open(WallpaperSubscription.prefs(context).getString(repo.envelope(),null));
+        if (!repo.id.isEmpty() && !source.scope().equals(repo.id)) throw new Exception("Wrong repository");
+        return source;
     }
 
-    private static synchronized String pair(Context context, String envelope,boolean manual) throws Exception {
-        if (paired(context)) return "ALREADY_BOUND";
-        String scope = open(envelope).scope();
-        if (!WallpaperSubscription.prefs(context).edit().putString(ENVELOPE, envelope)
-                .putString(BOUND_SOURCE, scope)
-                .putBoolean("auto", !manual).remove("attempt").remove("success").remove("status")
-                .putBoolean(CloudIconSubscription.USE_OSS,!manual)
-                .remove(CloudIconSubscription.CHECKED).remove(CloudIconSubscription.FAILED).commit())
-            return "STORE_FAILED";
-        String cacheScope=scope.equals(WallpaperSubscription.prefs(context).getString("legacyCloudSource",""))?"":scope;
-        CloudIconSubscription.selectSource(context,cacheScope);
+    private static synchronized String pair(Context context,String envelope,boolean manual,boolean append) throws Exception {
+        if (paired(context) && !append) return "ALREADY_BOUND";
+        OssRepositories.hydrate(context);
+        OssWallpaperSource source=open(envelope);
+        if (OssRepositories.find(context,source.scope())!=null) return "ALREADY_BOUND";
+        if (!OssRepositories.register(context,envelope,source,manual)) return "STORE_FAILED";
+        CloudIconSubscription.reload(context);
         if (!manual) WallpaperSubscription.startAfterPair(context);
         else WallpaperSyncJob.reconcile(context);
         return "PAIRED";
     }
 
-    static synchronized boolean forget(Context context) {
+    static synchronized boolean forget(Context context,OssRepositories.Repo repo) {
         if (WallpaperSubscription.busy()) return false;
-        try {
-            store().deleteEntry(ALIAS);
-            boolean removed = WallpaperSubscription.prefs(context).edit().remove(ENVELOPE)
-                    .putBoolean("auto", false).remove("attempt").remove("success").remove("status").commit();
-            if (removed) {
-                CloudIconSubscription.restoreOfflineSource(context);
-                WallpaperSyncJob.reconcile(context);
-            }
-            return removed;
-        } catch (Exception failure) { return false; }
+        if (!OssRepositories.remove(context,repo)) return false;
+        if (!paired(context)) {
+            try { store().deleteEntry(ALIAS); }
+            catch (Exception failure) { android.util.Log.w("CoolTV.OSS","Device key cleanup deferred"); }
+        }
+        CloudIconSubscription.reload(context);
+        WallpaperSyncJob.reconcile(context);
+        return true;
     }
 
     @Override public void onReceive(Context context, Intent intent) {
@@ -119,12 +114,14 @@ public final class WallpaperPairReceiver extends BroadcastReceiver {
             setResultData(WallpaperSyncJob.schedule(app) ? "QUEUED" : "NOT_QUEUED");
             return;
         }
-        if (!"prepare".equals(command) && !"pair".equals(command) && !"pair-manual".equals(command)) return;
+        boolean prepare="prepare".equals(command) || "prepare-add".equals(command);
+        boolean append="prepare-add".equals(command) || "add".equals(command) || "add-manual".equals(command);
+        if (!prepare && !append && !"pair".equals(command) && !"pair-manual".equals(command)) return;
         PendingResult result = goAsync();
         new Thread(() -> {
             try {
-                result.setResultData("prepare".equals(command) ? (paired(app) ? "ALREADY_BOUND" : "KEY_" + publicKey())
-                        : pair(app, intent.getStringExtra("envelope"),"pair-manual".equals(command)));
+                result.setResultData(prepare ? (!append && paired(app) ? "ALREADY_BOUND" : "KEY_" + publicKey())
+                        : pair(app,intent.getStringExtra("envelope"),command.endsWith("-manual"),append));
             } catch (Exception failure) {
                 result.setResultData("SETUP_FAILED_" + failure.getClass().getSimpleName());
             } finally {

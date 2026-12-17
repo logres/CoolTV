@@ -22,6 +22,10 @@ public final class WallpaperLibraryActivity extends Activity {
         if (WallpaperAgentTasks.GALLERY_CHANGE.equals(key) && gallery!=null && !isFinishing()) {
             gallery.refresh();
             galleryChanged();
+        } else if (gallery!=null && !isFinishing() && (OssRepositories.ENVELOPE.equals(key)
+                || "oss.additional".equals(key) || "oss.host".equals(key) || "https.urls".equals(key)
+                || "https.url".equals(key) || "index".equals(key))) {
+            gallery.refreshSources();
         }
     };
 
@@ -47,10 +51,6 @@ public final class WallpaperLibraryActivity extends Activity {
 
     void showSources() {
         if(!importing && gallery!=null && gallery.isShowing()) gallery.sources();
-    }
-
-    void showSound() {
-        if(gallery!=null && gallery.isShowing()) gallery.sound();
     }
 
     void chooseLocal(int option) {
@@ -103,7 +103,7 @@ public final class WallpaperLibraryActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if(gallery!=null && gallery.backFromRemoved()) return;
+        if(gallery!=null && (gallery.backFromRemoved() || gallery.backFromSource())) return;
         super.onBackPressed();
     }
 

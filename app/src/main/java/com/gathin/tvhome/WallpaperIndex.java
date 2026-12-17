@@ -22,9 +22,10 @@ final class WallpaperIndex {
                 JSONObject o = array.getJSONObject(i);
                 boolean imported = o.optBoolean("imported");
                 String scope = o.optString("sourceScope");
-                if (!scope.isEmpty() && (imported || !scope.matches("(?:https:)?[0-9a-f]{64}"))) continue;
+                if (!scope.isEmpty() && !scope.matches(imported?"[0-9a-f]{64}":"(?:https:)?[0-9a-f]{64}")) continue;
                 WallpaperFeed.Item item = new WallpaperFeed.Item(
                         o.getString("key"), o.getString("etag"), o.getLong("size"), imported, scope);
+                item.kit=o.optString("kit","");
                 item.stamp = o.optLong("stamp");
                 item.original = o.optString("local", "");
                 item.title = o.optString("title", "");
@@ -97,6 +98,7 @@ final class WallpaperIndex {
                 .put("subscribed", item.subscribed).put("order", item.sortIndex)
                 .put("preferenceRevision", item.preferenceRevision).put("collection", item.collection)
                 .put("width", item.width).put("height", item.height).put("fps", item.fps).put("audio", item.audio);
+        if (!item.kit.isEmpty()) entry.put("kit",item.kit);
         if (item.design!=null) entry.put("design",item.design.json());
         if (!item.sourceScope.isEmpty()) entry.put("sourceScope", item.sourceScope);
         return entry;

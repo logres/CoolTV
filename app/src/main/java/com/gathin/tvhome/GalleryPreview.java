@@ -103,7 +103,7 @@ final class GalleryPreview extends Dialog {
         actions.setClipChildren(false);
         actions.setClipToPadding(false);
         bar.addView(actions,new LinearLayout.LayoutParams(-2,dp(56)));
-        pin=addAction(actions,"设为固定",108,this::pin);
+        pin=addAction(actions,"用作壁纸",108,this::pin);
         pin.setVisibility(removed?View.GONE:View.VISIBLE);
         editions=addAction(actions,"切换版本",145,()->{
             index=(index+1)%work.variants.size();

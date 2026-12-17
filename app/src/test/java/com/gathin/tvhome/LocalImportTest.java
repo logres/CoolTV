@@ -52,6 +52,20 @@ public final class LocalImportTest {
         return false;
     };
 
+    @Test public void namedKitsCanReuseTheSameWorkIdWithoutColliding() throws Exception {
+        File input=write(disk.newFolder("input"),"air.jpg",IMAGE);
+        File cache=disk.newFolder("cache");
+        LocalImport.Result a=file(input).named("群像").apply(cache,List.of(),DECODE);
+        LocalImport.Result b=file(input).named("画报").apply(cache,a.entries,DECODE);
+        List<WallpaperFeed.Item> saved=WallpaperIndex.read(WallpaperIndex.write(b.entries));
+        assertEquals(2,saved.size());
+        assertEquals("群像",saved.get(0).kit);
+        assertEquals("画报",saved.get(1).kit);
+        org.junit.Assert.assertNotEquals(saved.get(0).workId(),saved.get(1).workId());
+        org.junit.Assert.assertNotEquals(saved.get(0).name(),saved.get(1).name());
+        assertEquals(1,file(input).named("群像").apply(cache,saved,NO_DECODE).reused);
+    }
+
     @Test public void importsOneFileByContentAndReusesItUnderAnotherName() throws Exception {
         File source = disk.newFolder("source");
         File cache = disk.newFolder("cache");

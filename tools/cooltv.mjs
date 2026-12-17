@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
 
-const help = `CoolTV 1.6.0    node tools/cooltv.mjs <命令> [参数]
+const help = `CoolTV 1.7.0    node tools/cooltv.mjs <命令> [参数]
 
 电视
   tv devices                                 列出已连接设备
   tv open                                    在前台打开 CoolTV
   tv status | dock | list                    读取状态、桌面应用顺序、作品与版本
-  tv icons [--app 包名] [--source 来源]       查看或设置整套、单独应用图标
-  tv oss <icons|wallpapers> --mode <once|sync|pause>  从已配对的 OSS 导入一次、持续同步或暂停
-  tv push <目录或单个资源包>                   发送图库、.cooltv 或 .coolicons
-  tv subscribe <HTTPS 地址>                   新增一个静态图库订阅
-  tv unsubscribe https                       停止 HTTPS 订阅，保留缓存
+  tv icons [--app 包名]                      查看全部图标库或某应用实际使用的图标
+  tv icons --source <图标库 ID>               设置唯一主用库，缺图优先用应用原图
+  tv oss <icons|wallpapers> --mode <once|sync|pause>  导入一次、持续同步或暂停
+  tv oss icons --mode update [--library ID]  立即更新指定库或所有在线库
+  tv push <目录或单个资源包> [--name 名称]     发送图库、.cooltv 或 .coolicons
+  tv subscribe <HTTPS 地址> [--source oss]    添加一个长期订阅
+  tv unsubscribe https [--scope 来源编号]     停止指定订阅，保留缓存
   tv use <作品 ID> | preset <编号>            固定壁纸或切换预设
   tv refresh | result <任务 ID>              刷新订阅或查询进度
-  除 devices 外均需 --serial <序列号>。OSS 配对用 java tools/PairTv.java pair。
+  除 devices 外均需 --serial <序列号>。私有 OSS 配对用 java tools/PairTv.java pair，追加用 add。
 
 电脑
   import <文件或目录...> --library <图库>      生成或追加媒体与构图
@@ -30,14 +32,14 @@ const help = `CoolTV 1.6.0    node tools/cooltv.mjs <命令> [参数]
   seed <图库> --config <配置>                 首次发布到空前缀
   init --config <配置>                       只补缺少的空清单
   sync <图库> --config <配置>                 合并增量更新
-  sync-icons <图库或图标包> --config <配置>    只按包名合并图标
+  sync-icons <图库或图标包> --config <配置> [--name 库名]    更新独立图标库
 
 写操作默认预演。--apply 执行，--json 输出结构化结果，<命令> --help 查看参数。`;
 
 export async function run(args) {
   const [command, ...rest] = args;
   if (!command || command === '--help' || command === '-h') return console.log(help);
-  if (command === '--version') return console.log('1.6.0');
+  if (command === '--version') return console.log('1.7.0');
   switch (command) {
     case 'pack': case 'export': case 'pack-icons':
       return (await import('./pack.mjs')).runPack(args);

@@ -62,6 +62,8 @@ final class OssWallpaperSource implements WallpaperFeed.Source {
         return hex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
     }
 
+    String host() { return bucket+".oss-"+region+".aliyuncs.com"; }
+
     String scope() throws Exception {
         return digest(region + "\n" + bucket);
     }
@@ -138,7 +140,7 @@ final class OssWallpaperSource implements WallpaperFeed.Source {
     }
 
     @Override public void download(WallpaperFeed.Item item, OutputStream out) throws Exception {
-        boolean icons = ICONS_KEY.equals(item.key) && CloudIconCache.validObject(item.etag, item.size);
+        boolean icons = IconLibrary.fromKey(item.key)!=null && CloudIconCache.validObject(item.etag, item.size);
         if (!icons && !WallpaperFeed.validKey(item.key) && !(item.key.equals(PREFIX + "_catalog.v1.json")
                 && item.size > 0 && item.size <= 1024 * 1024 && item.etag.matches("\"[0-9a-zA-Z_-]{1,128}\""))) throw new IOException("Invalid object");
         HttpsURLConnection conn = open(encode(item.key, true), "");

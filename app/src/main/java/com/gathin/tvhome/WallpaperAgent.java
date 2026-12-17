@@ -36,9 +36,16 @@ final class WallpaperAgent {
             case "preset": return preset(app,request.number);
             case "import": case "oss": case "refresh": case "subscribe": return WallpaperAgentTasks.enqueue(app,request);
             case "unsubscribe":
-                if (WallpaperAgentTasks.busy(WallpaperAgentTasks.last(app)) || !HttpsSubscription.stop(app))
+                List<HttpsSubscription.Feed> feeds=HttpsSubscription.all(app);
+                String id=null;
+                if (request.scope==null && feeds.size()>1) throw new WallpaperAgentProtocol.Invalid("请指定要退订的 scope");
+                if (request.scope!=null) {
+                    for (HttpsSubscription.Feed f:feeds) if (request.scope.equals(scope(f.scope))) id=f.id;
+                    if (id==null) throw new WallpaperAgentProtocol.Invalid("未找到该订阅");
+                }
+                if (WallpaperAgentTasks.busy(WallpaperAgentTasks.last(app)) || !HttpsSubscription.stop(app,id))
                     throw new WallpaperAgentProtocol.Invalid("正在处理订阅，请稍后重试");
-                return object("ok",true,"https",false,"paired",WallpaperPairReceiver.paired(app));
+                return object("ok",true,"https",HttpsSubscription.enabled(app),"paired",WallpaperPairReceiver.paired(app));
             case "result":
                 JSONObject receipt=WallpaperAgentTasks.get(app,request.token);
                 return receipt==null?object("ok",false,"error","任务不存在"):receipt;
@@ -49,37 +56,33 @@ final class WallpaperAgent {
     private static JSONObject icons(Context app,WallpaperAgentProtocol.Request request) throws Exception {
         String pkg=request.id, label=null;
         CloudIconSubscription.Snapshot snapshot=CloudIconSubscription.ready(app);
-        JSONArray choices=new JSONArray();
+        JSONArray choices=new JSONArray(),libraries=new JSONArray();
         boolean built=false;
         if (pkg!=null) {
             for (AllAppsActivity.AppEntry entry:AllAppsActivity.launchable(app))
                 if (entry.pkg.equals(pkg)) { label=entry.label; break; }
             if (label==null) throw new WallpaperAgentProtocol.Invalid("未找到可启动的应用");
             built=BuiltinAppIcons.find(app,pkg,label)!=null;
-            choices.put(IconPlan.FOLLOW);
-            if (built) choices.put(IconPlan.BUILTIN);
-            if (snapshot.cloudPack().containsKey(pkg)) choices.put(IconPlan.OSS);
-            if (snapshot.localPack().containsKey(pkg)) choices.put(IconPlan.LOCAL);
-        } else {
-            choices.put(IconPlan.AUTO).put(IconPlan.BUILTIN);
-            if (!snapshot.cloudPack().isEmpty()) choices.put(IconPlan.OSS);
-            if (!snapshot.localPack().isEmpty()) choices.put(IconPlan.LOCAL);
-            if (!snapshot.plan.picks.isEmpty()) choices.put(IconPlan.MIX);
         }
-        choices.put(IconPlan.ORIGINAL);
         if ("setIcons".equals(request.op)) {
-            if (pkg!=null && IconPlan.BUILTIN.equals(request.source) && !built)
-                throw new WallpaperAgentProtocol.Invalid("该应用没有内置图标");
-            try { snapshot=CloudIconSubscription.choose(app,pkg,request.source); }
-            catch (IllegalArgumentException unavailable) { throw new WallpaperAgentProtocol.Invalid("图标来源不可用"); }
+            try { snapshot=CloudIconSubscription.choose(app,request.source); }
+            catch (IllegalArgumentException unavailable) { throw new WallpaperAgentProtocol.Invalid("图标库不可用"); }
         }
-        IconPlan plan=snapshot.plan;
-        return object("ok",true,"mode",plan.mode,"base",plan.foundation(),"app",pkg,"label",label,
-                "selected",pkg==null ? plan.mode : plan.chosen(pkg),
-                "effective",pkg==null ? null : snapshot.source(pkg,built),
-                "available",choices,"saved",plan.picks.size(),
-                "builtin",BuiltinAppIcons.refined(app).size(),"local",snapshot.localPack().size(),
-                "oss",snapshot.cloudPack().size());
+        String primary=snapshot.plan.mode;
+        int builtin=IconResources.builtin(app).size();
+        choices.put(IconPlan.ORIGINAL).put(IconPlan.BUILTIN);
+        for (String library:snapshot.packs.keySet()) choices.put(library);
+        for (int i=0;i<choices.length();i++) {
+            String library=choices.getString(i);
+            int count=IconPlan.ORIGINAL.equals(library)?AllAppsActivity.launchable(app).size():
+                    IconPlan.BUILTIN.equals(library)?builtin:snapshot.pack(library).size();
+            libraries.put(object("id",library,"name",IconLibrary.title(library),"count",count,
+                    "updatable",IconLibrary.remote(library),"active",primary.equals(library)));
+        }
+        return object("ok",true,"mode",primary,"app",pkg,"label",label,"selected",primary,
+                "effective",pkg==null ? null : snapshot.source(pkg,built),"libraries",libraries,
+                "available",choices,"autoUpdate",CloudIconSubscription.useOss(app),
+                "builtin",builtin,"local",snapshot.count(true),"oss",snapshot.count(false));
     }
 
     private static JSONObject dock(Context app) {
@@ -103,11 +106,16 @@ final class WallpaperAgent {
             if (preset.number>0) presets.put(object("number",preset.number,"name",preset.name,
                     "count",preset.entries.size()));
         }
+        JSONArray feeds=new JSONArray();
+        for (HttpsSubscription.Feed feed:HttpsSubscription.all(app))
+            feeds.put(object("host",feed.host,"scope",scope(feed.scope),"oss",feed.oss,
+                    "autoUpdate",feed.automatic(WallpaperSubscription.prefs(app))));
         JSONObject last=WallpaperAgentTasks.last(app);
         return object("ok",true,"paired",WallpaperPairReceiver.paired(app),"busy",WallpaperSubscription.busy() || WallpaperAgentTasks.busy(last),
                 "https",HttpsSubscription.enabled(app),"httpsHost",HttpsSubscription.host(app),"packages",true,
-                "iconMode",CloudIconSubscription.ready(app).plan.mode,
-                "ossWallpapers",WallpaperPairReceiver.paired(app) && WallpaperSubscription.prefs(app).getBoolean("auto",true),
+                "iconMode",CloudIconSubscription.ready(app).plan.mode,"iconLibraries",true,
+                "privateBuckets",OssRepositories.all(app).size(),"httpsFeeds",feeds,
+                "ossWallpapers",OssRepositories.automatic(app),
                 "httpsSync",HttpsSubscription.enabled(app) && HttpsSubscription.automatic(app),
                 "scheduled",WallpaperSyncJob.scheduled(app),"intervalMinutes",WallpaperSubscription.INTERVAL/60000,
                 "ossChecked",WallpaperSubscription.prefs(app).getLong("success",0),
@@ -132,9 +140,12 @@ final class WallpaperAgent {
 
     private static String source(WallpaperFeed.Item item) { return item.source(); }
     private static String scope(WallpaperFeed.Item item) {
-        if (item.sourceScope.isEmpty()) return null;
+        return scope(item.sourceScope);
+    }
+    private static String scope(String sourceScope) {
+        if (sourceScope.isEmpty()) return null;
         // Expose an opaque selector, never a path or the value stored in the private index.
-        try { return OssWallpaperSource.digest("agent-scope\n"+item.sourceScope); }
+        try { return OssWallpaperSource.digest("agent-scope\n"+sourceScope); }
         catch (Exception unavailable) { return null; }
     }
 
@@ -147,7 +158,7 @@ final class WallpaperAgent {
         int position=0;
         for (WallpaperWorks.Work work:works) for (WallpaperFeed.Item item:work.variants) {
             if (position++>=offset && items.length()<limit) {
-                items.put(object("id",item.catalogId(),"source",source(item),"scope",scope(item),"title",display(item.label(),150),"variant",item.variantId(),
+                items.put(object("id",item.catalogId(),"source",source(item),"scope",scope(item),"kit",item.kit.isEmpty()?null:item.kit,"title",display(item.label(),150),"variant",item.variantId(),
                         "label",display(item.variantLabel,70),"preferred",item.preferred,"video",item.video(),"width",item.width,"height",item.height));
             }
         }

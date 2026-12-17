@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs/promises'), path=require('node:path');
-const {ICONS,check,fail,mark,digest}=require('./library.cjs');
+const {iconKey,check,fail,mark,digest}=require('./library.cjs');
 const {parseSvg,validatePaths}=require('./icons-svg.cjs');
 const MAX=512*1024, PACKAGE=/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
 
@@ -32,14 +32,14 @@ function decode(raw){
   }catch{fail('图库图标库格式异常，已暂停覆盖。壁纸仍可独立发布',409)}
 }
 class IconLibrary {
-  constructor(library){this.library=library; this.cached=null}
+  constructor(library,name){this.key=iconKey(name);this.library=library; this.cached=null}
   async state(objects){
     const remote=this.library.remote;
-    const obj=(objects||await remote.list()).get(ICONS);
+    const obj=(objects||await remote.list()).get(this.key);
     if(!obj)return {revision:'missing',icons:[],bytes:0};
     check(Number.isInteger(obj.bytes)&&obj.bytes>0&&obj.bytes<=MAX&&/^[a-f0-9]{32}$/.test(obj.etag),'图标清单大小或版本异常',409);
     if(this.cached?.revision===obj.etag && this.cached.bytes===obj.bytes)return this.cached;
-    const data=await remote.readIcons();
+    const data=await remote.readIcons(this.key);
     check(data.length===obj.bytes&&digest(data,'md5')===obj.etag,'图标库刚刚发生变化，请刷新',409);
     return this.cached={revision:obj.etag,icons:decode(data),bytes:data.length};
   }
@@ -58,8 +58,8 @@ class IconLibrary {
       await fs.writeFile(file,data,{flag:'wx'});
       try{
         const latest=await lib.remote.list();
-        check((latest.get(ICONS)?.etag||'missing')===before.revision,'发布前图标库发生变化，请刷新',409);
-        await lib.remote.putIcons(file,digest(data),before.revision==='missing');
+        check((latest.get(this.key)?.etag||'missing')===before.revision,'发布前图标库发生变化，请刷新',409);
+        await lib.remote.putIcons(file,digest(data),before.revision==='missing',this.key);
       }finally{await fs.unlink(file).catch(()=>{})}
       const verified=await this.state();
       check(verified.revision===etag&&verified.bytes===data.length,'图库图标版本未能确认，请刷新核对',409);

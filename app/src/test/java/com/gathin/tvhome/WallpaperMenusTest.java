@@ -12,16 +12,12 @@ public class WallpaperMenusTest {
     }
 
     @Test public void aLocalGalleryHasNoDeadSyncControls() {
-        WallpaperMenu menu=WallpaperMenus.sources(false,false);
-        assertEquals(Arrays.asList("本地导入","HTTPS 订阅","OSS 仓库"),names(menu));
-        assertEquals("未连接",menu.rows.get(2).value);
-        assertEquals("已连接",WallpaperMenus.sources(true,false).rows.get(2).value);
         assertEquals(Arrays.asList("图片和视频","壁纸包","图库文件夹","扫描导入目录"),names(WallpaperMenus.imports()));
     }
 
     @Test public void filterMarksTheSavedValueSeparatelyFromTheCursor() {
-        WallpaperMenu p=WallpaperMenus.filter(2,"山海风景");
-        assertEquals(Arrays.asList("全部类型","静态图","视频","带音轨","作品集"),names(p));
+        WallpaperMenu p=WallpaperMenus.filter(2,"山海风景","海报");
+        assertEquals(Arrays.asList("全部类型","静态图","视频","带音轨","作品集","来源"),names(p));
         assertTrue(p.current().checked);
         assertEquals("视频",p.current().label);
         p.move(2);
@@ -31,14 +27,15 @@ public class WallpaperMenusTest {
         assertEquals("山海风景",p.current().value);
     }
 
-    @Test public void pairedGallerySurfacesManualAndAutomaticSync() {
-        WallpaperMenu on=WallpaperMenus.repository(true,"15:38");
-        assertEquals(Arrays.asList("立即同步","持续同步","解除配对"),names(on));
-        assertEquals("15:38",on.rows.get(0).value);
-        assertTrue(on.rows.get(1).toggle);
-        assertEquals("开",on.rows.get(1).value);
-        assertEquals("关",WallpaperMenus.repository(false,"").rows.get(1).value);
-        assertEquals("导入一次",WallpaperMenus.repository(false,"").rows.get(0).label);
+    @Test public void allSourcesDefaultToOneGridAndASeparateFilter() {
+        WallpaperMenu all=WallpaperMenus.filter(0,"","全部");
+        assertEquals("全部",all.rows.get(5).value);
+        assertTrue(all.rows.get(5).opens);
+        WallpaperFeed.Item kit=new WallpaperFeed.Item("image.jpg","",10,true,"kit");
+        WallpaperFeed.Item web=new WallpaperFeed.Item("image.jpg","",10,false,"https:kit");
+        WallpaperFeed.Item oss=new WallpaperFeed.Item("image.jpg","",10,false,"kit");
+        assertNotEquals(GallerySources.key(kit),GallerySources.key(web));
+        assertNotEquals(GallerySources.key(kit),GallerySources.key(oss));
     }
 
     @Test public void gearKeepsInputsFirstAndOneDesktop() {
