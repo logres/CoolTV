@@ -108,7 +108,7 @@ final class OssWallpaperSource implements WallpaperFeed.Source {
     private static void check(HttpsURLConnection conn) throws IOException {
         int code = conn.getResponseCode();
         if (code != 200) throw new WallpaperFeed.Failure(code == 403 ? "没有读取权限或电视时间不准"
-                : code == 412 ? "云端正在更新" : "OSS 请求失败 " + code);
+                : code == 412 ? "OSS 仓库正在更新" : "OSS 请求失败 " + code);
     }
 
     static String query(String continuation) {
@@ -145,7 +145,7 @@ final class OssWallpaperSource implements WallpaperFeed.Source {
         try {
             conn.setRequestProperty("If-Match", item.etag);
             check(conn);
-            if (!item.etag.equals(conn.getHeaderField("ETag"))) throw new WallpaperFeed.Failure("云端版本已变化");
+            if (!item.etag.equals(conn.getHeaderField("ETag"))) throw new WallpaperFeed.Failure("OSS 版本已变化");
             String expected = conn.getHeaderField("x-oss-meta-sha256");
             MessageDigest check = MessageDigest.getInstance("SHA-256");
             try (InputStream in = conn.getInputStream()) {

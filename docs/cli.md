@@ -37,7 +37,7 @@ node tools/cooltv.mjs edit coastal-light --library ./library --variant original 
 | 只排除视频，首选改为静态 | `--variant motion --exclude --preferred original` | `sync` |
 | 重新纳入视频 | `--variant motion --include` | `sync` 另加 `--include star-watch/motion` |
 
-`edit` 只改本地清单。要实际变更电视的 OSS 订阅，要分别对 `edit` 和 `sync` 加 `--apply`。某个版本已在云端退订时，需要显式 `--include` 才能恢复。发布退订后 OSS 仍保存原件，仍产生相应存储费用。CLI 没有删除云端原件的命令。ADB 和 U 盘导入按增量添加或更新，不会清空电视原有本地作品。
+`edit` 只改本地清单。要实际变更电视的 OSS 订阅，要分别对 `edit` 和 `sync` 加 `--apply`。某个版本已在 OSS 退订时，需要显式 `--include` 才能恢复。发布退订后 OSS 仍保存原件，仍产生相应存储费用。CLI 没有删除 OSS 原件的命令。ADB 和 U 盘导入按增量添加或更新，不会清空电视原有本地作品。
 
 ## 按应用包名维护图标
 
@@ -63,7 +63,7 @@ node tools/cooltv.mjs sync-icons ./Icons.coolicons --config ./cloud.json --json
 
 - [直接推送](adb.md)用 `node tools/cooltv.mjs tv push ./library --serial TV_SERIAL --apply --json`。完成后以 `tv list` 核对，再用 `tv use` 选择版本。
 - [U 盘](local.md)复制整个 `tv` 文件夹，授权 CoolTV 读取一次。
-- [OSS 首发](oss.md)用 `seed`，后续用 [sync](sync.md)。`node tools/cooltv.mjs list --config ./cloud.json --json` 读取云端，`tv list` 读取电视本机，两者可能在下次刷新前不同。
+- [OSS 首发](oss.md)用 `seed`，后续用 [sync](sync.md)。`node tools/cooltv.mjs list --config ./cloud.json --json` 读取 OSS 仓库，`tv list` 读取电视本机，两者可能在下次刷新前不同。
 
 ## 并发和故障
 

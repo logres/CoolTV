@@ -48,7 +48,8 @@ node tools/cooltv.mjs tv status --serial SERIAL --json
 - 离线分享用 `pack 图库 --out ./Travel.cooltv`，静态站点用 `export 图库 --out ./site`。输出位置须为图库外的新路径。`export` 只写本地目录。部署需明确的站点和授权，检查可见范围、作品权利及原文件元数据。先上传媒体，再更新 `index.json`。
 - `tv subscribe https://example.org/art/ --serial SERIAL` 订阅用户提供的 HTTPS 目录或直接的 JSON 地址。必须由系统信任，无登录、查询参数或重定向。核对 `status` 的 `https`、`httpsHost` 和 `paired`。一个 HTTPS 地址可与原 OSS 同时使用。已有不同地址时先说明替换影响，只有需要换站或明确停止才用 `tv unsubscribe https`。停止更新保留缓存。避免将私有链接、密钥写入清单。
 - 优先使用 CoolTV CLI 和订阅。已有 `.cooltv` 或 `.coolicons` 时用 `tv push 文件名 --serial SERIAL`，无需在电视选文件。`tv push --apply` 会直接导入，图标包会替换旧本地包，先核对 `localIcons`。普通图库、壁纸包和 HTTPS 订阅不带图标。自定义图标可用 `pack-icons 图库 --out ./Icons.coolicons` 导出。
-- 1.5 起用 `tv icons --serial SERIAL --json` 查全局方案，`--app 应用包名` 查单个应用。先读 `available` 和 `effective`。整套用 `--source auto|builtin|oss|local|original|mix`，单个应用用 `--app 包名 --source builtin|oss|local|original|follow`。核对预演后按授权加 `--apply`。若 `saved` 大于零而当前不在 `mix`，继续原搭配前先恢复 `mix`，避免直接创建新搭配。写完重新查询。电视入口为「布局 → 应用图标」或在应用上长按确定。
+- 1.5 起用 `tv icons --serial SERIAL --json` 查全局方案，`--app 应用包名` 查单个应用。先读 `available` 和 `effective`。整套用 `--source auto|builtin|oss|local|original|mix`，单个应用用 `--app 包名 --source builtin|oss|local|original|follow`。核对预演后按授权加 `--apply`。1.6 默认使用应用原图。首页「图标」或长按应用可逐项指定。继续原搭配时先恢复 `mix`。切换整套保留逐项记忆，编辑单个应用会以所选整套为基础重新启用这些选择。写完重新查询。
+- 1.6 可用 `tv oss icons|wallpapers --mode once|sync|pause --serial SERIAL` 预演。`once` 保留开关，图标另存本地包，已有包先说明覆盖范围，获得授权后才加 `--replace`。壁纸沿用当前仓库缓存。`sync` 开启并检查，`pause` 暂停该来源。新配对只需接入仓库时用 `PairTv.java pair --manual`。完成后读 `tv status --json` 的 `ossWallpapers`、`ossIcons`、`scheduled`、`iconsFailed`，切勿把预定间隔描述成推送时限。
 - 只更新 OSS 图标用 `sync-icons ./Icons.coolicons --config 配置文件`。先看 `packages` 和 `iconRevision`，再加 `--revision` 和 `--apply`。按包名合并，其他包保留。`seed` 和 `sync` 默认只处理壁纸。
 
 ## 订阅自己的 OSS

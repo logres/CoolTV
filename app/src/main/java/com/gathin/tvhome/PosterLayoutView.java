@@ -13,12 +13,11 @@ final class PosterLayoutView extends View {
     private final MainActivity home;
     private final PosterHome stage;
     private final PosterPaint pen;
-    private final RectF[] tiles = new RectF[7];
+    private final RectF[] tiles = new RectF[6];
     private final Bitmap frame;
     private final PosterLayoutEditor editor;
     private final PageMotion pages = new PageMotion();
     private boolean released, committed, advancedPage;
-    private WallpaperSheet icons;
     private final boolean followed;
     private final int savedPosition, suggested;
 
@@ -41,14 +40,12 @@ final class PosterLayoutView extends View {
         }
         tiles[4] = new RectF(1342, 778, 1618, 851);
         tiles[5] = new RectF(1637, 778, 1817, 851);
-        tiles[6] = new RectF(1342, 882, 1817, 958);
         preview();
     }
 
     void dispose() {
         pages.stop();
         released = true;
-        if (icons!=null) icons.dismiss();
         stage.finishPreview(committed, editor.draft());
     }
 
@@ -63,7 +60,6 @@ final class PosterLayoutView extends View {
         if (choice < 4) current=PosterStyle.TITLES[choice];
         else if (choice == PosterLayoutEditor.FOLLOW) current=stage.followLabel();
         else if (choice == PosterLayoutEditor.ADVANCED) current="高级";
-        else if (choice == PosterLayoutEditor.ICONS) current="应用图标，全局";
         else if (choice == PosterLayoutEditor.FIT) current="填充，"+PosterLayoutEditor.LABELS[editor.fitIndex()];
         else if (choice == PosterLayoutEditor.SCALE) current="桌面缩放，"+editor.style().scale+"%";
         else current=choice==PosterLayoutEditor.SAVE?"保存":"恢复推荐";
@@ -98,28 +94,9 @@ final class PosterLayoutView extends View {
     }
 
     private void confirm() {
-        if (editor.focus()==PosterLayoutEditor.ICONS) {
-            openIcons();
-            return;
-        }
         if (!editor.confirm()) { preview(); return; }
         committed = true;
         home.closePosterPicker(true);
-    }
-
-    private void openIcons() {
-        if (released || icons!=null) return;
-        editor.select(PosterLayoutEditor.ICONS);
-        preview();
-        setVisibility(INVISIBLE);
-        icons=AppIconMenu.open(home,()->{
-            icons=null;
-            if (!released) {
-                setVisibility(VISIBLE);
-                requestFocus();
-                preview();
-            }
-        });
     }
 
     @Override public boolean performClick() {
@@ -209,15 +186,6 @@ final class PosterLayoutView extends View {
         color = advanced ? INK : WHITE;
         pen.text(c,"高级",1712,815,33,color,1,96,true,false);
         pen.icon(c,"right",1775,815,29,color);
-        boolean appIcons=choice==PosterLayoutEditor.ICONS;
-        RectF item=tiles[6];
-        pen.box(c,item.left,864,item.right,866,1,0x36ffffff);
-        if(appIcons) pen.mark(c,item.left+8,item.top,item.width()-18,item.height(),PosterRibbon.PAPER,PosterRibbon.SKY);
-        color=appIcons ? INK : WHITE;
-        pen.icon(c,"apps",1382,920,34,color);
-        pen.text(c,"应用图标",1423,920,33,color,1,195,false,false);
-        pen.text(c,"全局",1700,920,28,appIcons?INK:0xffc3d0df,1,86,true,false);
-        pen.icon(c,"right",1775,920,29,color);
     }
 
     private void touchAdvanced(float x, float y) {

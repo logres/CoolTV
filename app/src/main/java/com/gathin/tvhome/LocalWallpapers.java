@@ -102,7 +102,7 @@ final class LocalWallpapers {
             if (pause) lines.add("当前预设将为空，轮换暂停");
             else if (current && !fixed) lines.add("正在使用，换图后生效");
             if(fixed) lines.add("固定槽位仍保留这一版");
-            lines.add("可在「已移除」恢复，云端保留");
+            lines.add("可在「已移除」恢复，来源保留");
             return android.text.TextUtils.join("\n",lines);
         }
 

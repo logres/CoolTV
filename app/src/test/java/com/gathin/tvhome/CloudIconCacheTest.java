@@ -19,6 +19,15 @@ import static org.junit.Assert.assertTrue;
 public final class CloudIconCacheTest {
     @Rule public final TemporaryFolder directory = new TemporaryFolder();
 
+    @Test public void completeListingsDistinguishRemovalFromMalformedUpdates() throws Exception {
+        WallpaperFeed.Item icons=new WallpaperFeed.Item(OssWallpaperSource.ICONS_KEY,"\"v2\"",99);
+        assertEquals(icons,CloudIconSubscription.listed(java.util.Collections.singletonList(icons)));
+        assertEquals(null,CloudIconSubscription.listed(java.util.Collections.emptyList()));
+        assertThrows(IOException.class,()->CloudIconSubscription.listed(java.util.Arrays.asList(icons,icons)));
+        assertThrows(IOException.class,()->CloudIconSubscription.listed(java.util.Collections.singletonList(
+                new WallpaperFeed.Item(OssWallpaperSource.ICONS_KEY,"bad",0))));
+    }
+
     @Test public void atomicallyReplacesPayloadAndRevisionTogether() throws Exception {
         File cache = new File(directory.getRoot(), "icons");
         byte[] one = "{\"version\":1,\"icons\":[]}".getBytes(StandardCharsets.UTF_8);

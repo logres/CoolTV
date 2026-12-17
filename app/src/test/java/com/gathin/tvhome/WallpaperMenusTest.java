@@ -13,7 +13,7 @@ public class WallpaperMenusTest {
 
     @Test public void aLocalGalleryHasNoDeadSyncControls() {
         WallpaperMenu menu=WallpaperMenus.sources(false,false);
-        assertEquals(Arrays.asList("本地导入","HTTPS 订阅","OSS 订阅"),names(menu));
+        assertEquals(Arrays.asList("本地导入","HTTPS 订阅","OSS 仓库"),names(menu));
         assertEquals("未连接",menu.rows.get(2).value);
         assertEquals("已连接",WallpaperMenus.sources(true,false).rows.get(2).value);
         assertEquals(Arrays.asList("图片和视频","壁纸包","图库文件夹","扫描导入目录"),names(WallpaperMenus.imports()));
@@ -32,12 +32,13 @@ public class WallpaperMenusTest {
     }
 
     @Test public void pairedGallerySurfacesManualAndAutomaticSync() {
-        WallpaperMenu on=WallpaperMenus.cloud(true,"15:38");
-        assertEquals(Arrays.asList("立即刷新","自动刷新","解除配对"),names(on));
+        WallpaperMenu on=WallpaperMenus.repository(true,"15:38");
+        assertEquals(Arrays.asList("立即同步","持续同步","解除配对"),names(on));
         assertEquals("15:38",on.rows.get(0).value);
         assertTrue(on.rows.get(1).toggle);
         assertEquals("开",on.rows.get(1).value);
-        assertEquals("关",WallpaperMenus.cloud(false,"").rows.get(1).value);
+        assertEquals("关",WallpaperMenus.repository(false,"").rows.get(1).value);
+        assertEquals("导入一次",WallpaperMenus.repository(false,"").rows.get(0).label);
     }
 
     @Test public void gearKeepsInputsFirstAndOneDesktop() {

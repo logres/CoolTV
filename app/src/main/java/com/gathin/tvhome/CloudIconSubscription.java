@@ -18,7 +18,8 @@ final class CloudIconSubscription {
     static final String CHANGE = "appIconGeneration";
     static final String LOCAL_SOURCE = "local";
     private static final String SOURCE = "appIconSource";
-    private static final String USE_OSS = "appIconsUseOss";
+    static final String CHECKED="icons.checked", FAILED="icons.failed";
+    static final String USE_OSS = "appIconsUseOss";
     private static final String MODE="icon.mode", BASE="icon.base", PICKS="icon.picks";
     private static final String TAG = "TvHome.Icons";
     private static final Revision EMPTY = new Revision("", 0, 0, Collections.emptyMap());
@@ -97,6 +98,7 @@ final class CloudIconSubscription {
             prefs(context).edit().putBoolean(USE_OSS, enabled).apply();
             publish(context, current.local, current.remote);
         }
+        WallpaperSyncJob.reconcile(context);
     }
 
     static Snapshot snapshot(Context context) {
@@ -127,11 +129,12 @@ final class CloudIconSubscription {
             SharedPreferences prefs = prefs(context);
             if (scope.equals(prefs.getString(SOURCE, ""))) {
                 load(context);
+                if (current.useOss!=useOss(context)) publish(context,current.local,current.remote);
                 return;
             }
             Revision local = current == null ? read(context, LOCAL_SOURCE) : current.local;
             Revision remote = LOCAL_SOURCE.equals(scope) ? EMPTY : read(context, scope);
-            prefs.edit().putString(SOURCE, scope).apply();
+            prefs.edit().putString(SOURCE, scope).remove(CHECKED).remove(FAILED).apply();
             publish(context, local, remote);
         }
     }
@@ -205,7 +208,7 @@ final class CloudIconSubscription {
 
     private static void publish(Context context, Revision local, Revision remote) {
         SharedPreferences store=prefs(context);
-        IconPlan plan=IconPlan.read(store.getString(MODE,IconPlan.AUTO),store.getString(BASE,IconPlan.AUTO),
+        IconPlan plan=IconPlan.read(store.getString(MODE,IconPlan.DEFAULT.mode),store.getString(BASE,IconPlan.DEFAULT.base),
                 store.getStringSet(PICKS,Collections.emptySet()));
         current = new Snapshot(local,remote,useOss(context),plan);
         try {
@@ -242,70 +245,92 @@ final class CloudIconSubscription {
     }
 
     static void listUnavailable(Context context) {
-        synchronized (STATE) {
-            load(context);
-            Log.i(TAG, "reused reason=list-unavailable downloadedBytes=0" + current.remote.summary());
+        if (useOss(context)) prefs(context).edit().putBoolean(FAILED,true).apply();
+        Log.i(TAG,"reused reason=list-unavailable downloadedBytes=0");
+    }
+
+    static WallpaperFeed.Item listed(List<WallpaperFeed.Item> objects) throws IOException {
+        WallpaperFeed.Item selected=null;
+        for (WallpaperFeed.Item item:objects) {
+            if (!OssWallpaperSource.ICONS_KEY.equals(item.key)) continue;
+            if (selected!=null || !CloudIconCache.validObject(item.etag,item.size))
+                throw new IOException("invalid icon list");
+            selected=item;
+        }
+        return selected;
+    }
+
+    private static CloudIconCache fetch(WallpaperFeed.Source source,WallpaperFeed.Item item) throws Exception {
+        ByteArrayOutputStream out=new ByteArrayOutputStream((int)item.size);
+        source.download(item,out);
+        if (out.size()!=item.size) throw new IOException("incomplete icon object");
+        return new CloudIconCache(item.etag,out.toByteArray());
+    }
+
+    /** Imports are independent of remote revisions and never change the active plan or subscription. */
+    static int importOnce(Context context,boolean replace) throws Exception {
+        synchronized (OSS) {
+            OssWallpaperSource source=WallpaperPairReceiver.source(context);
+            String identity=source.scope();
+            WallpaperFeed.Item item=listed(source.list());
+            if (item==null) throw new WallpaperFeed.Failure("OSS 仓库没有图标包");
+            CloudIconCache cache=fetch(source,item);
+            Revision next=compile(cache);
+            if (next.enabled.isEmpty()) throw new WallpaperFeed.Failure("图标包没有启用的图标");
+            synchronized (STATE) {
+                load(context);
+                if (!WallpaperPairReceiver.paired(context) ||
+                        !identity.equals(prefs(context).getString(WallpaperPairReceiver.BOUND_SOURCE,identity)))
+                    throw new WallpaperFeed.Failure("OSS 仓库已变更");
+                if (!replace && !current.local.enabled.isEmpty())
+                    throw new WallpaperFeed.Failure("已有本地包，请先确认替换");
+                cache.write(file(context,LOCAL_SOURCE));
+                publish(context,next,current.remote);
+                return next.enabled.size();
+            }
         }
     }
 
-    static void sync(Context context, WallpaperFeed.Source source, List<WallpaperFeed.Item> objects) {
+    /** Only a complete, validated OSS listing can retire an icon subscription. */
+    static boolean sync(Context context,WallpaperFeed.Source source,List<WallpaperFeed.Item> objects) {
         synchronized (OSS) {
+            SharedPreferences store=prefs(context);
             String scope;
             Revision remote;
             synchronized (STATE) {
-                scope = prefs(context).getString(SOURCE, "");
-                if (LOCAL_SOURCE.equals(scope) || !useOss(context)) return;
+                scope=store.getString(SOURCE,"");
+                if (LOCAL_SOURCE.equals(scope) || !useOss(context)) return true;
                 load(context);
-                remote = current.remote;
+                remote=current.remote;
             }
-            sync(context, source, objects, scope, remote);
-        }
-    }
-
-    private static void sync(Context context, WallpaperFeed.Source source, List<WallpaperFeed.Item> objects,
-                             String scope, Revision remote) {
-        long listedBytes = 0;
-        int downloadedBytes = 0;
-        String stage = "metadata";
-        try {
-            WallpaperFeed.Item selected = null;
-            for (WallpaperFeed.Item item : objects) {
-                if (!OssWallpaperSource.ICONS_KEY.equals(item.key)) continue;
-                if (selected != null) throw new IOException("duplicate icon object");
-                selected = item;
-            }
-            if (selected == null) {
-                Log.i(TAG, "reused reason=not-listed downloadedBytes=0" + remote.summary());
-                return;
-            }
-            listedBytes = selected.size;
-            if (!CloudIconCache.validObject(selected.etag, listedBytes)) throw new IOException("icon object metadata");
-            if (selected.etag.equals(remote.etag)) {
-                if (listedBytes != remote.bytes) throw new IOException("icon object size changed under the same ETag");
-                Log.i(TAG, "reused reason=etag downloadedBytes=0" + remote.summary());
-                return;
-            }
-            stage = "download";
-            ByteArrayOutputStream payload = new ByteArrayOutputStream((int) listedBytes);
             try {
-                source.download(selected, payload);
-            } finally {
-                downloadedBytes = payload.size();
+                WallpaperFeed.Item selected=listed(objects);
+                CloudIconCache update=null;
+                Revision next=remote;
+                if (selected==null) next=EMPTY;
+                else if (selected.etag.equals(remote.etag)) {
+                    if (selected.size!=remote.bytes) throw new IOException("size changed under same ETag");
+                } else {
+                    update=fetch(source,selected);
+                    next=compile(update);
+                }
+                synchronized (STATE) {
+                    if (!WallpaperPairReceiver.paired(context) || !useOss(context) ||
+                            !scope.equals(store.getString(SOURCE,""))) return true;
+                    if (next!=remote) {
+                        if (update==null) Files.deleteIfExists(file(context,scope).toPath());
+                        else update.write(file(context,scope));
+                        publish(context,current.local,next);
+                    }
+                    store.edit().putLong(CHECKED,System.currentTimeMillis()).putBoolean(FAILED,false).apply();
+                }
+                Log.i(TAG,"checked downloadedBytes="+(update==null ? 0 : next.bytes)+next.summary());
+                return true;
+            } catch (Exception | OutOfMemoryError failure) {
+                store.edit().putBoolean(FAILED,true).apply();
+                Log.w(TAG,"reused reason=update-failed error="+failure.getClass().getSimpleName()+remote.summary());
+                return false;
             }
-            if (downloadedBytes != listedBytes) throw new IOException("incomplete icon object");
-            stage = "validate";
-            CloudIconCache cache = new CloudIconCache(selected.etag, payload.toByteArray());
-            Revision next = compile(cache);
-            stage = "cache";
-            synchronized (STATE) {
-                if (!useOss(context) || !scope.equals(prefs(context).getString(SOURCE, ""))) return;
-                cache.write(file(context, scope));
-                publish(context, current.local, next);
-            }
-            Log.i(TAG, "updated downloadedBytes=" + downloadedBytes + next.summary());
-        } catch (Exception | OutOfMemoryError failure) {
-            Log.w(TAG, "reused reason=update-failed stage=" + stage + " error=" + failure.getClass().getSimpleName()
-                    + " listedBytes=" + listedBytes + " downloadedBytes=" + downloadedBytes + remote.summary());
         }
     }
 }

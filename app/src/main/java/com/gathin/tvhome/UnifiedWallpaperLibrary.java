@@ -290,6 +290,7 @@ final class UnifiedWallpaperLibrary {
         String index = WallpaperSubscription.prefs(activity).getString("index","[]");
         Runnable changed = () -> {
             if (!isShowing()) return;
+            if (manual) toast(WallpaperSubscription.status(activity));
             // A no-change sync must not clear twelve visible covers or steal focus from the current tab.
             if (!manual && index.equals(WallpaperSubscription.prefs(activity).getString("index","[]"))) {
                 updateCloudSummary();
@@ -347,11 +348,16 @@ final class UnifiedWallpaperLibrary {
         android.content.SharedPreferences options=WallpaperSubscription.prefs(activity);
         boolean enabled=options.getBoolean("auto",true);
         String status=WallpaperSubscription.status(activity).replaceFirst("^.*?(\\d\\d:\\d\\d)$","$1");
-        WallpaperMenu menu=WallpaperMenus.cloud(enabled,status);
+        WallpaperMenu menu=WallpaperMenus.repository(enabled,status);
         java.util.function.IntConsumer action=which -> {
-            if(which==0) { sheet.leave(); checkCloud(true); }
+            if(which==0) {
+                sheet.leave();
+                toast(enabled?"正在同步 OSS":"正在导入 OSS 壁纸");
+                checkCloud(true);
+            }
             else if(which==1) {
                 options.edit().putBoolean("auto",!enabled).apply();
+                WallpaperSyncJob.reconcile(activity);
                 if(!enabled) checkCloud(true);
                 cloudOptions(sheet,false);
             } else {

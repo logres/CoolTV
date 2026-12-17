@@ -38,13 +38,24 @@ final class PosterIcon {
                                 CloudIconArtwork builtin,String source,Supplier<Drawable> fallback) {
         CloudIconArtwork artwork=snapshot.vector(pkg,source,builtin);
         if (artwork!=null) return new PosterIcon(null,true,artwork);
-        Drawable app=fallback.get();
+        Drawable app=null;
+        try { app=fallback.get(); } catch (RuntimeException unavailable) { /* Try PackageManager. */ }
+        android.content.pm.PackageManager pm=context.getPackageManager();
         if (app==null && pkg!=null) {
-            try { app=context.getPackageManager().getApplicationIcon(pkg); }
-            catch (android.content.pm.PackageManager.NameNotFoundException missing) { return null; }
+            try {
+                android.content.pm.ApplicationInfo info=pm.getApplicationInfo(pkg,0);
+                if (info.icon!=0 || builtin==null) app=info.loadIcon(pm);
+            } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException ignored) { }
         }
+        if (builtin!=null && (app==null || isPlaceholder(pm,app))) return vector(builtin);
+        if (app==null) app=pm.getDefaultActivityIcon();
         if (app==null) return null;
-        return IconPlan.ORIGINAL.equals(source) ? new PosterIcon(app,false,null) : from(app,context.getResources());
+        return IconPlan.AUTO.equals(source) ? from(app,context.getResources()) : new PosterIcon(app,false,null);
+    }
+
+    private static boolean isPlaceholder(android.content.pm.PackageManager pm, Drawable icon) {
+        Drawable fallback=pm.getDefaultActivityIcon();
+        return fallback!=null && icon.getConstantState()!=null && icon.getConstantState()==fallback.getConstantState();
     }
 
     private static PosterIcon from(Drawable source, Resources resources) {

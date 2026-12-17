@@ -28,6 +28,15 @@ public final class PairTvTest {
         });
         String publicKey = "KEY_" + Base64.getUrlEncoder().withoutPadding().encodeToString(device.getPublic().getEncoded());
         roundTrip(device, options, publicKey);
+        PairTv.Options manual=PairTv.Options.parse(new String[] {
+                "pair","--serial",SERIAL,"--bucket",BUCKET,"--region",REGION,"--manual"
+        });
+        String linked=PairTv.execute(manual,(config,command,envelope)->{
+            if ("prepare".equals(command)) return publicKey;
+            require("pair-manual".equals(command) && envelope!=null,"Manual pairing must not start a sync");
+            return "PAIRED";
+        },env->new PairTv.Credentials(ID.toCharArray(),SECRET.toCharArray()));
+        require("PAIRED".equals(linked),"Manual pairing did not complete");
         rejectsUnsafeInputs(options, publicKey);
         checksBroadcastReplies();
         managesStatusAndRefresh();

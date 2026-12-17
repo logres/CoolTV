@@ -515,7 +515,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private final Runnable primeWallpapers = () -> WallpaperFrames.prime(this);
-    private WallpaperSheet settingsControls;
+    private android.app.Dialog settingsControls;
 
     private boolean openWallpaperControlsIfAsked(Intent intent) {
         if (intent == null || !ACTION_WALLPAPER_CONTROLS.equals(intent.getAction())) return false;
@@ -539,8 +539,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         startActivityForResult(gallery,908);
         PageMotion.gallery(this,true);
     }
-
-    void showPosterFullscreen() { enterWallpaperOnly(); }
 
     void showPosterMenu() {
         if (settingsControls!=null || isFinishing() || isDestroyed()) return;
@@ -684,7 +682,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     void choosePosterLayout() {
         if (posterHome == null || posterPicker != null || wallpaperOnly || reordering) return;
-        if (!posterHome.canChoose()) { openIconsOnly(); return; }
+        if (!posterHome.canChoose()) {
+            Toast.makeText(this,"请先选一张壁纸",Toast.LENGTH_SHORT).show();
+            return;
+        }
         root.removeCallbacks(showIdleClock);
         wallpaperPlayer.setEditing(true, false);
         posterCommand = posterHome.focusedCommand();
@@ -695,10 +696,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         posterPicker.requestFocus();
     }
 
-    private void openIconsOnly() {
-        if (settingsControls!=null) return;
+    void showAppIcons() {
+        if (settingsControls!=null || posterHome==null || posterPicker!=null || wallpaperOnly
+                || isFinishing() || isDestroyed()) return;
         root.removeCallbacks(showIdleClock);
-        settingsControls=AppIconMenu.open(this,()->{ settingsControls=null; restartIdleClock(); });
+        int command=posterHome.focusedCommand();
+        settingsControls=AppIconMenu.open(this,()->{
+            settingsControls=null;
+            if (posterHome!=null) posterHome.restore(command);
+            restartIdleClock();
+        });
     }
 
     private void closePosterPicker() { closePosterPicker(false); }

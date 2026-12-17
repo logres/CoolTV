@@ -37,13 +37,13 @@ final class WallpaperSubscription {
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final List<Runnable> WAITERS = new ArrayList<>();
-    private static volatile boolean running;
+    private static volatile boolean running, iconsRunning;
 
     static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("oss_subscription", Context.MODE_PRIVATE);
     }
 
-    static boolean busy() { return running || HttpsSubscription.busy(); }
+    static boolean busy() { return running || iconsRunning || HttpsSubscription.busy(); }
 
     static boolean connected(Context context) {
         return WallpaperPairReceiver.paired(context) || HttpsSubscription.enabled(context);
@@ -51,12 +51,21 @@ final class WallpaperSubscription {
 
     static void requestAll(Context context, boolean manual, java.util.function.Consumer<Boolean> done) {
         Context app = context.getApplicationContext();
-        request(app, manual, () -> {
-            boolean ossOk = !WallpaperPairReceiver.paired(app) || !prefs(app).getBoolean("failed",false);
-            HttpsSubscription.refresh(app, manual, webOk -> {
-                if (done != null) done.accept(ossOk && webOk);
-            });
+        java.util.function.Consumer<Boolean> web=ossOk->HttpsSubscription.refresh(app,manual,webOk->{
+            if (done!=null) done.accept(ossOk && webOk);
         });
+        if (!manual && WallpaperPairReceiver.paired(app) && !prefs(app).getBoolean("auto",true)) {
+            if (CloudIconSubscription.useOss(app)) refreshIcons(app,false,web);
+            else web.accept(true);
+            return;
+        }
+        request(app,manual,()->web.accept(ossOk(app)));
+    }
+
+    static boolean ossOk(Context app) {
+        SharedPreferences p=prefs(app);
+        return !WallpaperPairReceiver.paired(app) || !p.getBoolean("failed",false)
+                && (!CloudIconSubscription.useOss(app) || !p.getBoolean(CloudIconSubscription.FAILED,false));
     }
 
     static void runOnWorker(Runnable task) { WORK.execute(task); }
@@ -65,6 +74,7 @@ final class WallpaperSubscription {
     static void startAfterPair(Context context) {
         Context app = context.getApplicationContext();
         try {
+            WallpaperSyncJob.reconcile(app);
             if (WallpaperSyncJob.schedule(app)) return;
         } catch (RuntimeException unavailable) {
             Log.w(TAG, "initial sync job unavailable: " + unavailable.getClass().getSimpleName());
@@ -139,7 +149,7 @@ final class WallpaperSubscription {
     }
 
     static String status(Context context) {
-        if (running) return "正在刷新云端目录…";
+        if (running) return "正在同步 OSS…";
         if (!WallpaperPairReceiver.paired(context)) return "尚未配对";
         SharedPreferences p = prefs(context);
         long success = p.getLong("success", 0);
@@ -184,20 +194,32 @@ final class WallpaperSubscription {
         });
     }
 
-    /** Turning on global icon overrides doesn't change the wallpaper refresh preference. */
-    static void refreshIcons(Context context) {
+    /** Icon-only refresh also runs while wallpaper sync is paused. */
+    static void refreshIcons(Context context,boolean manual,java.util.function.Consumer<Boolean> done) {
         Context app=context.getApplicationContext();
+        SharedPreferences p=prefs(app);
+        long elapsed=System.currentTimeMillis()-p.getLong(CloudIconSubscription.CHECKED,0);
+        if (!WallpaperPairReceiver.paired(app) || !CloudIconSubscription.useOss(app) || iconsRunning
+                || !manual && elapsed>=0 && elapsed<60000) {
+            if (done!=null) UI.post(()->done.accept(!manual));
+            return;
+        }
+        iconsRunning=true;
         runOnWorker(()->{
-            if (!WallpaperPairReceiver.paired(app) || !CloudIconSubscription.useOss(app)) return;
+            boolean success=false;
             try {
                 OssWallpaperSource source=WallpaperPairReceiver.source(app);
                 String identity=source.scope();
-                SharedPreferences p=prefs(app);
                 String scope=!p.contains(WallpaperPairReceiver.BOUND_SOURCE) || identity.equals(p.getString(LEGACY_SOURCE,""))
                         ? "" : identity;
                 CloudIconSubscription.selectSource(app,scope);
-                CloudIconSubscription.sync(app,source,source.list());
-            } catch (Exception unavailable) { CloudIconSubscription.listUnavailable(app); }
+                success=CloudIconSubscription.sync(app,source,source.list());
+            } catch (Exception | OutOfMemoryError unavailable) { CloudIconSubscription.listUnavailable(app); }
+            boolean result=success;
+            UI.post(()->{
+                iconsRunning=false;
+                if (done!=null) done.accept(result);
+            });
         });
     }
 
@@ -278,7 +300,7 @@ final class WallpaperSubscription {
             }
         }
         List<WallpaperFeed.Item> index = WallpaperIndex.mergeCloud(previous, result.items, scope);
-        String summary = result.emptyGuard ? "云端没有可用文件   已保留离线图库"
+        String summary = result.emptyGuard ? "仓库没有可用文件   已保留离线图库"
                 : result.failed > 0 ? result.failed + " 项待重试   " + result.issue
                 : result.added + result.adopted == 0 && result.removed == 0 ? (catalogChanged ? "已刷新作品目录" : "已是最新")
                 : "同步 " + (result.added + result.adopted) + " 项" + (result.removed == 0 ? "" : "   移出 " + result.removed + " 项");

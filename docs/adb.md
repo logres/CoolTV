@@ -28,6 +28,27 @@ node tools/cooltv.mjs tv icons --app org.videolan.vlc --source original --serial
 
 查看 `available` 后按需要给其中一条选择命令加 `--apply`。整套可选 `auto`、`builtin`、`oss`、`local`、`original` 和已保存的 `mix`。逐个应用可选现有来源或 `follow`。`selected` 是保存的选择，`effective` 是实际匹配到的来源。`saved` 为本机记住的逐应用选择数。见[图标搭配](sharing.md)。
 
+## 从已配对的 OSS 取资源
+
+CoolTV 1.6 起可指定 `icons` 或 `wallpapers`。下列命令默认预演，执行时追加 `--apply`。无需把设备密钥交给 Agent。
+
+```sh
+node tools/cooltv.mjs tv oss icons --mode once --serial TV_SERIAL --json
+node tools/cooltv.mjs tv oss icons --mode sync --serial TV_SERIAL --json
+node tools/cooltv.mjs tv oss wallpapers --mode pause --serial TV_SERIAL --json
+node tools/cooltv.mjs tv oss wallpapers --mode once --serial TV_SERIAL --json
+```
+
+| 模式 | 图标 | 壁纸 |
+| --- | --- | --- |
+| `once` | 另存为本地包，已有包时须明确加 `--replace` | 按当前仓库更新离线图库，复用已下载文件 |
+| `sync` | 启用 OSS 图标并立即检查 | 启用持续同步并立即检查 |
+| `pause` | 暂停并停用 OSS 图标来源 | 停止自动更新，保留现有内容 |
+
+`once` 保留此前的订阅开关。仅希望手动导入时，初次配对加 `--manual` 或暂停对应订阅。图标来源通过 `tv icons` 选择。已选某来源的应用会显示这个来源的新版本。
+
+`tv status --json` 的 `ossWallpapers`、`ossIcons`、`httpsSync` 分别表示三个开关。`scheduled` 列出是否已安排后台检查，`intervalMinutes` 为申请的分钟数。`ossChecked`、`iconsChecked` 是壁纸和图标最近一次检查成功的 Unix 毫秒时间，零表示尚无记录。`iconsFailed` 表示上一次图标检查失败。
+
 ## 安装与首次打开
 
 已安装时跳过安装命令。`open` 会把 CoolTV 切到前台，不会修改系统默认桌面。已打开过的电视通常可以保持当前画面直接导入。新安装后 Android 可能暂不调度后台任务。若错误含有 `"next":"open"`，先确认可以切屏，打开一次再按下方的令牌恢复。

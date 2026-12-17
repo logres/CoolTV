@@ -72,14 +72,19 @@ public final class WallpaperPairReceiver extends BroadcastReceiver {
         return open(WallpaperSubscription.prefs(context).getString(ENVELOPE, null));
     }
 
-    private static synchronized String pair(Context context, String envelope) throws Exception {
+    private static synchronized String pair(Context context, String envelope,boolean manual) throws Exception {
         if (paired(context)) return "ALREADY_BOUND";
         String scope = open(envelope).scope();
         if (!WallpaperSubscription.prefs(context).edit().putString(ENVELOPE, envelope)
                 .putString(BOUND_SOURCE, scope)
-                .putBoolean("auto", true).remove("attempt").remove("success").remove("status").commit())
+                .putBoolean("auto", !manual).remove("attempt").remove("success").remove("status")
+                .putBoolean(CloudIconSubscription.USE_OSS,!manual)
+                .remove(CloudIconSubscription.CHECKED).remove(CloudIconSubscription.FAILED).commit())
             return "STORE_FAILED";
-        WallpaperSubscription.startAfterPair(context);
+        String cacheScope=scope.equals(WallpaperSubscription.prefs(context).getString("legacyCloudSource",""))?"":scope;
+        CloudIconSubscription.selectSource(context,cacheScope);
+        if (!manual) WallpaperSubscription.startAfterPair(context);
+        else WallpaperSyncJob.reconcile(context);
         return "PAIRED";
     }
 
@@ -89,7 +94,10 @@ public final class WallpaperPairReceiver extends BroadcastReceiver {
             store().deleteEntry(ALIAS);
             boolean removed = WallpaperSubscription.prefs(context).edit().remove(ENVELOPE)
                     .putBoolean("auto", false).remove("attempt").remove("success").remove("status").commit();
-            if (removed) CloudIconSubscription.restoreOfflineSource(context);
+            if (removed) {
+                CloudIconSubscription.restoreOfflineSource(context);
+                WallpaperSyncJob.reconcile(context);
+            }
             return removed;
         } catch (Exception failure) { return false; }
     }
@@ -111,12 +119,12 @@ public final class WallpaperPairReceiver extends BroadcastReceiver {
             setResultData(WallpaperSyncJob.schedule(app) ? "QUEUED" : "NOT_QUEUED");
             return;
         }
-        if (!"prepare".equals(command) && !"pair".equals(command)) return;
+        if (!"prepare".equals(command) && !"pair".equals(command) && !"pair-manual".equals(command)) return;
         PendingResult result = goAsync();
         new Thread(() -> {
             try {
                 result.setResultData("prepare".equals(command) ? (paired(app) ? "ALREADY_BOUND" : "KEY_" + publicKey())
-                        : pair(app, intent.getStringExtra("envelope")));
+                        : pair(app, intent.getStringExtra("envelope"),"pair-manual".equals(command)));
             } catch (Exception failure) {
                 result.setResultData("SETUP_FAILED_" + failure.getClass().getSimpleName());
             } finally {

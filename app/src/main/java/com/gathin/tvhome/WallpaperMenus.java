@@ -10,14 +10,14 @@ final class WallpaperMenus {
     private WallpaperMenus() {}
 
     static WallpaperMenu sources(boolean paired,boolean web) {
-        return new WallpaperMenu("壁纸来源",0,-1,Arrays.asList(
+        return new WallpaperMenu("外部资源",0,-1,Arrays.asList(
                 link("folder","本地导入"),link("network","HTTPS 订阅",web?"已订阅":"添加"),
-                link("cloud","OSS 订阅",paired?"已连接":"未连接")));
+                link("folder","OSS 仓库",paired?"已连接":"未连接")));
     }
 
-    static WallpaperMenu cloud(boolean automatic,String status) {
-        return new WallpaperMenu("OSS 订阅",0,2,Arrays.asList(
-                new Row("refresh","立即刷新",status),toggle("refresh","自动刷新",automatic),
+    static WallpaperMenu repository(boolean automatic,String status) {
+        return new WallpaperMenu("OSS 仓库",0,2,Arrays.asList(
+                new Row(automatic?"refresh":"input",automatic?"立即同步":"导入一次",status),toggle("cycle","持续同步",automatic),
                 new Row("remove","解除配对")));
     }
 

@@ -34,8 +34,8 @@ final class HttpsMenu {
     private void options(boolean enter) {
         boolean auto=HttpsSubscription.automatic(activity);
         WallpaperMenu menu=new WallpaperMenu("HTTPS 订阅",0,2,Arrays.asList(
-                new Row("refresh","立即刷新",HttpsSubscription.status(activity)),
-                toggle("cycle","自动刷新",auto),new Row("remove","停止订阅")))
+                new Row("refresh","立即同步",HttpsSubscription.status(activity)),
+                toggle("cycle","持续同步",auto),new Row("remove","停止订阅")))
                 .caption(HttpsSubscription.host(activity));
         IntConsumer action=which -> {
             if (which==0) {
@@ -43,6 +43,8 @@ final class HttpsMenu {
                 HttpsSubscription.refresh(activity,true,this::finished);
             } else if (which==1) {
                 WallpaperSubscription.prefs(activity).edit().putBoolean(HttpsSubscription.AUTO,!auto).apply();
+                WallpaperSyncJob.reconcile(activity);
+                if (!auto) HttpsSubscription.refresh(activity,true,this::finished);
                 options(false);
             } else {
                 TvStyle.dialog(activity).setTitle("停止 HTTPS 订阅？")

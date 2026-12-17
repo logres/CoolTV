@@ -56,6 +56,7 @@ public final class PairTv {
               --package PACKAGE             Release, debug or explicit COOLTV_APPLICATION_ID
               --adb PATH                    ADB executable, defaults to adb on PATH
               --adb-server-port PORT        Local ADB server port, defaults to 5037
+              --manual                      Pair only, without downloading or subscribing (CoolTV 1.6+)
               --credentials-from-env        For pair only; use COOLTV_OSS_KEY_ID and COOLTV_OSS_KEY_SECRET
 
             By default, pair reads a read-only RAM AccessKey ID and secret from the terminal without echo.
@@ -85,7 +86,7 @@ public final class PairTv {
     }
 
     record Options(String command, String serial, String bucket, String region,
-                   String app, String adb, int serverPort, boolean fromEnv) {
+                   String app, String adb, int serverPort, boolean fromEnv, boolean manual) {
         static Options parse(String[] args) throws UsageError {
             String command = args[0];
             if (!Set.of("pair", "status", "refresh").contains(command)) {
@@ -98,6 +99,7 @@ public final class PairTv {
             for (int i = 1; i < args.length; i++) {
                 String name = args[i];
                 if (!seen.add(name)) throw new UsageError("An option was specified more than once.");
+                if (name.equals("--manual")) continue;
                 if (name.equals("--credentials-from-env")) {
                     fromEnv = true;
                     continue;
@@ -126,10 +128,10 @@ public final class PairTv {
             if (command.equals("pair")) {
                 if (!BUCKET.matcher(bucket).matches()) throw new UsageError("Provide a valid OSS bucket name.");
                 if (!REGION.matcher(region).matches()) throw new UsageError("Provide a valid OSS region ID.");
-            } else if (seen.contains("--bucket") || seen.contains("--region") || fromEnv) {
+            } else if (seen.contains("--bucket") || seen.contains("--region") || fromEnv || seen.contains("--manual")) {
                 throw new UsageError("OSS settings apply only to pair.");
             }
-            return new Options(command, serial, bucket, region, app, adb, serverPort, fromEnv);
+            return new Options(command, serial, bucket, region, app, adb, serverPort, fromEnv, seen.contains("--manual"));
         }
     }
 
@@ -202,7 +204,7 @@ public final class PairTv {
                 try (Credentials credentials = reader.read(options.fromEnv)) {
                     envelope = seal(key, options.bucket, options.region, credentials);
                 }
-                String reply = transport.send(options, "pair", envelope);
+                String reply = transport.send(options, options.manual ? "pair-manual" : "pair", envelope);
                 if (reply.equals("ALREADY_BOUND")) throw alreadyBound();
                 if (!reply.equals("PAIRED")) {
                     throw new SetupError("The TV did not save the pairing. Check the package and status before trying again.");

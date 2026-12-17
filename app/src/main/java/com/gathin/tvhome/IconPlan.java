@@ -10,13 +10,13 @@ import java.util.Set;
 final class IconPlan {
     static final String AUTO="auto", BUILTIN="builtin", OSS="oss", LOCAL="local",
             ORIGINAL="original", MIX="mix", FOLLOW="follow";
-    static final IconPlan DEFAULT=new IconPlan(AUTO,AUTO,Collections.emptyMap());
+    static final IconPlan DEFAULT=new IconPlan(ORIGINAL,ORIGINAL,Collections.emptyMap());
     final String mode, base;
     final Map<String,String> picks;
 
     IconPlan(String mode, String base, Map<String,String> picks) {
-        this.base=whole(base) ? base : AUTO;
-        this.mode=whole(mode) || MIX.equals(mode) && !picks.isEmpty() ? mode : AUTO;
+        this.base=whole(base) ? base : ORIGINAL;
+        this.mode=whole(mode) || MIX.equals(mode) && !picks.isEmpty() ? mode : ORIGINAL;
         this.picks=Collections.unmodifiableMap(new LinkedHashMap<>(picks));
     }
 
@@ -28,10 +28,10 @@ final class IconPlan {
 
     static String label(String name) {
         switch (name) {
-            case AUTO: return "自动";
+            case AUTO: return "自动搭配";
             case BUILTIN: return "内置";
-            case OSS: return "云端";
-            case LOCAL: return "本地";
+            case OSS: return "OSS 订阅";
+            case LOCAL: return "本地导入";
             case ORIGINAL: return "应用原图";
             case MIX: return "我的搭配";
             default: return "跟随整套";
@@ -64,7 +64,7 @@ final class IconPlan {
     IconPlan pick(String pkg,String value) {
         if (!explicit(value) && !FOLLOW.equals(value)) throw new IllegalArgumentException();
         if (FOLLOW.equals(value) && !MIX.equals(mode)) return this;
-        Map<String,String> next=MIX.equals(mode) ? new LinkedHashMap<>(picks) : new LinkedHashMap<>();
+        Map<String,String> next=new LinkedHashMap<>(picks);
         if (FOLLOW.equals(value)) next.remove(pkg); else next.put(pkg,value);
         return new IconPlan(next.isEmpty() ? foundation() : MIX,foundation(),next);
     }

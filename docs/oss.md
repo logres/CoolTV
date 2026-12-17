@@ -38,7 +38,7 @@ node tools/cooltv.mjs list --config ./cloud.json --json
 
 [seed](seed-oss.md) 在空的 `tv/live/` 前缀首次发布。可以把 `examples/library` 换成[自己的图库](import.md)。也可以选择从空清单开始，执行 `node tools/cooltv.mjs init --config ./cloud.json` 检查计划，核对后加 `--apply`，随后用 [sync](sync.md) 发布媒体。两条初始化路径选一条，已有清单后只用 `sync`。缺作品清单但已有媒体时，先核对和恢复缺失的清单。
 
-首次和增量发布默认只处理壁纸。需要图标时另用 [sync-icons](sync.md)，也可以在同一批发布时显式加 `--icons`。电视上「布局 → 应用图标 → 启用云端」可控制是否使用。普通 HTTPS 订阅和本地包不会改变私有配对。
+首次和增量发布默认只处理壁纸。需要图标时另用 [sync-icons](sync.md)，也可以在同一批发布时显式加 `--icons`。电视上「图标 → 外部资源 → OSS 订阅」可控制是否使用。普通 HTTPS 订阅和本地包不会改变私有配对。
 
 ## 4. 为电视配对
 
@@ -52,19 +52,25 @@ java tools/PairTv.java status --serial TV_SERIAL
 node tools/cooltv.mjs tv refresh --serial TV_SERIAL --apply --json
 ```
 
+默认配对后同步壁纸和图标。只想连接仓库时，在上面的 `pair` 命令后加 `--manual`（需 1.6 或更新版本），跳过示例中的 `tv refresh`。这样首次配对不会下载资源，之后可在电视上或用 [CLI](adb.md) 单独导入或订阅。已有配对无需重做。
+
 配对会向指定电视取得一次公钥，在终端隐藏输入电视的只读 AccessKey ID 和 Secret，再把加密信封交给该电视，由 Android Keystore 保管解密密钥。请在已授权且确认序列号的电视上执行。无交互终端时，才显式使用 `--credentials-from-env`，由可信进程为该次调用设置 `COOLTV_OSS_KEY_ID` 和 `COOLTV_OSS_KEY_SECRET`，用完清除。子进程启动前会移除这两个环境变量。
 
 `PAIRED` 表示已保存配对，`BOUND` 表示电视上已有配对，`tv refresh` 会等待并返回任务结果。随后在电视壁纸库检查刚发布的作品。若 OSS 读失败，检查电视联网和系统时间，核对桶的地域、默认公网端点与电视身份的 RAM 权限。仅在调试这台电视所需的时间开启 ADB。
 
 ## 5. 在电视上更新
 
-打开「壁纸 → 图库 → 来源 → OSS 订阅」。刚配对的电视会排队同步一次。开启「自动刷新」后，回到桌面、打开图库和桌面驻留期间会检查更新。桌面每 30 分钟触发一次检查，自动请求之间至少隔 60 秒，失败后至少隔 120 秒。选「立即刷新」可以手动检查。
+「壁纸 → 图库 → 来源 → OSS 仓库」管理壁纸。开「持续同步」时可选「立即同步」。关闭后可「导入一次」，只更新这份仓库的离线图库，下次手动更新沿用相同的作品和版本标识，不另建一套重复作品。暂停不会清空已下载的壁纸。
+
+「图标 → 外部资源」管理图标。「从 OSS 导入」另存一份独立本地包。「OSS 订阅」控制持续跟随仓库的版本。只需要静态本地包时，可先导入，再选「本地导入」作为整套，关闭图标订阅。
+
+电视回到桌面、打开图库时会检查启用的订阅，并申请联网时运行的 30 分钟周期任务。该任务在其他应用或 HDMI 画面下也能运行。实际执行时间由 Android 调度，网络和待机可能使它推迟。所有持续同步都关闭后取消周期任务。要立刻看到更新可选「立即同步」。
 
 电视按作品清单、对象键和 ETag 比较变更，复用已通过检查的本地文件。清单缺失、网络中断或暂时没有可用作品时，离线图库可以继续使用。上传新媒体后记得发布作品清单。图标使用独立的图标清单。要在电脑上核对电视实际可用的版本，执行 `node tools/cooltv.mjs tv list --serial TV_SERIAL --json`。平时自动刷新无需 ADB。
 
 ## 6. 更换密钥或解绑
 
-在阿里云 RAM 停用该电视专用的 AccessKey，然后在电视选择「壁纸 → 图库 → 来源 → OSS 订阅 → 解除配对」。电视将移除读取凭据并保留已下载的壁纸。要连接新桶或轮换密钥，完成解绑后再执行配对。电视遗失时，可直接在 RAM 停用对应密钥。[停用 RAM AccessKey](https://www.alibabacloud.com/help/en/ram/user-guide/disable-an-accesskey-pair-of-a-ram-user)
+在阿里云 RAM 停用该电视专用的 AccessKey，然后在电视选择「壁纸 → 图库 → 来源 → OSS 仓库 → 解除配对」。电视将移除读取凭据并保留已下载的壁纸。要连接新桶或轮换密钥，完成解绑后再执行配对。电视遗失时，可直接在 RAM 停用对应密钥。[停用 RAM AccessKey](https://www.alibabacloud.com/help/en/ram/user-guide/disable-an-accesskey-pair-of-a-ram-user)
 
 ## 离线测试配对工具
 

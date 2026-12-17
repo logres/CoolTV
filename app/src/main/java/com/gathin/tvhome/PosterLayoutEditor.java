@@ -2,10 +2,9 @@ package com.gathin.tvhome;
 
 /** One reversible edit. Moving across the basic page never changes the advanced draft. */
 final class PosterLayoutEditor {
-    static final int FOLLOW=4, ADVANCED=5, ICONS=6, FIT=7, SCALE=8, RESET=9, SAVE=10;
+    static final int FOLLOW=4, ADVANCED=5, FIT=6, SCALE=7, RESET=8, SAVE=9;
     private static final String[] FITS={"cover","contain","paper"};
     static final String[] LABELS={"铺满","完整","纸面"};
-    private int lastColumn;
     private final WallpaperDesign design;
     private final PosterLayout saved;
     private final boolean video;
@@ -37,7 +36,6 @@ final class PosterLayoutEditor {
     }
 
     void select(int item) {
-        if (item==ICONS && focus!=ICONS) lastColumn=focus&1;
         focus=item;
         if (item<4) show(saved.withPosition(item));
         else if (item==FOLLOW) show(PosterLayout.FOLLOW);
@@ -57,13 +55,8 @@ final class PosterLayoutEditor {
 
     void move(int dx, int dy) {
         if (!advanced()) {
-            if (focus==ICONS) {
-                if (dy!=0) select((dy<0 ? FOLLOW : 0)+lastColumn);
-            } else if (dx!=0) select(focus^1);
-            else if (dy!=0) {
-                int row=Math.floorMod(focus/2+dy,4);
-                select(row==3 ? ICONS : 2*row+(focus&1));
-            }
+            if (dx!=0) select(focus^1);
+            else if (dy!=0) select(2*Math.floorMod(focus/2+dy,3)+(focus&1));
         } else if (dy!=0) {
             int row=focus==FIT ? 0 : focus==SCALE ? 1 : 2;
             int next=Math.floorMod(row+dy,3);
@@ -78,7 +71,6 @@ final class PosterLayoutEditor {
     /** True only when OK commits a change and closes the panel. */
     boolean confirm() {
         switch (focus) {
-            case ICONS: return false;
             case ADVANCED: focus=FIT; break;
             case FIT: focus=SCALE; break;
             case SCALE: focus=SAVE; break;

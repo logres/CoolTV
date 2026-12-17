@@ -44,6 +44,7 @@ final class PosterPaint {
         brush.setStrokeJoin(Paint.Join.ROUND);
         brush.setStrokeCap(Paint.Cap.ROUND);
         add("screen", "M3,9V3H9 M15,3H21V9 M21,15V21H15 M9,21H3V15");
+        add("artwork","M7,2L12,10H2Z M3,14H10V21H3Z M14,17.5A3.8,3.8 0,1 0,21.6 17.5A3.8,3.8 0,1 0,14 17.5 M18,2L22,6L18,10L14,6Z");
         add("apps","M3,3H10V10H3Z M14,3H21V10H14Z M3,14H10V21H3Z M14,14H21V21H14Z");
         add("layout", "M8,2.5H5Q2,2.5 2,5.5V18.5Q2,21.5 5,21.5H19Q22,21.5 22,18.5V5.5Q22,2.5 19,2.5Z M10,3V21 M2,12H10");
         add("gallery", "M5,3H19Q22,3 22,6V18Q22,21 19,21H5Q2,21 2,18V6Q2,3 5,3Z M2,17L7,12L11,16L17,10L22,15 M10,8A2,2 0,1 1,6 8A2,2 0,1 1,10 8");

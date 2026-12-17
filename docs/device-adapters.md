@@ -6,7 +6,7 @@ CoolTV 可以作为普通应用启动。先确认方向键、确定、返回和�
 
 [AppAdapter](../app/src/main/java/com/gathin/tvhome/AppAdapter.java) 向 Android 查询可启动的应用，读取显示名并按设备设置排列。[PosterHome](../app/src/main/java/com/gathin/tvhome/PosterHome.java) 把这些应用放入桌面。应用图标可以用[单色图标清单](formats.md)替换。应用本身需要另外安装，第三方的内容与账号服务由相应应用提供。
 
-在「自动」模式下，桌面和应用列表通过 [PosterIcon](../app/src/main/java/com/gathin/tvhome/PosterIcon.java) 依次使用本地图标、开启的 OSS 图标、[内置图标](../app/src/main/java/com/gathin/tvhome/BuiltinAppIcons.java) 和应用自带图标。仍无法生成时使用文字兜底。齿轮、全屏和全部应用等入口使用桌面图形。管理入口是「布局 → 应用图标」，与当前壁纸和构图选择独立。可[选用整套或单个图标](sharing.md)，也可以在应用上长按确定进入「更换图标」。
+桌面和应用列表通过 [PosterIcon](../app/src/main/java/com/gathin/tvhome/PosterIcon.java) 读取来源。默认保留应用原图，缺失时用[内置图形](../app/src/main/java/com/gathin/tvhome/BuiltinAppIcons.java) 兜底。只有主动选「自动搭配」才优先使用本地包、OSS 订阅和内置图形。首页「图标」可以[选用整套或单个图标](sharing.md)，也可以在应用上长按确定进入「更换图标」。
 
 在桌面或「全部应用」长按确定，可固定、取消固定或查看应用信息。固定两项后可以调整位置，固定四项后再添加会让你选择替换对象。剩余位置按最近使用、旧手排和配置补位。取消固定后，最近用过的应用仍可能留在桌面，图钉会消失。
 

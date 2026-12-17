@@ -17,9 +17,9 @@ import java.util.Objects;
 
 /** A resolution-independent stage. Each painted command is backed by an Android focus target. */
 final class PosterHome extends FrameLayout {
-    private static final int GALLERY = 5, LAYOUT = 6, FULL = 7, SETTINGS = 8;
-    private static final String[] TOOLS = {"壁纸", "布局", "全屏"};
-    private static final String[] SYMBOLS = {"gallery", "layout", "screen"};
+    private static final int GALLERY = 5, LAYOUT = 6, ICONS = 7, SETTINGS = 8;
+    private static final String[] TOOLS = {"壁纸", "布局", "图标"};
+    private static final String[] SYMBOLS = {"gallery", "layout", "artwork"};
     private static final String[] WEEK = {"", "日", "一", "二", "三", "四", "五", "六"};
     private final AppAdapter apps;
     private final View[] targets = new View[9];
@@ -73,7 +73,7 @@ final class PosterHome extends FrameLayout {
                 if (index < count) apps.launchAt(appIndex[index]);
                 else if (index == GALLERY) home.openPosterChannels();
                 else if (index == LAYOUT) home.choosePosterLayout();
-                else if (index == FULL) home.showPosterFullscreen();
+                else if (index == ICONS) home.showAppIcons();
                 else if (index == SETTINGS) home.showPosterMenu();
             });
             button.setOnLongClickListener(v -> {
@@ -336,7 +336,7 @@ final class PosterHome extends FrameLayout {
             else next = dy < 0 || count == 0 ? GALLERY : selected;
         } else if (dx != 0) {
             next = focused + dx;
-            if (next < GALLERY || next > FULL) next = SETTINGS;
+            if (next < GALLERY || next > ICONS) next = SETTINGS;
         } else if (count > 0) next = style.row ? selected : dy > 0 ? 0 : count - 1;
         else next = SETTINGS;
         if (next != focused) {

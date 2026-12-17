@@ -6,9 +6,9 @@ import { deviceOptions, planTv, runAdb, withVerifiedPayload } from './send-libra
 const receiver = 'com.gathin.tvhome.WallpaperPairReceiver';
 const tokenPattern = /^[a-f0-9]{32}$/;
 const sources = new Set(['local', 'oss', 'https']);
-const writes = new Set(['icons', 'open', 'push', 'refresh', 'use', 'preset', 'subscribe', 'unsubscribe']);
+const writes = new Set(['icons', 'open', 'push', 'refresh', 'oss', 'use', 'preset', 'subscribe', 'unsubscribe']);
 const commands = new Set(['devices', 'status', 'dock', 'list', 'result', ...writes]);
-const arity = new Map([['push', 1], ['subscribe', 1], ['unsubscribe', 1], ['use', 1], ['preset', 1], ['result', 1]]);
+const arity = new Map([['oss', 1], ['push', 1], ['subscribe', 1], ['unsubscribe', 1], ['use', 1], ['preset', 1], ['result', 1]]);
 const inProgress = new Set(['queued', 'running']);
 
 const help = `用法
@@ -21,6 +21,7 @@ const help = `用法
   node tools/cooltv.mjs tv push <图库目录、.cooltv 或 .coolicons> --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
   node tools/cooltv.mjs tv subscribe <https://站点/目录/> --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
   node tools/cooltv.mjs tv unsubscribe https --serial <序列号> [--apply]    保留缓存，OSS 不受影响
+  node tools/cooltv.mjs tv oss <icons|wallpapers> --mode <once|sync|pause> --serial <序列号> [--replace] [--apply]
   node tools/cooltv.mjs tv refresh [--source https|oss] --serial <序列号> [--apply] [--timeout <秒>] [--token <令牌>]
   node tools/cooltv.mjs tv use <作品 ID> [--variant <版本 ID>] [--source local|oss|https] [--scope <来源编号>] --serial <序列号> [--apply]
   node tools/cooltv.mjs tv preset <1–5> --serial <序列号> [--apply]
@@ -49,7 +50,7 @@ export function subscriptionUrl(value) {
 }
 
 function optionsFor(argv) {
-  const definitions = { help: { type: 'boolean', short: 'h' }, apply: { type: 'boolean' }, json: { type: 'boolean' } };
+  const definitions = { replace: { type: 'boolean' }, mode: { type: 'string' }, help: { type: 'boolean', short: 'h' }, apply: { type: 'boolean' }, json: { type: 'boolean' } };
   for (const name of ['serial', 'adb', 'adb-server-port', 'package', 'app', 'timeout', 'token', 'variant', 'source', 'scope']) {
     definitions[name] = { type: 'string' };
   }
@@ -67,13 +68,16 @@ function optionsFor(argv) {
   requireValue(command === 'devices' ? values.serial === undefined : values.serial !== undefined,
     command === 'devices' ? 'devices 会列出所有设备，无需指定 --serial' : '必须使用 --serial 指定电视');
   requireValue(!values.apply || writes.has(command), '--apply 仅用于写操作');
+  requireValue(command === 'oss' || values.mode === undefined, '--mode 仅用于 oss');
+  requireValue(!values.replace || (command === 'oss' && arg === 'icons' && values.mode === 'once'),
+    '--replace 仅在明确替换本地图标包时与 oss icons --mode once 一同使用');
   requireValue(command === 'use' || (values.variant === undefined && values.scope === undefined), '--variant 和 --scope 仅用于 use');
   requireValue(command === 'icons' || values.app === undefined, '--app 仅用于 icons');
   requireValue(command === 'use' || command === 'icons' || values.source === undefined ||
     (command === 'refresh' && ['https','oss'].includes(values.source)), '--source 仅用于 icons、use 和 refresh');
   requireValue(values.scope === undefined || /^[a-f0-9]{64}$/.test(values.scope), '来源编号无效');
-  requireValue(values.token === undefined || ['push','refresh','subscribe'].includes(command), '--token 仅用于恢复 push、subscribe 或 refresh');
-  requireValue(values.timeout === undefined || ['push', 'refresh', 'subscribe', 'result'].includes(command), '--timeout 仅用于 push、subscribe、refresh 或 result');
+  requireValue(values.token === undefined || ['push','refresh','subscribe','oss'].includes(command), '--token 仅用于恢复 push、oss、subscribe 或 refresh');
+  requireValue(values.timeout === undefined || ['push', 'refresh', 'subscribe', 'oss', 'result'].includes(command), '--timeout 仅用于 push、oss、subscribe、refresh 或 result');
   const timeout = values.timeout ?? '120';
   requireValue(/^\d{1,4}$/.test(timeout) && Number(timeout) >= 1 && Number(timeout) <= 3600, '--timeout 须为 1 至 3600 秒');
   const token = command === 'result' ? arg : values.token;
@@ -96,6 +100,10 @@ function optionsFor(argv) {
     requireValue(values.source === undefined || sources.has(values.source), '--source 须为 local、oss 或 https');
     request = { op: 'use', id: arg, variant: values.variant, source: values.source };
     if (values.scope) request.scope = values.scope;
+  } else if (command === 'oss') {
+    requireValue(['icons','wallpapers'].includes(arg) && ['once','sync','pause'].includes(values.mode),
+      '用法为 tv oss icons|wallpapers --mode once|sync|pause');
+    request = { op: 'oss', source: arg + '-' + (values.replace ? 'replace' : values.mode) };
   } else if (command === 'subscribe') {
     request = { op: 'subscribe', url: subscriptionUrl(arg) };
   } else if (command === 'unsubscribe') {
@@ -385,6 +393,11 @@ function display(options, data) {
     console.log(`共 ${data.total} 个版本`);
   } else if (options.command === 'status') {
     console.log(`配对 ${data.paired ? '已完成' : '未配对'}，任务 ${data.busy ? '运行中' : '空闲'}，作品 ${data.works}，版本 ${data.versions}`);
+    if (data.scheduled !== undefined) {
+      if (data.paired) console.log('OSS 壁纸 ' + (data.ossWallpapers ? '持续同步' : '手动导入') +
+        '，图标 ' + (data.ossIcons ? (data.iconsFailed ? '待重试' : '持续同步') : '已暂停'));
+      console.log(data.scheduled ? '后台检查间隔 ' + data.intervalMinutes + ' 分钟' : '无后台任务');
+    }
     if (data.https) console.log('HTTPS 订阅 ' + JSON.stringify(data.httpsHost));
     if (data.localIcons !== undefined) console.log('本地图标 ' + data.localIcons + ' 枚');
     if (data.active) console.log('当前选择 ' + JSON.stringify(data.active));
@@ -447,6 +460,10 @@ export async function runTv(argv, { adb = runAdb, delay = sleep } = {}) {
       const connected = job.source === 'https' ? deviceState.https :
         job.source === 'oss' ? deviceState.paired : deviceState.paired || deviceState.https;
       if (command === 'refresh' && !options.token) requireValue(connected, '电视尚未完成 OSS 配对或没有所选 HTTPS 订阅');
+      if (command === 'oss' && !options.token) {
+        requireValue(deviceState.paired, '请先用 PairTv 配对 OSS 仓库');
+        requireValue(job.source !== 'icons-once' || !deviceState.localIcons, '已有本地图标包，确认替换后加 --replace');
+      }
       if (plan?.single) requireValue(deviceState.packages, '请先升级到 CoolTV 1.2 再发送资源包');
       if (deviceState.busy && deviceState.last?.token && deviceState.last.token !== options.token &&
         inProgress.has(deviceState.last.state)) throw Error('电视正在处理另一批任务，请稍后重试');

@@ -43,8 +43,10 @@ final class HttpsSubscription {
     /** Unlink only. Cached files remain playable from fixed selections and presets. */
     static boolean stop(Context app) {
         if (busy()) return false;
-        return WallpaperSubscription.prefs(app).edit().remove(URL).remove(ATTEMPT)
+        boolean stopped=WallpaperSubscription.prefs(app).edit().remove(URL).remove(ATTEMPT)
                 .remove(AUTO).remove(FAILED).remove(STATUS).remove(LAST).commit();
+        if (stopped) WallpaperSyncJob.reconcile(app);
+        return stopped;
     }
 
     static void refresh(Context app, boolean manual, Consumer<Boolean> ready) {
@@ -87,6 +89,7 @@ final class HttpsSubscription {
                         throw new WallpaperFeed.Failure("无法保存订阅");
                     WallpaperSubscription.retire(app,folder,before,after);
                 });
+                WallpaperSyncJob.reconcile(app);
                 success = true;
                 Log.i("CoolTV.HTTPS","updated=" + result.added + " reused=" + result.kept + " bytes=" + result.downloaded);
             } catch (Exception | OutOfMemoryError problem) {

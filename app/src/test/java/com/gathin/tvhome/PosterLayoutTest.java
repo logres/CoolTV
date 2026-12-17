@@ -4,14 +4,12 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class PosterLayoutTest {
-    @Test public void openingGlobalIconsNeverCommitsTheWallpaperPreview() {
+    @Test public void layoutWrapsWithinItsThreeRows() {
         PosterLayoutEditor e = new PosterLayoutEditor(PAPER,PosterLayout.FOLLOW,false);
         e.select(PosterLayoutEditor.ADVANCED);
         e.move(0,1);
-        assertEquals(PosterLayoutEditor.ICONS,e.focus());
+        assertEquals(1,e.focus());
         assertFalse(e.advanced());
-        assertFalse(e.confirm());
-        assertTrue(e.draft().follows());
         e.move(0,-1);
         assertEquals(PosterLayoutEditor.ADVANCED,e.focus());
         assertFalse(e.confirm());

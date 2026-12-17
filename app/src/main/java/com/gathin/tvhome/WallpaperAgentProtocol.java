@@ -41,7 +41,7 @@ final class WallpaperAgentProtocol {
                 case "import": allowed=Arrays.asList("op","token","fingerprint"); break;
                 case "subscribe": allowed=Arrays.asList("op","token","url"); break;
                 case "unsubscribe": allowed=Arrays.asList("op","source"); break;
-                case "refresh": allowed=Arrays.asList("op","token","source"); break;
+                case "oss": case "refresh": allowed=Arrays.asList("op","token","source"); break;
                 case "result": allowed=Arrays.asList("op","token"); break;
                 case "use": allowed=Arrays.asList("op","id","variant","source","scope"); break;
                 case "preset": allowed=Arrays.asList("op","number"); break;
@@ -66,6 +66,9 @@ final class WallpaperAgentProtocol {
                 boolean allowedIcon=id==null ? IconPlan.whole(source) || IconPlan.MIX.equals(source)
                         : IconPlan.explicit(source) || IconPlan.FOLLOW.equals(source);
                 if (!allowedIcon) throw new Invalid("图标来源无效");
+            } else if ("oss".equals(op)) {
+                if (source==null || !source.matches("(?:icons|wallpapers)-(?:once|sync|pause)|icons-replace"))
+                    throw new Invalid("OSS 操作无效");
             } else if (source!=null && !source.equals("local") && !source.equals("oss") && !source.equals("https"))
                 throw new Invalid("来源无效");
             if ("refresh".equals(op) && "local".equals(source)) throw new Invalid("本地图库不支持远程刷新");

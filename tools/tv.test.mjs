@@ -39,6 +39,24 @@ function agentCalls(handle) {
   };
 }
 
+test('OSS 单次导入保护本地包，订阅和暂停使用各自的回执', async () => {
+  const agent = agentCalls(req => req.op === 'status' ? { ...status, localIcons: 2 } :
+    { ok: true, state: 'done', token: req.token });
+  const pull = ['oss', 'icons', '--mode', 'once', ...options];
+  const dry = await runTv(pull, agent);
+  assert.equal(dry.request.source, 'icons-once');
+  assert.equal(agent.requests.length, 0);
+  await assert.rejects(runTv([...pull,'--apply'], agent), /已有本地图标包/);
+  assert.equal(agent.requests.length, 1);
+  await runTv([...pull,'--replace','--apply'], agent);
+  assert.equal(agent.requests.at(-1).source, 'icons-replace');
+  for (const mode of ['sync','pause']) {
+    await runTv(['oss','wallpapers','--mode',mode,'--apply',...options], agent);
+    assert.equal(agent.requests.at(-1).source, 'wallpapers-' + mode);
+  }
+  await assert.rejects(runTv(['oss','wallpapers','--mode','once','--replace',...options],agent), /replace/);
+});
+
 test('devices 读取本地设备列表，无需选择设备', async () => {
   const result = await runTv(['devices', '--adb-server-port', '15037', '--json'], {
     async adb(config, args) {

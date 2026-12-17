@@ -30,6 +30,16 @@ public class WallpaperAgentProtocolTest {
         return WallpaperAgentProtocol.decode(raw(value));
     }
 
+    @Test public void ossActionsAreTypedAndRequireExplicitReplacement() throws Exception {
+        JSONObject raw=new JSONObject().put("op","oss").put("token",TOKEN);
+        for (String source:Arrays.asList("icons-once","icons-replace","icons-sync","icons-pause",
+                "wallpapers-once","wallpapers-sync","wallpapers-pause")) {
+            assertEquals(source,request(raw.put("source",source).toString()).source);
+        }
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request(raw.put("source","wallpapers-replace").toString()));
+        assertThrows(WallpaperAgentProtocol.Invalid.class,()->request(raw.put("source","icons-delete").toString()));
+    }
+
     @Test public void requestFramesAreBoundedAndHaveOperationSpecificArguments() throws Exception {
         WallpaperAgentProtocol.Request list=request("{\"op\":\"list\",\"offset\":39}");
         assertEquals(39,list.offset);

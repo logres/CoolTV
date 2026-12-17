@@ -34,7 +34,7 @@ final class WallpaperAgent {
             case "list": return page(WallpaperSubscription.works(app,true),request.offset,request.limit);
             case "use": return use(app,request);
             case "preset": return preset(app,request.number);
-            case "import": case "refresh": case "subscribe": return WallpaperAgentTasks.enqueue(app,request);
+            case "import": case "oss": case "refresh": case "subscribe": return WallpaperAgentTasks.enqueue(app,request);
             case "unsubscribe":
                 if (WallpaperAgentTasks.busy(WallpaperAgentTasks.last(app)) || !HttpsSubscription.stop(app))
                     throw new WallpaperAgentProtocol.Invalid("正在处理订阅，请稍后重试");
@@ -107,6 +107,12 @@ final class WallpaperAgent {
         return object("ok",true,"paired",WallpaperPairReceiver.paired(app),"busy",WallpaperSubscription.busy() || WallpaperAgentTasks.busy(last),
                 "https",HttpsSubscription.enabled(app),"httpsHost",HttpsSubscription.host(app),"packages",true,
                 "iconMode",CloudIconSubscription.ready(app).plan.mode,
+                "ossWallpapers",WallpaperPairReceiver.paired(app) && WallpaperSubscription.prefs(app).getBoolean("auto",true),
+                "httpsSync",HttpsSubscription.enabled(app) && HttpsSubscription.automatic(app),
+                "scheduled",WallpaperSyncJob.scheduled(app),"intervalMinutes",WallpaperSubscription.INTERVAL/60000,
+                "ossChecked",WallpaperSubscription.prefs(app).getLong("success",0),
+                "iconsChecked",WallpaperSubscription.prefs(app).getLong(CloudIconSubscription.CHECKED,0),
+                "iconsFailed",WallpaperSubscription.prefs(app).getBoolean(CloudIconSubscription.FAILED,false),
                 "localIcons",CloudIconSubscription.localCount(app),"ossIcons",WallpaperPairReceiver.paired(app) && CloudIconSubscription.useOss(app),
                 "works",works.size(),"versions",count,"presets",presets,"active",active(app),"last",last);
     }
