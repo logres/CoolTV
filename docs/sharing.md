@@ -4,12 +4,12 @@
 
 | 拿到什么 | 在电视上怎么用 |
 | --- | --- |
-| [示例壁纸包](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv) | 用 `tv push` 导入到本地图集 |
+| [远行壁纸包](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Samples.cooltv) | 用 `tv push CoolTV-Samples.cooltv --name 远行` 导入到本地图集 |
 | HTTPS 目录地址 | 「壁纸 → 图库 → 来源 → HTTPS 订阅 → 添加链接」 |
-| [示例图标包](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Icons.coolicons) | 用 CoolTV CLI 的 `tv push` 发送 `.coolicons` |
-| [示例站点](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Website.zip) | 在电脑解压，部署到自己控制的 HTTPS 站点，把地址交给电视 |
+| [像素图标包](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Icons.coolicons) | 用 `tv push CoolTV-Icons.coolicons --name 像素` 导入十枚图标 |
+| [示例站点](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Website.zip) | 在电脑解压，部署到自己控制的 HTTPS 站点，把地址交给电视 |
 
-空图库直接从「壁纸」进入来源。没有文件选择器的电视可以用 [ADB](adb.md) 发送资源包。壁纸和图标各自单独导入，换壁纸时沿用全局图标。
+表中命令需补充 `--serial TV_SERIAL`，加上 `--apply` 后执行。空图库直接从「壁纸」进入来源。没有文件选择器的电视可以用 [ADB](adb.md) 发送资源包。壁纸和图标各自单独导入，换壁纸时沿用全局图标。
 
 ## 做一份可离线使用的壁纸包
 
@@ -56,7 +56,7 @@ node tools/cooltv.mjs tv status --serial TV_SERIAL --json
 在 [CoolTV CLI](adb.md) 用 `tv push` 发送独立图标包。默认以文件名作为库名，可用 `--name` 指定名称。同名包会替换，不同名包并存。
 
 ```sh
-node tools/cooltv.mjs pack-icons examples/library --out ./Icons.coolicons --apply
+node tools/cooltv.mjs pack-icons examples/pixel --out ./Icons.coolicons --apply
 node tools/cooltv.mjs tv push ./Icons.coolicons --serial TV_SERIAL --json
 node tools/cooltv.mjs tv push ./Icons.coolicons --serial TV_SERIAL --apply --json
 node tools/cooltv.mjs tv icons --serial TV_SERIAL --json

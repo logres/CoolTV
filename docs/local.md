@@ -12,7 +12,7 @@ node tools/cooltv.mjs tv push ./Landscapes.cooltv --name 山海 --serial TV_SERI
 
 ## 直接选照片和视频
 
-1. 打开 CoolTV，选择「壁纸」。空图库会直接打开「壁纸来源」。已有壁纸时，进入「壁纸 → 图库 → 来源」。
+1. 打开 CoolTV，选择「壁纸」。空图库会直接打开「来源」。已有壁纸时，进入「壁纸 → 图库 → 来源」。
 2. 选择「本地图集 → 文件导入 → 图片和视频」。用系统文件选择器打开电视存储或 U 盘。选择器支持多选时可以一次选多个文件。
 3. 导入完成后查看图库。选中作品按确定预览，按下展开操作栏。可以切换版本、选「用作壁纸」或移除。返回桌面后，已有的固定选择和预设保持原样。
 
@@ -36,7 +36,7 @@ node tools/cooltv.mjs tv push ./Pixel.coolicons --name 像素 --serial TV_SERIAL
 
 ## 导入壁纸包
 
-下载 [CoolTV-Samples.cooltv](https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv)。在「本地图集 → 文件导入 → 壁纸包」直接选该文件。包里有四幅 4K 插画，《星环天文台》另有一版带音轨的 1080p 循环视频。媒体独立于安装包。图标包单独用 [CoolTV CLI、HTTPS 或 OSS](sharing.md) 发送和更新。
+下载 [CoolTV-Samples.cooltv](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Samples.cooltv)。在「本地图集 → 文件导入 → 壁纸包」直接选该文件。包里有四幅 4K 插画，《星环天文台》另有一版带音轨的 1080p 循环视频。媒体独立于安装包。图标包单独用 [CoolTV CLI、HTTPS 或 OSS](sharing.md) 发送和更新。
 
 ## 导入一个文件夹
 

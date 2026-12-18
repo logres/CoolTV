@@ -4,68 +4,71 @@
 
 <p align="center">跟着壁纸换布局的 Android TV 桌面</p>
 
-<p align="center"><a href="https://github.com/logres/CoolTV/releases/download/v1.1.0/CoolTV-Intro.mp4">看 1.1 桌面演示</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-1.2.0.apk">安装包</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Samples.cooltv">示例壁纸包</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.2.0/CoolTV-Toolkit-1.2.0.zip">工具包与 Skill</a></p>
+<p align="center"><a href="https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Intro.mp4">看 36 秒演示</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-1.8.0.apk">安装包</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-CLI-1.8.0.zip">CLI</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Skill-1.8.0.zip">Agent Skill</a>　<a href="https://github.com/logres/CoolTV/releases/tag/v1.8.0">全部下载</a></p>
 
-![海岸微光，应用栏避开右侧灯塔](docs/media/home.jpg)
+[![海岸微光，菜单在左侧，右侧留给灯塔](docs/media/home.jpg)](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Intro.mp4)
 
-*上方演示和下载对应早期版本。以下操作以 1.8 源码构建为准。Android TV 14 模拟器录制。演示时只保留「设置」和「应用」。日常使用会显示设备上已安装的应用。*
+海岸的灯塔在右边，应用栏就留在左边。换到星空，菜单可以落到底部。按一下返回，整块屏幕留给画面。
 
-把照片、插画或短片交给电视。CoolTV 从画面里选一个适合放菜单的位置，再配上文字、图标和选中颜色。喜欢哪一张就固定它，或者把几张排成一组轮换。遥控器按返回可以收起桌面，专心看画面。
+CoolTV 支持图片和视频。可以固定一个版本，也可以挑一组轮换。每幅壁纸都有推荐布局、配色和明暗，手动调整只保存在这台电视上。壁纸明暗只影响背景，系统背光和其他应用照常工作。
 
-## 第一次打开
+## 从两套样例开始
 
-适用于 Android TV 8.0 及以上。安装后先从应用列表打开，确认遥控器可用，再按机型选择是否设为默认桌面。媒体和示例独立于 APK。新装的图库为空，可以从下面任选一条路开始。
+在 Android TV 8.0 及以上设备安装 [CoolTV 1.8.0](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-1.8.0.apk)，从应用列表打开一次。新装默认使用应用原图，图库为空。两套样例可以分开导入。
 
-| 手上的东西 | 第一步 | 以后怎样更新 |
+| 下载 | 在电视上打开 | 里面有什么 |
 | --- | --- | --- |
-| 照片、视频或 U 盘 | [图库 → 来源 → 本地图集](docs/local.md) | 复制到电视并自动生成配置，拔掉 U 盘后仍可用 |
-| 一个 `.cooltv` 文件 | [用 CLI 导入壁纸包](docs/sharing.md) | 直接导入，保留多版本和推荐构图 |
-| 一个静态网址 | [添加 HTTPS 订阅](docs/sharing.md) | 电视检查清单，只取新增或变化的文件 |
-| 电脑或 Agent | [从 ADB 发送图库](docs/adb.md) | 指定序列号，导入、查结果、切换壁纸或预设 |
-| 自己的私有 OSS | [发布并配对只读订阅](docs/oss.md) | 电脑发布变更，电视主动刷新并缓存媒体 |
+| [远行](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Samples.cooltv) | 壁纸 → 图库 → 来源 → 本地图集 | 四幅 4K 插画，《星环天文台》另有一个 1080p 有声视频版本 |
+| [像素](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Icons.coolicons) | 图标 → 像素 | 10 枚像素图标，按确定可对照深浅两种背景 |
 
-示例图库含 4 幅 4K 插画。《星环天文台》还带一段有声视频。下载后用 `tv push` 发到电视。视频有静音、仅全屏有声和始终有声三种选择。
+### 用电脑导入
 
-## 常用应用
-
-从 1.3 起，在桌面或「全部应用」长按确定，选择「固定到桌面」。四个应用位先放固定的应用，再按最近使用补齐。「全部应用」入口始终保留。有使用记录时，应用列表先显示「常用」。上排按次数，下排按最近打开时间，不重复。
-
-## 图库和图标库
-
-「壁纸 → 图库」直接浏览全部作品。按确定预览，下键展开操作，选择「用作壁纸」。在「筛选」按类型、作品集或来源找图。「来源」用封面、名称和数量区分图集。点进一套只看这套作品，选「全部壁纸」回到原位置。
-
-首页「图标」按库显示。新装使用「应用原图」，也可以预览「CoolTV 内置」的实心图标，或打开导入、订阅的库。选「设为主用」后生效。一次只用一套，未覆盖的应用显示原图。换壁纸会保留所选的库。
-
-两页都能从「来源」添加 [OSS](docs/oss.md) 和 [HTTPS 订阅](docs/sharing.md)。公开链接直接填，私有桶展开「添加访问凭证」。[图标库](docs/sharing.md)可逐套更新、全部更新或自动更新。电脑通过 [CoolTV CLI](docs/adb.md) 导入[本地样例](docs/local.md)。按返回键可收起桌面看纯壁纸。
-
-## 用 Agent 试一遍
-
-在仓库或解压出的 `CoolTV` 根目录打开 Agent，加载 [cooltv Skill](.agents/skills/cooltv/SKILL.md)。可以直接这样说。
-
-> 看一下 ADB 连接了哪些电视。把示例图库发到我指定的那台，固定《星环天文台》的视频版，最后核对当前版本。不连接 OSS。
-
-也可以直接运行。需要 Node.js 22+、[Platform-Tools](https://developer.android.com/tools/releases/platform-tools) 和已经授权的 ADB 连接。把 `TV_SERIAL` 换成第一条命令列出的目标序列号。新安装时用 `open` 打开一次桌面，这一步会切换画面。
+解压 [CLI](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-CLI-1.8.0.zip)，在 `CoolTV` 目录打开终端。准备 Node.js 22+ 和 [ADB](https://developer.android.com/tools/releases/platform-tools)，在电视授权这台电脑。把两个下载文件放在当前目录，用第一条命令列出的目标序列号替换 `TV_SERIAL`。
 
 ```sh
 node tools/cooltv.mjs tv devices --json
-node tools/cooltv.mjs tv open --serial TV_SERIAL --apply
-node tools/cooltv.mjs tv push examples/library --serial TV_SERIAL --json
-node tools/cooltv.mjs tv push examples/library --serial TV_SERIAL --apply --json
-node tools/cooltv.mjs tv use star-watch --variant motion --source local --serial TV_SERIAL --apply
-node tools/cooltv.mjs tv status --serial TV_SERIAL --json
+node tools/cooltv.mjs tv push CoolTV-Samples.cooltv --name 远行 --serial TV_SERIAL --apply
+node tools/cooltv.mjs tv push CoolTV-Icons.coolicons --name 像素 --serial TV_SERIAL --apply
 ```
 
-`cooltv.mjs` 的写操作默认预演，加入 `--apply` 才执行。工具包包含同一份示例。要使用自己的散图或短片，先按[导入说明](docs/import.md)生成图库。电脑上无需常驻服务。
+去掉 `--apply` 可先看计划。导入后在图库选一张，按确定预览，按下展开操作，再选「用作壁纸」。图标要在库里选「设为主用」才会切换。电脑无需常驻。
 
-## 摆在合适的位置
+### 用 Agent 导入
 
-![四种位置和推荐构图](docs/media/layout.jpg)
+[下载独立 Skill](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Skill-1.8.0.zip)，将解压出的 `cooltv` 文件夹放进 Agent 的技能目录。Codex 可以放在工作区的 `.agents/skills/` 下。已在本仓库或 CLI 包根目录工作的 Agent 可以直接使用[项目 Skill](.agents/skills/cooltv/SKILL.md)。两种方式都包含 CLI 和可打包的示例素材。
 
-菜单可放左侧、右侧、左下或右下。按版本保存的本机调整优先于订阅推荐，随时可恢复推荐。壁纸明暗只作用于壁纸层，电视的背光、HDR 和其他应用仍由系统处理。
+> 用 $cooltv 列出已授权的电视。选定目标后，把「远行」和「像素」两套样例导进去。不要更换当前壁纸和图标，完成后核对数量。
 
-![在图库添加作品，右侧预览](docs/media/presets.jpg)
+## 图库看作品，图标按套换
 
-在「壁纸 → 预设」里选择一个编号。图库里短按确定加入，长按预览。切到「已选」后短按移出，长按拿起，方向键排序，按确定放下。修改自动保存。
+| 壁纸来源 | 图标库 |
+| --- | --- |
+| ![本地、HTTPS 和 OSS 来源](docs/media/sources.jpg) | ![应用原图、内置和像素图标](docs/media/icons.jpg) |
+
+- **壁纸**集中显示在图库，可按类型、作品集和来源筛选。点开来源封面只看这一套。选择「全部壁纸」回到全部作品。同一作品的图片、视频和其他版本放在一起。
+- **图标**一次启用一套。缺少的图标回退到应用原图，换壁纸时保留主用库。图标包只提供图形，应用和服务需另行安装。
+- **布局**可选左侧、右侧、左下或右下。相同作品的不同版本可以分开微调，也可随时恢复推荐。
+- **常用应用**从桌面或「全部应用」长按确定，选择「固定到桌面」。四个位置优先显示固定应用，其余按最近打开补齐。「全部应用」还会按次数和最近使用分组。
+
+| 为灯塔留出右侧 | 为星空留出上方 |
+| --- | --- |
+| ![四种布局，随时恢复推荐](docs/media/layout.jpg) | ![星环天文台，菜单在左下](docs/media/night.jpg) |
+
+## 用自己的内容
+
+| 来源 | 怎样接入 | 更新方式 |
+| --- | --- | --- |
+| 本地文件 | [ADB 导入](docs/adb.md)，也可在支持文件选择器的电视上[从 U 盘导入壁纸](docs/local.md) | 保存独立副本，原件变化后重新导入 |
+| HTTPS | 在对应页面打开「来源 → HTTPS 订阅 → 添加链接」，填[壁纸清单或图标文件](docs/sharing.md) | 按链接更新，保留可用缓存 |
+| OSS | 「来源 → OSS → 添加 OSS」，公开链接直接填，私有桶展开[添加访问凭证](docs/oss.md) | 电视主动检查变更，复用已有文件 |
+
+## 排一组轮换
+
+![在左侧选壁纸，右侧看预览](docs/media/presets.jpg)
+
+在「壁纸 → 预设」里选一个编号。图库里短按确定加入，长按预览。切到「已选」后短按移出，长按拿起，方向键排序，再按确定放下。修改自动保存。
+
+演示在 Android TV 14 模拟器录制，使用本页两套样例。为展示壁纸，桌面只保留「设置」和「应用」。日常使用会显示电视上实际安装的应用。
 
 ## 维护和开发
 
