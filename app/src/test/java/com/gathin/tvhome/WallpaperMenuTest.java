@@ -6,16 +6,11 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class WallpaperMenuTest {
-    @Test public void sidebarAndGalleryReadTheSamePolicy() {
-        for(WallpaperSound mode:WallpaperSound.values()) {
-            WallpaperMenu options=WallpaperMenus.sound(mode);
-            assertEquals(3,options.rows.size());
-            assertTrue(options.current().checked);
-            assertEquals(mode.label,options.current().label);
-            options.move(1);
-            assertTrue(options.rows.get(mode.ordinal()).checked);
-            assertEquals(1,options.rows.stream().filter(r->r.checked).count());
-        }
+    @Test public void soundAndIntervalStepInBothDirections() {
+        for(WallpaperSound mode:WallpaperSound.values()) assertEquals(mode,mode.step(1).step(-1));
+        assertEquals(WallpaperSound.MUTED,WallpaperSound.ALWAYS.step(1));
+        assertEquals(0,PlaylistEditor.step(1800,1));
+        assertEquals(1800,PlaylistEditor.step(0,-1));
     }
 
     @Test public void legacySoundOnlyAppliesInFullscreenAndPreviewsStaySilent() {

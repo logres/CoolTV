@@ -34,6 +34,26 @@ final class WallpaperFrames {
     private static final LruCache<String,Bitmap> SMALL = cache(14), LARGE = cache(17);
     private static final Executor IMAGES = worker(2), VIDEOS = worker(2), WRITE = worker(2), WARM = worker(1);
     private static final AtomicBoolean warming = new AtomicBoolean();
+    private static final Executor VARIANTS=worker(8);
+
+    // Only the visible strip and its immediate neighbors request covers. Videos in the
+    // strip never own a player. Prefer a frame from the live preview over a second decode.
+    static void requestCover(Context context,File file,String key,boolean video,boolean diskOnly,
+                             java.util.function.BooleanSupplier current,Consumer<Bitmap> deliver) {
+        Context app=context.getApplicationContext();
+        VARIANTS.execute(()->{
+            if(!current.getAsBoolean() || !key.equals(WallpaperThumbnailCache.key(file,null))) return;
+            Bitmap b=read(app,file,video,key,480,270,false,diskOnly);
+            if(b!=null && current.getAsBoolean()) deliver.accept(b);
+        });
+    }
+
+    static void rememberFrame(Context context,String key,Bitmap b) {
+        if(b==null || key==null || b.isRecycled() || SMALL.get(key)!=null) return;
+        SMALL.put(key,b);
+        Context app=context.getApplicationContext();
+        WRITE.execute(()->WallpaperThumbnailCache.write(app,key,b));
+    }
 
     static void trim() { SMALL.evictAll(); LARGE.evictAll(); }
 

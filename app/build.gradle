@@ -16,7 +16,7 @@ android {
     compileSdk 34
     // A maintainer can keep an existing signed installation and its Android data directory.
     def installationId = providers.environmentVariable('COOLTV_APPLICATION_ID').getOrElse('io.github.logres.cooltv')
-    def installationCode = providers.environmentVariable('COOLTV_VERSION_CODE').getOrElse('9')
+    def installationCode = providers.environmentVariable('COOLTV_VERSION_CODE').getOrElse('15')
     if (installationId.size() > 200 || !(installationId ==~ /[A-Za-z][A-Za-z0-9_]*([.][A-Za-z][A-Za-z0-9_]*)+/)) {
         throw new GradleException('Invalid COOLTV_APPLICATION_ID')
     }
@@ -28,7 +28,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode installationCode.toInteger()
-        versionName '1.8.0'
+        versionName '1.14.0'
     }
 
     // Debug has its own identity. Release signing material lives outside the checkout.

@@ -24,6 +24,7 @@ final class WallpaperPresets {
             WallpaperPlaylistStore.DEFAULT_INTERVAL_SECONDS,false);
     final List<Entry> all;
     final Map<String,WallpaperFeed.Item> metadata=new LinkedHashMap<>();
+    final Map<String,WallpaperVersions> versions=new java.util.HashMap<>();
 
     WallpaperPresets(Context context) {
         Context app=context.getApplicationContext();
@@ -53,12 +54,26 @@ final class WallpaperPresets {
         stored=next;
         all=base.all;
         metadata.putAll(base.metadata);
+        versions.putAll(base.versions);
         System.arraycopy(base.numbered,0,numbered,0,numbered.length);
         numbered[visible.number-1]=visible;
     }
 
     private void remember(Context app,Entry e) {
-        if(!metadata.containsKey(e.path)) metadata.put(e.path,WallpaperSubscription.localItem(app,new File(e.path)));
+        if(metadata.containsKey(e.path)) return;
+        File file=new File(e.path);
+        WallpaperVersions group=WallpaperSubscription.versions(app,file);
+        if(group==null) metadata.put(e.path,WallpaperSubscription.localItem(app,file));
+        else for(int i=0;i<group.size();i++) {
+            String path=group.entry(i).path;
+            versions.put(path,group);
+            metadata.put(path,group.at(i));
+        }
+    }
+
+    int workIndex(List<Entry> list,String path) {
+        WallpaperVersions group=versions.get(path);
+        return group==null?indexOf(list,path):group.position(list);
     }
 
     String series(Entry e) {
@@ -95,10 +110,11 @@ final class WallpaperPresets {
     final class Draft {
         final int slot;
         final Playlist source;
-        // The focused tile can be restored in place. Only active paths play or save.
+        // No holes in this list. A removed entry remembers its position for undo.
         final List<Entry> slots=new ArrayList<>();
         private final java.util.Set<String> paths=new java.util.HashSet<>();
         private final Map<String,Integer> removed=new java.util.HashMap<>();
+        private Entry undo;
         private final String initialName;
         private String name;
         int seconds;
@@ -108,7 +124,7 @@ final class WallpaperPresets {
             this.slot=slot;
             source=at(slot);
             name=initialName=source.id.isEmpty()?defaultName():source.name;
-            for(Entry entry:source.entries) if(paths.add(entry.path)) slots.add(entry);
+            for(Entry entry:source.entries) if(member(entry)==null && paths.add(entry.path)) slots.add(entry);
             seconds=PlaylistStart.timing(preferences,source.id,source.intervalSeconds);
             shuffle=source.random;
         }
@@ -125,35 +141,42 @@ final class WallpaperPresets {
         boolean contains(String path) { return paths.contains(path); }
         boolean last(String path) { return count()==1 && contains(path); }
 
-        int count() { return paths.size(); }
-        int pending() { return slots.size()-count(); }
-
-        int number(int index) {
-            if(pending()==0) return index+1;
-            if(!contains(slots.get(index).path)) return 0;
-            int number=1;
-            for(int i=0;i<index;i++) if(contains(slots.get(i).path)) number++;
-            return number;
+        Entry member(Entry e) {
+            if(contains(e.path)) return e;
+            WallpaperVersions group=versions.get(e.path);
+            if(group!=null) for(int i=0;i<group.size();i++)
+                if(contains(group.entry(i).path)) return group.entry(i);
+            return null;
         }
 
-        List<Entry> activeEntries() {
-            List<Entry> result=new ArrayList<>(count());
-            for(Entry e:slots) if(contains(e.path)) result.add(e);
-            return result;
-        }
-
-        void toggleAt(int index) {
-            String path=slots.get(index).path;
-            if(!paths.remove(path)) paths.add(path);
-        }
-
-        void compact() {
-            if(pending()==0) return;
-            for(int i=0;i<slots.size();i++) {
-                String path=slots.get(i).path;
-                if(!contains(path)) removed.put(path,i);
+        // Replacing a member is one edit and one save, never a transient empty preset.
+        void choose(Entry next) {
+            Entry current=member(next);
+            if(undo!=null && (undo.path.equals(next.path) || (versions.containsKey(next.path)
+                    && versions.get(next.path).index(undo.path)>=0))) undo=null;
+            if(current==null) {
+                int index=removed.getOrDefault(next.path,slots.size());
+                removed.remove(next.path);
+                paths.add(next.path);
+                slots.add(Math.min(index,slots.size()),original(next));
+                return;
             }
-            slots.removeIf(e->!contains(e.path));
+            if(current.path.equals(next.path)) return;
+            WallpaperVersions group=versions.get(next.path);
+            if(group==null || !group.replace(slots,current.path,next.path)) return;
+            paths.remove(current.path);
+            paths.add(next.path);
+            removed.remove(next.path);
+        }
+
+        int count() { return paths.size(); }
+
+        boolean canUndo() { return undo!=null; }
+
+        Entry restore() {
+            Entry e=undo;
+            if(e!=null) choose(e);
+            return e;
         }
 
         private Entry original(Entry entry) {
@@ -163,26 +186,28 @@ final class WallpaperPresets {
 
         void toggle(Entry entry) {
             if(paths.remove(entry.path)) {
-                compact();
-            } else {
-                int index=removed.getOrDefault(entry.path,slots.size());
-                removed.remove(entry.path);
-                paths.add(entry.path);
-                slots.add(Math.min(index,slots.size()),original(entry));
-            }
+                int at=indexOf(slots,entry.path);
+                removed.put(entry.path,at);
+                undo=slots.remove(at);
+            } else choose(entry);
         }
 
         void batch(List<Entry> visible,boolean add) {
             removed.clear();
+            undo=null;
             if(add) {
                 java.util.Set<String> existing=new java.util.HashSet<>();
                 for(Entry e:slots) existing.add(e.path);
                 for(Entry e:visible) {
+                    if(member(e)!=null) continue;
                     paths.add(e.path);
                     if(existing.add(e.path)) slots.add(original(e));
                 }
             } else {
-                for(Entry e:visible) paths.remove(e.path);
+                for(Entry e:visible) {
+                    Entry selected=member(e);
+                    if(selected!=null) paths.remove(selected.path);
+                }
                 slots.removeIf(e->!paths.contains(e.path));
             }
         }
@@ -208,7 +233,7 @@ final class WallpaperPresets {
             seconds=draft.seconds;
             shuffle=draft.shuffle;
             name=draft.name;
-            members=Collections.unmodifiableList(draft.activeEntries());
+            members=Collections.unmodifiableList(new ArrayList<>(draft.slots));
         }
 
         private boolean sameEntries(Playlist source) {
@@ -270,7 +295,24 @@ final class WallpaperPresets {
             if(!same && change.members.isEmpty()) {
                 edit.putBoolean(PlaylistStart.modeKey(source.id),change.seconds==0);
                 if(!retire(c,edit,source.id,showing)) return null;
-            } else if(options && !PlaylistStart.stage(c,edit,source.id,change.seconds,showing)) return null;
+            } else {
+                if(options && !PlaylistStart.stage(c,edit,source.id,change.seconds,showing)) return null;
+                // A manual queue also stores the visible path separately from its ordered members.
+                if(showing!=null && change.seconds==0 && !FixedWallpaper.active(c)
+                        && source.id.equals(PlaylistStart.source(p)) && versions.containsKey(showing.getPath())) {
+                    // Autosaves advance independently of the still-visible wallpaper under the editor.
+                    int before=workIndex(source.entries,showing.getPath());
+                    int atVersion=workIndex(change.members,showing.getPath());
+                    if(before>=0 && atVersion>=0 && (!source.entries.get(before).path.equals(change.members.get(atVersion).path)
+                            || (options && !showing.getPath().equals(change.members.get(atVersion).path)))) {
+                        Entry nextVersion=change.members.get(atVersion);
+                        try {
+                            PosterSlots.stagePin(c,edit,new File(nextVersion.path),nextVersion.video,
+                                    nextVersion.title,null,source.id);
+                        } catch(IOException e) { return null; }
+                    }
+                }
+            }
         }
         String json=WallpaperPlaylistStore.toJson(next);
         if(!edit.putString(WallpaperPlaylistStore.LIST_KEY,json).commit()) return null;

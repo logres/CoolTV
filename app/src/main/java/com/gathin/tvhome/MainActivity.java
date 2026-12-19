@@ -83,16 +83,86 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean wallpaperOnly;
     private boolean returningFromApp;
     private final RemotePress wallpaperPress = new RemotePress();
+    private WallpaperVersionDialog versionDialog;
+    private File versionPressFile;
+    private boolean awaitingArt;
+    private final Runnable versionHold=()->{
+        if(wallpaperPress.pending() || awaitingArt) showVersions();
+    };
+    private final Runnable expireVersionHold=this::cancelWallpaperPress;
+
+    private void cancelWallpaperPress() {
+        wallpaperPress.cancel();
+        versionPressFile=null;
+        awaitingArt=false;
+        if(root!=null) {
+            root.removeCallbacks(versionHold);
+            root.removeCallbacks(expireVersionHold);
+        }
+    }
+
+    private boolean showVersions() {
+        File file=versionPressFile;
+        if(!wallpaperOnly || versionDialog!=null || !hasWindowFocus() || file==null) return false;
+        WallpaperVersions versions=WallpaperSubscription.versions(this,file);
+        if(versions==null) return false;
+        // A cover can precede the first video frame. The hold belongs only to this request.
+        if(!wallpaperPlayer.settledOn(file)) {
+            cancelWallpaperPress();
+            if(file.equals(wallpaperPlayer.versionTarget())) {
+                awaitingArt=true;
+                versionPressFile=file;
+                root.postDelayed(expireVersionHold,2500);
+            }
+            return true;
+        }
+        cancelWallpaperPress();
+        WallpaperPlayer owner=wallpaperPlayer;
+        String source=new WallpaperPlaylistStore(this).playbackSource();
+        WallpaperVersionDialog dialog=new WallpaperVersionDialog(this,versions,file.getPath());
+        versionDialog=dialog;
+        owner.setEditing(true,true);
+        dialog.setOnDismissListener(d->{
+            if(versionDialog!=dialog) return;
+            versionDialog=null;
+            if(owner!=wallpaperPlayer || isDestroyed() || isFinishing()) return;
+            try {
+                if(dialog.result!=null && wallpaperOnly) owner.changeVersion(source,file,versions,dialog.result);
+            } catch(IOException stale) {
+                Toast.makeText(this,"壁纸已更新，请重新选择",Toast.LENGTH_SHORT).show();
+            } finally {
+                owner.setEditing(false,false);
+            }
+        });
+        dialog.show();
+        return true;
+    }
 
     // Back can arrive here as an orphaned release from the input picker or a different app.
     private boolean wallpaperRelease(KeyEvent event) {
-        if (!hasWindowFocus()) { wallpaperPress.cancel(); return false; }
-        wallpaperPress.begin(event,wallpaperOnly);
-        return wallpaperPress.finish(event,wallpaperOnly);
+        if(!hasWindowFocus() || event.isCanceled()) { cancelWallpaperPress(); return false; }
+        int key=event.getKeyCode();
+        boolean ok=key==KeyEvent.KEYCODE_DPAD_CENTER || key==KeyEvent.KEYCODE_ENTER
+                || key==KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if(awaitingArt && event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0)
+            cancelWallpaperPress();
+        if(wallpaperPress.begin(event,wallpaperOnly)) {
+            root.removeCallbacks(versionHold);
+            versionPressFile=wallpaperOnly && ok?wallpaperPlayer.versionTarget():null;
+            if(versionPressFile!=null) root.postDelayed(versionHold,Math.max(0,event.getDownTime()
+                    +android.view.ViewConfiguration.getLongPressTimeout()-android.os.SystemClock.uptimeMillis()));
+        } else if(ok && event.isLongPress() && wallpaperPress.pending()) {
+            showVersions();
+        }
+        if(!wallpaperPress.finish(event,wallpaperOnly)) return false;
+        root.removeCallbacks(versionHold);
+        if(ok && event.getEventTime()-event.getDownTime()>=android.view.ViewConfiguration.getLongPressTimeout()
+                && showVersions()) return false;
+        versionPressFile=null;
+        return true;
     }
     private int wallpaperFocus;
     private final java.util.ArrayList<View> wallpaperHidden = new java.util.ArrayList<>();
-    private View wallpaperHandle;
     private PosterHome posterHome;
     private WallpaperTone currentTone;
     private View wallpaperTint;
@@ -126,6 +196,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     final EdgeMotion panelMotion = new EdgeMotion();
     private final SideKeys localMenuKeys = new SideKeys(android.view.ViewConfiguration.getLongPressTimeout());
     private Runnable localSingleTap;
+    private final SideKeys dialogMenuKeys=new SideKeys(android.view.ViewConfiguration.getLongPressTimeout());
+    private java.lang.ref.WeakReference<Dialog> menuOwner=new java.lang.ref.WeakReference<>(null);
 
     private QuickSidebar shownSidebar;
     void showQuickPanel(QuickSidebar panel,boolean visible) {
@@ -167,28 +239,29 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 child.setVisibility(View.INVISIBLE);
             }
         }
-        wallpaperHandle = new View(this);
-        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
-        shape.setColor(0x70FFFFFF);
-        shape.setCornerRadius(8 * density);
-        wallpaperHandle.setBackground(shape);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(Math.round(64 * density),
-                Math.round(3 * density), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        params.bottomMargin = Math.round(24 * density);
-        root.addView(wallpaperHandle, params);
-        wallpaperHandle.animate().alpha(0f).setStartDelay(350).setDuration(500).start();
+    }
+
+    // A pending long press may have arrived on a video cover before the first frame.
+    void wallpaperReady(File file) {
+        if(wallpaperOnly && awaitingArt && file!=null && file.equals(versionPressFile)
+                && wallpaperPlayer.settledOn(file)) {
+            root.removeCallbacks(versionHold);
+            root.post(versionHold);
+        }
     }
 
     private void exitWallpaperOnly() {
         if (!wallpaperOnly) return;
         wallpaperOnly = false;
+        cancelWallpaperPress();
+        if(versionDialog!=null) {
+            versionDialog.setOnDismissListener(null);
+            versionDialog.dismiss();
+            versionDialog=null;
+            wallpaperPlayer.setEditing(false,false);
+        }
         wallpaperPlayer.setFullscreen(false);
         root.setKeepScreenOn(false);
-        if (wallpaperHandle != null) {
-            wallpaperHandle.animate().cancel();
-            root.removeView(wallpaperHandle);
-            wallpaperHandle = null;
-        }
         for (View child : wallpaperHidden) child.setVisibility(View.VISIBLE);
         wallpaperHidden.clear();
         if (posterHome != null) posterHome.restore(fullCommand);
@@ -241,8 +314,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Additional remote key codes for settings and inputs while Home has focus. */
     private int[] settingsKeycodes = new int[0];
     private int[] inputKeycodes = new int[0];
-    private boolean menuShortPressArmed; private boolean menuCanceledAtDown;
-    private long menuShortPressDownTime;
     private boolean settingsKeyPanel;
     /** Calmer motion for weak GPUs (config.xml, reduced_motion): stiff spring, short fades, no replay. */
     private boolean reducedMotion;
@@ -765,7 +836,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        wallpaperPress.cancel();
+        cancelWallpaperPress();
         if (openWallpaperControlsIfAsked(intent)) return;
         if (openLauncherSettingsIfAsked(intent)) return;
         if (openInputsIfAsked(intent)) return;
@@ -808,7 +879,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onResume();
         agentPlaybackResumed=true;
         applyAgentPlayback();
-        wallpaperPress.cancel();
+        cancelWallpaperPress();
         returningFromApp = false;
         restartIdleClock();
         if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
@@ -980,7 +1051,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onPause() {
         agentPlaybackResumed=false;
         super.onPause();
-        wallpaperPress.cancel();
+        cancelWallpaperPress();
         if (posterHome != null && !reordering) posterHome.rememberControls();
         panelMotion.clear();
         cancelLocalMenu();
@@ -988,8 +1059,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         SidebarService.homeLeaving(this);
         root.removeCallbacks(checkSubscription);
         root.removeCallbacks(primeWallpapers);
-        menuShortPressArmed = false;
-        menuShortPressDownTime = 0;
         if (posterChannels!=null) posterChannels.dismiss();
         closePosterPicker();
         exitWallpaperOnly();
@@ -1044,7 +1113,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) {
-            wallpaperPress.cancel();
+            cancelWallpaperPress();
             cancelLocalMenu();
         }
         if (hasFocus) {
@@ -1054,6 +1123,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     protected void onDestroy() {
+        cancelWallpaperPress();
+        if(versionDialog!=null) {
+            versionDialog.setOnDismissListener(null);
+            versionDialog.dismiss();
+            versionDialog=null;
+        }
         panelMotion.clear();
         super.onDestroy();
         if (posterChannels!=null) {
@@ -1098,40 +1173,77 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (homeQuickPanel == null) restartIdleClock();
     }
 
+    // Only the topmost window can own a pending tap. The global service may intercept
+    // the second press before it reaches this window, so it owns that timer when bound.
+    private void cancelPendingMenuTap() {
+        SidebarService.cancelHomeMenuTap();
+        if(localSingleTap!=null) handler.removeCallbacks(localSingleTap);
+        localSingleTap=null;
+    }
+
     private void cancelLocalMenu() {
+        dialogMenuKeys.cancel();
         localMenuKeys.cancel();
-        if (localSingleTap != null) handler.removeCallbacks(localSingleTap);
-        localSingleTap = null;
+        cancelPendingMenuTap();
     }
 
     private void onHomeMenuTap(Runnable action) {
-        if (SidebarService.running()) { SidebarService.onHomeTap(action); return; }
-        if (localSingleTap != null) handler.removeCallbacks(localSingleTap);
-        localSingleTap = action;
-        handler.postDelayed(action,SideKeys.DOUBLE_TAP_MS + 25);
+        if(SidebarService.running()) { SidebarService.onHomeTap(action); return; }
+        if(localSingleTap!=null) handler.removeCallbacks(localSingleTap);
+        localSingleTap=()->{ localSingleTap=null; action.run(); };
+        handler.postDelayed(localSingleTap,SideKeys.DOUBLE_TAP_MS+25);
     }
 
-    // When Android unbinds the cross-app shortcut, Home still receives its own remote keys.
-    // A local dialog uses no accessibility permission and cannot appear over another app.
-    private boolean localMenu(KeyEvent event) {
-        if (event.getKeyCode() != KeyEvent.KEYCODE_MENU) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && localSingleTap != null) cancelLocalMenu();
+    private void menuGesture(KeyEvent event,SideKeys keys,Dialog owner) {
+        boolean down=event.getAction()==KeyEvent.ACTION_DOWN;
+        SideKeys.Reply reply=keys.event(SideKeys.MENU,down,event.getEventTime(),
+                event.getRepeatCount(),event.isCanceled(),false);
+        if(reply.consume) {
+            cancelPendingMenuTap();
+            if(reply.op==SideKeys.Op.OPEN) showHomeQuickPanel();
+            return;
+        }
+        if(down || !keys.pendingTap()) return;
+        if(owner instanceof PosterChannelDialog) {
+            PosterChannelDialog bar=(PosterChannelDialog)owner;
+            if(bar.canDismissFromMenu()) onHomeMenuTap(bar::dismissFromMenu);
+        } else if(owner==null && !wallpaperOnly) {
+            int action=menuShortPressAction();
+            onHomeMenuTap(()->{
+                if(canCustomizeMenuShortPress()) runMenuShortPressAction(action);
+            });
+        }
+    }
+
+    // Dialogs receive MENU independently. Only the top-level wallpaper bar toggles on a single tap.
+    boolean wallpaperMenu(KeyEvent event,Dialog window) {
+        if(event.getKeyCode()!=KeyEvent.KEYCODE_MENU) {
+            if(event.getAction()==KeyEvent.ACTION_DOWN) cancelLocalMenu();
             return false;
         }
-        if (SidebarService.openForMenu() || !hasWindowFocus() || !allowsQuickPanel()
-                || !wallpaperOnly && !canCustomizeMenuShortPress()
-                || event.getAction() == KeyEvent.ACTION_MULTIPLE) return false;
-        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
-        SideKeys.Reply reply = localMenuKeys.event(KeyEvent.KEYCODE_MENU,down,event.getEventTime(),
-                event.getRepeatCount(),event.isCanceled(),false);
-        if (reply.consume) {
-            SidebarService.cancelHomeMenuTap();
-            if (localSingleTap != null) handler.removeCallbacks(localSingleTap);
-            localSingleTap = null;
-            if (reply.op == SideKeys.Op.OPEN) showHomeQuickPanel();
+        if(menuOwner.get()!=window) {
+            menuOwner=new java.lang.ref.WeakReference<>(window);
+            cancelLocalMenu();
+        }
+        if(event.getAction()==KeyEvent.ACTION_MULTIPLE || !window.isShowing()
+                || !window.getWindow().getDecorView().hasWindowFocus() || SidebarService.openForMenu()) {
+            cancelLocalMenu();
             return true;
         }
-        return wallpaperOnly && event.getRepeatCount() == 0 && !event.isLongPress();
+        menuGesture(event,dialogMenuKeys,window);
+        return true;
+    }
+
+    private boolean localMenu(KeyEvent event) {
+        if(event.getKeyCode()!=KeyEvent.KEYCODE_MENU) {
+            if(event.getAction()==KeyEvent.ACTION_DOWN && localMenuKeys.pendingTap()) cancelLocalMenu();
+            return false;
+        }
+        if(SidebarService.openForMenu()) return true;
+        if(!hasWindowFocus() || !allowsQuickPanel() || !wallpaperOnly && !canCustomizeMenuShortPress()
+                || event.getAction()==KeyEvent.ACTION_MULTIPLE) return false;
+        menuGesture(event,localMenuKeys,null);
+        return true;
     }
 
     private boolean canCustomizeMenuShortPress() {
@@ -1142,17 +1254,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private int menuShortPressAction() {
-        int action = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getInt(
-                LauncherSettingsActivity.MENU_SHORT_PRESS_KEY, LauncherSettingsActivity.MENU_DEFAULT);
-        return action >= LauncherSettingsActivity.MENU_DEFAULT
-                && action <= LauncherSettingsActivity.MENU_LAUNCHER_SETTINGS
-                ? action : LauncherSettingsActivity.MENU_DEFAULT;
+        return LauncherSettingsActivity.menuAction(getSharedPreferences(Config.SETTINGS_NAME,MODE_PRIVATE));
     }
 
     private void runMenuShortPressAction(int action) {
         switch (action) {
-            case LauncherSettingsActivity.MENU_WALLPAPER_LIBRARY:
-                openWallpaperManager();
+            case LauncherSettingsActivity.MENU_DEFAULT:
+                openPosterChannels();
+                break;
+            case LauncherSettingsActivity.MENU_GEAR:
+                showPosterMenu();
                 break;
             case LauncherSettingsActivity.MENU_WALLPAPER_ONLY:
                 enterWallpaperOnly();
@@ -1181,17 +1292,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     public boolean dispatchKeyEvent(KeyEvent event) {
         int wallpaperKey = event.getKeyCode();
         if (localMenu(event)) return true;
-        if (wallpaperKey == KeyEvent.KEYCODE_MENU && event.getAction() == KeyEvent.ACTION_UP
-                && SidebarService.openForMenu()) {
-            menuShortPressArmed = false;
-            menuShortPressDownTime = 0;
-            return true;
-        }
         if (posterPicker != null && posterPicker.handle(event)) return true;
         if (wallpaperOnly) {
             if (wallpaperKey == KeyEvent.KEYCODE_DPAD_LEFT || wallpaperKey == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && !event.isCanceled()) {
-                    wallpaperPress.cancel();
+                    cancelWallpaperPress();
                     if(!FixedWallpaper.active(this)) stepPoster(wallpaperKey == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
                 }
                 return true;
@@ -1212,48 +1317,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) showInputs();
             return true;
         }
-        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
-            int action = menuShortPressAction();
-            if (action != LauncherSettingsActivity.MENU_DEFAULT) {
-                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
-                        && !event.isLongPress() && canCustomizeMenuShortPress()) {
-                    menuShortPressArmed = true; menuCanceledAtDown = event.isCanceled(); // Some TV firmware stamps the same vendor flags on both events.
-                    menuShortPressDownTime = event.getDownTime();
-                    return true;
-                }
-                if (menuShortPressDownTime != 0 && menuShortPressDownTime == event.getDownTime()
-                        && event.getAction() == KeyEvent.ACTION_DOWN) {
-                    // The system may deliver held keys as repeats. Do not convert them into a short press.
-                    menuShortPressArmed = false;
-                    return super.dispatchKeyEvent(event);
-                }
-                if (event.getAction() == KeyEvent.ACTION_UP && menuShortPressDownTime != 0
-                        && menuShortPressDownTime == event.getDownTime()) {
-                    boolean shortPress = menuShortPressArmed && (!event.isCanceled() || menuCanceledAtDown)
-                            && !event.isLongPress() && canCustomizeMenuShortPress()
-                            && event.getEventTime() - event.getDownTime()
-                            < android.view.ViewConfiguration.getLongPressTimeout();
-                    menuShortPressArmed = false;
-                    menuShortPressDownTime = 0;
-                    if (shortPress) {
-                        onHomeMenuTap(() -> {
-                            if (canCustomizeMenuShortPress()) runMenuShortPressAction(action);
-                        });
-                        return true;
-                    }
-                    return super.dispatchKeyEvent(event);
-                }
-            }
-        }
         if (handleSettingsKey(event)) return true;
         if (posterHome != null && !reordering && !wallpaperOnly && posterPicker == null) {
-            if (wallpaperKey == KeyEvent.KEYCODE_MENU && canCustomizeMenuShortPress()
-                    && menuShortPressAction() == LauncherSettingsActivity.MENU_DEFAULT) {
-                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()
-                        && event.getEventTime() - event.getDownTime() < android.view.ViewConfiguration.getLongPressTimeout())
-                    onHomeMenuTap(() -> { if (canCustomizeMenuShortPress()) showPosterMenu(); });
-                return true;
-            }
             if (!posterHome.hasFocus()) posterHome.restore();
         }
         if (!reordering) return super.dispatchKeyEvent(event);

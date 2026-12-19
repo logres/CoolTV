@@ -14,10 +14,12 @@ import android.widget.Toast;
 public final class LauncherSettingsActivity extends Activity {
     static final String MENU_SHORT_PRESS_KEY = "remote_menu_short_press";
     static final int MENU_DEFAULT = 0;
-    static final int MENU_WALLPAPER_LIBRARY = 1;
     static final int MENU_WALLPAPER_ONLY = 2;
     static final int MENU_LAUNCHER_SETTINGS = 3;
-    private static final String[] MENU_ACTIONS = {"默认菜单", "壁纸预设", "全屏观赏", "桌面设置"};
+    static final int MENU_GEAR = 4;
+    // Old preset shortcut (1) falls back to the wallpaper bar. Retain other explicit choices.
+    private static final int[] MENU_IDS = {MENU_DEFAULT, MENU_GEAR, MENU_WALLPAPER_ONLY, MENU_LAUNCHER_SETTINGS};
+    private static final String[] MENU_ACTIONS = {"壁纸栏", "设置菜单", "全屏观赏", "桌面设置"};
     private static final int REQUEST_WALLPAPER_LIBRARY = 41;
     private SharedPreferences choices;
     private WallpaperSheet sheet;
@@ -46,12 +48,12 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private void mainPage() {
-        int remote=menuAction();
+        int remote=menuIndex(choices.getInt(MENU_SHORT_PRESS_KEY,MENU_DEFAULT));
         rootPage=WallpaperMenus.desktop(MENU_ACTIONS[remote],SidebarService.running());
         IntConsumer action=option -> {
             if(option==0) {
                 choose("菜单键短按","remote",MENU_ACTIONS,remote,index ->
-                        choices.edit().putInt(MENU_SHORT_PRESS_KEY,index).apply(),this::mainPage);
+                        choices.edit().putInt(MENU_SHORT_PRESS_KEY,MENU_IDS[index]).apply(),this::mainPage);
             } else if(option==1) {
                 if(!SidebarService.running()) open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
                 else confirm("仅在桌面使用？","其他应用中将无法双击菜单键打开侧栏。","仅桌面",() -> {
@@ -147,9 +149,13 @@ public final class LauncherSettingsActivity extends Activity {
         super.onDestroy();
     }
 
-    private int menuAction() {
-        int value = choices.getInt(MENU_SHORT_PRESS_KEY, MENU_DEFAULT);
-        return value >= MENU_DEFAULT && value <= MENU_LAUNCHER_SETTINGS ? value : MENU_DEFAULT;
+    static int menuIndex(int id) {
+        for(int i=1;i<MENU_IDS.length;i++) if(MENU_IDS[i]==id) return i;
+        return 0;
+    }
+
+    static int menuAction(SharedPreferences settings) {
+        return MENU_IDS[menuIndex(settings.getInt(MENU_SHORT_PRESS_KEY,MENU_DEFAULT))];
     }
 
     private boolean hasOnTvChoices() {

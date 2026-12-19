@@ -16,6 +16,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import com.gathin.tvhome.PosterSlots.Channel;
 import com.gathin.tvhome.WallpaperPlaylistStore.Entry;
+import com.gathin.tvhome.WallpaperBar.Focus;
 import java.io.File;
 import java.util.Collections;
 import java.util.List;
@@ -24,7 +25,7 @@ import java.util.concurrent.Executors;
 
 /** A non-destructive cursor over local wallpaper groups in front of the current Home. */
 final class PosterChannelDialog extends Dialog {
-    private enum Focus { BACK, GALLERY, MANAGE, SOUND, TONE, SLIDER, FOLLOW_TONE, TAB, USE, CHANGE, GROUP, FRAME, ORDER, TIMING }
+    private final WallpaperBar bar=new WallpaperBar();
     private final MainActivity host;
     private final PosterStyle openingStyle;
     private final Panel panel;
@@ -40,19 +41,16 @@ final class PosterChannelDialog extends Dialog {
     private final Runnable hold=this::openHeldPreset;
     private final FrameLayout content;
     private int directSlot=-1;
-    private boolean returnHome,fixedPage,usingFixed,pagesForTab;
+    private boolean returnHome,usingFixed,pagesForTab;
     private Entry fixedEntry;
-    private String dimensions="";
     private WallpaperSound sound;
     private final PresetPreview movie;
-    private Focus focus = Focus.GROUP;
     private String appliedId = "", heroPath;
-    private WallpaperSheet options;
     private final PageMotion pages=new PageMotion();
     private Bitmap hero;
     private PosterStyle heroStyle;
     private WallpaperTone selectedTone, heroTone;
-    private int group, revision;
+    private int revision;
     private final RemotePress press=new RemotePress();
     private volatile int picture;
     private boolean disposed, loaded;
@@ -103,7 +101,7 @@ final class PosterChannelDialog extends Dialog {
     private String galleryPath;
 
     void returnToGallery(int number,String path) {
-        focus=Focus.GALLERY;
+        bar.focus=Focus.GALLERY;
         galleryNumber=number;
         galleryPath=path;
     }
@@ -119,9 +117,9 @@ final class PosterChannelDialog extends Dialog {
 
     private void closePanel() {
         if (disposed) return;
-        if (manager == null && options == null && quickEditor == null && directSlot < 0) {
+        if(manager==null && quickEditor==null && directSlot<0) {
             // Preserve a visible frame until the strip leaves, even if its small cover was late.
-            if (!fixedPage && thumbs[1] == null && current()!=null && !current().empty() && current().path().equals(heroPath))
+            if(thumbs[1]==null && (bar.fixed?fixedEntry!=null && fixedEntry.path.equals(heroPath):current()!=null && !current().empty() && current().path().equals(heroPath)))
                 thumbs[1] = hero;
             host.panelMotion.leave(host, panel, EdgeMotion.menu(panel.right));
         }
@@ -135,7 +133,6 @@ final class PosterChannelDialog extends Dialog {
         ++revision;
         ++picture;
         request.cancel();
-        if(options!=null) { options.setOnDismissListener(null); options.dismiss(); options=null; }
         if (manager!=null) { manager.dispose(); manager=null; }
         panel.removeCallbacks(hold);
         if(quickEditor!=null) { quickEditor.setOnDismissListener(null); quickEditor.dismiss(); quickEditor=null; }
@@ -146,7 +143,7 @@ final class PosterChannelDialog extends Dialog {
         super.dismiss();
     }
 
-    private Channel current() { return channels.isEmpty()?null:channels.get(group); }
+    private Channel current() { return channels.isEmpty()?null:channels.get(bar.group); }
 
     void enterStudio(int initial,boolean direct) {
         directSlot=initial;
@@ -159,7 +156,7 @@ final class PosterChannelDialog extends Dialog {
     private void reload(int preferredNumber,String preferredPath) {
         if(disposed) return;
         if(manager!=null) { manager.sourceChanged(); return; }
-        if(quickEditor!=null || openingEditor || options!=null) return;
+        if(quickEditor!=null || openingEditor) return;
         heldRow=null;
         press.cancel();
         panel.removeCallbacks(hold);
@@ -179,9 +176,8 @@ final class PosterChannelDialog extends Dialog {
                 fixedEntry=fixed;
                 usingFixed=pinned;
                 appliedId=source;
-                if(preferredNumber==FixedWallpaper.PAGE) fixedPage=true;
-                else if(preferredNumber>=0) fixedPage=false;
-                else if(!loaded) fixedPage=pinned;
+                boolean fixedMode=preferredNumber==FixedWallpaper.PAGE ||
+                        preferredNumber<0 && (loaded?bar.fixed:pinned);
                 channels=result;
                 int match=-1, preferred=-1, home=-1, anchor=-1, byNumber=-1;
                 for(int i=0;i<result.size();i++) {
@@ -193,14 +189,9 @@ final class PosterChannelDialog extends Dialog {
                     if((preferredNumber<0 || preferredNumber==row.number) && row.locate(saved) && match<0) match=i;
                 }
                 if(home<0 && anchor>=0) { home=anchor; appliedId=result.get(home).id; }
-                group=byNumber>=0?byNumber:preferred>=0?preferred:home>=0?home:match>=0?match:0;
+                int selected=byNumber>=0?byNumber:preferred>=0?preferred:home>=0?home:match>=0?match:0;
+                bar.bind(result.size(),selected,fixedMode,fixed!=null);
                 loaded=true;
-                if(!inHeader() && focus!=Focus.TAB) {
-                    if(fixedPage) {
-                        if(focus!=Focus.CHANGE || usingFixed || fixedEntry==null) focus=fixedAction();
-                    } else if(result.isEmpty()) focus=Focus.CHANGE;
-                    else if(!inControls() && focus!=Focus.FRAME) focus=Focus.GROUP;
-                }
                 if(directSlot>=0) {
                     if(returnHome && current()!=null) directSlot=Math.max(0,current().number-1);
                     openManager();
@@ -213,13 +204,12 @@ final class PosterChannelDialog extends Dialog {
         int tick=++picture;
         request.cancel();
         java.util.Arrays.fill(thumbs,null);
-        Channel row=fixedPage?null:current();
-        Entry entry=fixedPage?fixedEntry:row==null?null:row.offset(0);
+        Channel row=bar.fixed?null:current();
+        Entry entry=bar.fixed?fixedEntry:row==null?null:row.offset(0);
         if(entry==null) {
             movie.clear();
             hero=null; heroPath=null; heroTone=null;
             selectedTone=host.currentTone();
-            if(tuning() && selectedTone==null) focus=Focus.TONE;
             content.invalidate();
             describe();
             return;
@@ -227,9 +217,6 @@ final class PosterChannelDialog extends Dialog {
         File file=new File(entry.path);
         String key=WallpaperThumbnailCache.key(file,null);
         WallpaperFeed.Item item=WallpaperSubscription.localItem(host,file);
-        if(fixedPage) {
-            dimensions=item!=null && item.width>0 && item.height>0 ? item.width+" × "+item.height : "";
-        }
         String variantKey=PosterStyle.layoutKey(item,file);
         WallpaperDesign design=item==null?null:item.design;
         selectedTone=host.previewTone(variantKey,design);
@@ -282,21 +269,20 @@ final class PosterChannelDialog extends Dialog {
 
     private String spoken() {
         Channel row=current();
-        switch(focus) {
-            case BACK: return "返回";
+        switch(bar.focus) {
             case SOUND: return "壁纸声音，"+sound.label;
-            case TONE: case SLIDER: return selectedTone==null ? "壁纸明暗" : "壁纸明暗，"
-                    +WallpaperTone.label(selectedTone.value())+(selectedTone.follows()?"，跟随推荐":"");
-            case FOLLOW_TONE: return "恢复推荐，"+WallpaperTone.label(selectedTone.recommended);
-            case GALLERY: return "图库";
-            case MANAGE: return "预设";
-            case TAB: return (fixedPage?"固定":"轮换")+(fixedPage==usingFixed?"，使用中":"");
-            case USE: return "设为固定，"+(fixedEntry==null?"":fixedEntry.title);
-            case CHANGE: return fixedEntry==null?"选择壁纸":"更换壁纸";
-            case ORDER: return row!=null && row.random?"随机":"顺序";
-            case TIMING: return "切换方式，"+(row==null?"":PlaylistEditor.interval(row.intervalSeconds));
-            default: return row==null?"壁纸":(row.number>0?PosterSlots.number(row.number)+"，":"")
-                    +row.name+"，"+row.offset(0).title+"，选用";
+            case TONE: return selectedTone==null ? "壁纸明暗" : "壁纸明暗，"
+                    +WallpaperTone.label(selectedTone.value())+(selectedTone.follows()?"，跟随推荐":"，确定恢复推荐");
+            case GALLERY: return bar.fixed?"更换壁纸":"图库";
+            case MANAGE: return "编辑预设";
+            case TUNE: return "调节";
+            case TAB: return (bar.fixed?"固定":"轮换")+(bar.fixed==usingFixed?"，使用中":"");
+            case ORDER: return "播放顺序，"+(row!=null && row.random?"随机":"顺序");
+            case TIMING: return "切换间隔，"+(row==null?"":PlaylistEditor.interval(row.intervalSeconds));
+            default:
+                if(bar.fixed) return fixedEntry==null?"选择壁纸":fixedEntry.title+(usingFixed?"，已固定":"，设为固定");
+                return row==null?"选择壁纸":(row.number>0?PosterSlots.number(row.number)+"，":"")
+                        +row.name+"，"+row.offset(0).title+"，左右预览，确定选用";
         }
     }
 
@@ -308,10 +294,16 @@ final class PosterChannelDialog extends Dialog {
     private void openHeldPreset() {
         Channel row=heldRow;
         heldRow=null;
-        if(disposed || row==null || current()!=row || focus!=Focus.GROUP || !panel.hasWindowFocus()
+        if(disposed || row==null || current()!=row || bar.focus!=Focus.GROUP || !panel.hasWindowFocus()
                 || manager!=null || quickEditor!=null || openingEditor) return;
         press.cancel();
-        if (row.number==0) { openManager(); return; }
+        editSelected();
+    }
+
+    private void editSelected() {
+        if(disposed || manager!=null || quickEditor!=null || openingEditor || bar.fixed) return;
+        Channel row=current();
+        if(row==null || row.number==0) { openManager(); return; }
         openingEditor=true;
         movie.clear();
         int token=++revision;
@@ -371,182 +363,130 @@ final class PosterChannelDialog extends Dialog {
         reload(slot+1,path);
     }
 
-    private Focus fixedAction() { return fixedEntry==null || usingFixed?Focus.CHANGE:Focus.USE; }
-    private boolean tuning() { return focus==Focus.SLIDER || focus==Focus.FOLLOW_TONE; }
-
-    private boolean inHeader() {
-        return focus==Focus.BACK || focus==Focus.MANAGE || focus==Focus.GALLERY || focus==Focus.SOUND
-                || focus==Focus.TONE || tuning();
-    }
-    private boolean inControls() { return focus==Focus.ORDER || focus==Focus.TIMING; }
-
-    private void focus(Focus target) { focus=target; describe(); }
-
-    private void tab(boolean fixed,boolean enter) {
-        boolean changed=fixedPage!=fixed;
-        fixedPage=fixed;
-        focus=enter?(fixed?fixedAction():current()==null?Focus.GALLERY:Focus.GROUP):Focus.TAB;
-        if(changed) { preview(); pagesForTab=true; pages.shift(panel,!fixed); }
-        else describe();
-    }
-
-    private void row(int index) {
-        if(index<0 || index>=channels.size()) return;
-        boolean moved=fixedPage || group!=index;
-        fixedPage=false;
-        group=index;
-        focus=Focus.GROUP;
-        if(moved) preview(); else describe();
-    }
-
-    private void change(Channel row,int seconds,boolean shuffle) {
-        if(row==null || row!=current() || fixedPage) return;
-        if(row.intervalSeconds==seconds && row.random==shuffle) return;
-        if(!host.changePosterOptions(row.id,seconds,shuffle)) { reload(); return; }
-        row.intervalSeconds=seconds;
-        row.random=shuffle;
+    private void run(WallpaperBar.Effect effect,int direction) {
+        switch(effect) {
+            case NONE: return;
+            case PREVIEW: preview(); return;
+            case MODE:
+                preview();
+                pagesForTab=true;
+                pages.shift(panel,!bar.fixed);
+                return;
+            case FRAME:
+                Channel row=current();
+                if(row==null || row.entries.size()<2 || bar.fixed) return;
+                row.index=Math.floorMod(row.index+direction,row.entries.size());
+                panel.roll(direction);
+                preview();
+                return;
+            case EDIT: editSelected(); return;
+            case GALLERY: gallery(); return;
+            case APPLY: applySelection(); return;
+            case ADJUST: case RETURN:
+                pagesForTab=false;
+                pages.shift(panel,effect==WallpaperBar.Effect.ADJUST);
+                setTitle(bar.tuning()?"调节":"壁纸");
+                break;
+            case VALUE: adjust(direction); break;
+            case RESET:
+                if(selectedTone!=null && !selectedTone.follows()) {
+                    selectedTone.follow();
+                    toneChanged();
+                }
+                break;
+            case CLOSE: closePanel(); return;
+            default: break;
+        }
         describe();
     }
 
-    private void chooseTiming() {
+    private void confirm() { run(bar.activate(),1); }
+
+    private void selectRow(int i) {
+        int first=bar.first();
+        WallpaperBar.Effect effect=bar.row(i);
+        panel.scroll(first);
+        run(effect,0);
+    }
+
+    private void direction(int dx,int dy) {
+        int first=bar.first();
+        WallpaperBar.Effect effect=bar.move(dx,dy);
+        panel.scroll(first);
+        run(effect,dx);
+    }
+
+    private void adjust(int direction) {
         Channel row=current();
-        if(options!=null || fixedPage || row==null) return;
-        choice(PlaylistEditor.choices(row.intervalSeconds),Focus.TIMING,
-                which->change(row,PlaylistEditor.seconds(which),row.random));
-    }
-
-    private void chooseSound() {
-        if(options!=null) return;
-        choice(WallpaperMenus.sound(sound),Focus.SOUND,which->{
-            WallpaperSound next=WallpaperSound.values()[which];
-            if(next==sound) return;
-            next.save(PosterSlots.prefs(host));
-            sound=next;
-        });
-    }
-
-    private void choice(WallpaperMenu menu,Focus restore,java.util.function.IntConsumer submit) {
-        WallpaperSheet sheet=new WallpaperSheet(host,openingStyle,this);
-        options=sheet;
-        sheet.page(menu,null,which->{
-            sheet.leave();
-            submit.accept(which);
-        });
-        sheet.setOnDismissListener(d->{
-            if(disposed || options!=sheet) return;
-            options=null;
-            pagesForTab=false;
-            pages.shift(panel,false);
-            panel.requestFocus();
-            focus(restore);
-            if(restore==Focus.TIMING) reload();
-        });
-        panel.invalidate();
-        sheet.show();
-    }
-
-    private void gallery() {
-        if(disposed || openingEditor || quickEditor!=null) return;
-        Channel row=current();
-        int number=fixedPage?FixedWallpaper.PAGE:row==null?-1:row.number;
-        String path=fixedPage?(fixedEntry==null?null:fixedEntry.path):row==null?null:row.path();
-        dismiss();
-        host.openWallpaperGallery(number,path);
-    }
-
-    private void frame(int direction) {
-        Channel row=current();
-        if(fixedPage || row==null) return;
-        focus=Focus.FRAME;
-        row.index=Math.floorMod(row.index+direction,row.entries.size());
-        if(direction!=0) preview(); else describe();
-    }
-
-    private void openTone() {
-        if(selectedTone==null) { gallery(); return; }
-        focus(Focus.SLIDER);
-    }
-
-    private void setTone(int next) {
-        if(selectedTone==null || selectedTone.value()==next) return;
-        selectedTone.set(next);
-        toneChanged();
-    }
-
-    private void followTone() {
-        if(selectedTone==null) return;
-        selectedTone.follow();
-        toneChanged();
+        switch(bar.focus) {
+            case ORDER:
+                if(row!=null) change(row,row.intervalSeconds,!row.random);
+                break;
+            case TIMING:
+                if(row!=null) change(row,PlaylistEditor.step(row.intervalSeconds,direction),row.random);
+                break;
+            case SOUND:
+                sound=sound.step(direction);
+                sound.save(PosterSlots.prefs(host));
+                break;
+            case TONE:
+                if(selectedTone==null) return;
+                int next=WallpaperTone.step(selectedTone.value(),direction);
+                if(next!=selectedTone.value()) {
+                    selectedTone.set(next);
+                    toneChanged();
+                }
+                break;
+            default: break;
+        }
     }
 
     private void toneChanged() {
         host.toneChanged(selectedTone);
         content.invalidate();
-        focus(Focus.SLIDER);
     }
 
-    private void step(int direction) {
-        if(tuning()) setTone(WallpaperTone.step(selectedTone.value(),direction));
-        else if(inHeader()) {
-            if(focus==Focus.GALLERY) focus(direction<0?Focus.BACK:Focus.MANAGE);
-            else if(focus==Focus.MANAGE) focus(direction<0?Focus.GALLERY:Focus.SOUND);
-            else if(focus==Focus.BACK && direction>0) focus(Focus.GALLERY);
-            else if(focus==Focus.SOUND) focus(direction<0?Focus.MANAGE:Focus.TONE);
-            else if(focus==Focus.TONE && direction<0) focus(Focus.SOUND);
-        } else if(focus==Focus.TAB) tab(direction<0,false);
-        else if(fixedPage) focus(direction>0?Focus.CHANGE:fixedAction());
-        else if(focus==Focus.FRAME) frame(direction);
-        else if(current()!=null) focus(direction<0?Focus.ORDER:Focus.TIMING);
-    }
-
-    private void vertical(int direction) {
-        if(tuning()) {
-            if(focus==Focus.FOLLOW_TONE) { if(direction<0) focus(Focus.SLIDER); }
-            else if(direction<0) focus(Focus.TONE);
-            else if(!selectedTone.follows()) focus(Focus.FOLLOW_TONE);
-            return;
-        }
-        if(inHeader()) { if(direction>0) focus(Focus.TAB); return; }
-        if(focus==Focus.TAB) {
-            if(direction<0) focus(fixedPage?Focus.GALLERY:Focus.MANAGE);
-            else tab(fixedPage,true);
-            return;
-        }
-        if(fixedPage || current()==null) { if(direction<0) focus(Focus.TAB); return; }
-        if(focus==Focus.FRAME) { if(direction<0) focus(Focus.TIMING); return; }
-        if(inControls()) { focus(direction<0?Focus.GROUP:Focus.FRAME); return; }
-        if(direction<0 && group==0) focus(Focus.TAB);
-        else if(direction>0 && group==channels.size()-1) focus(Focus.TIMING);
-        else row(group+direction);
-    }
-
-    private void confirm() {
-        if(focus==Focus.BACK) { closePanel(); return; }
-        if(focus==Focus.GALLERY || focus==Focus.CHANGE) { gallery(); return; }
-        if(focus==Focus.MANAGE) { openManager(); return; }
-        if(focus==Focus.SOUND) { chooseSound(); return; }
-        if(focus==Focus.TONE) { openTone(); return; }
-        if(focus==Focus.FOLLOW_TONE) { followTone(); return; }
-        if(focus==Focus.SLIDER) { focus(Focus.TONE); return; }
-        if(focus==Focus.TAB) { tab(fixedPage,true); return; }
+    private void applySelection() {
         Channel row=current();
-        if(focus==Focus.ORDER && row!=null) { change(row,row.intervalSeconds,!row.random); return; }
-        if(focus==Focus.TIMING) { chooseTiming(); return; }
-        Entry selected=fixedPage?fixedEntry:row==null?null:row.offset(0);
+        Entry selected=bar.fixed?fixedEntry:row==null?null:row.offset(0);
         if(selected==null) { gallery(); return; }
         Bitmap frame=selected.path.equals(heroPath)?hero:null;
-        if(host.applyPosterChannel(fixedPage?FixedWallpaper.ID:row.id,selected,frame,
-                !fixedPage && row.intervalSeconds>0)) closePanel();
+        if(host.applyPosterChannel(bar.fixed?FixedWallpaper.ID:row.id,selected,frame,
+                !bar.fixed && row.intervalSeconds>0)) closePanel();
         else reload();
     }
 
+    boolean canDismissFromMenu() {
+        return isShowing() && !disposed && manager==null && !openingEditor && quickEditor==null
+                && directSlot<0 && panel.hasWindowFocus() && !bar.tuning();
+    }
+
+    void dismissFromMenu() {
+        if(canDismissFromMenu()) closePanel();
+    }
+
+    private void change(Channel row,int seconds,boolean shuffle) {
+        if(row==null || row!=current() || bar.fixed) return;
+        if(row.intervalSeconds==seconds && row.random==shuffle) return;
+        if(!host.changePosterOptions(row.id,seconds,shuffle)) { reload(); return; }
+        row.intervalSeconds=seconds;
+        row.random=shuffle;
+    }
+
+    private void gallery() {
+        if(disposed || openingEditor || quickEditor!=null) return;
+        Channel row=current();
+        int number=bar.fixed?FixedWallpaper.PAGE:row==null?-1:row.number;
+        String path=bar.fixed?(fixedEntry==null?null:fixedEntry.path):row==null?null:row.path();
+        dismiss();
+        host.openWallpaperGallery(number,path);
+    }
+
     @Override public void onBackPressed() {
-        if(options!=null) { options.onBackPressed(); return; }
         if(quickEditor!=null) { quickEditor.onBackPressed(); return; }
         if(openingEditor) { openingEditor=false; ++revision; reload(); return; }
         if(manager!=null) { manager.goBack(); return; }
-        if(tuning()) { focus(Focus.TONE); return; }
-        closePanel();
+        run(bar.back(),0);
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -560,22 +500,27 @@ final class PosterChannelDialog extends Dialog {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if(host.wallpaperMenu(e,this)) {
+            press.cancel();
+            panel.removeCallbacks(hold);
+            heldRow=null;
+            return true;
+        }
         if(manager!=null) return manager.key(e) || super.dispatchKeyEvent(e);
         int k=e.getKeyCode();
         int x=k==KeyEvent.KEYCODE_DPAD_LEFT ? -1 : k==KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
         int y=k==KeyEvent.KEYCODE_DPAD_UP ? -1 : k==KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
         boolean ok=k==KeyEvent.KEYCODE_DPAD_CENTER || k==KeyEvent.KEYCODE_ENTER || k==KeyEvent.KEYCODE_NUMPAD_ENTER;
         boolean back=k==KeyEvent.KEYCODE_BACK || k==KeyEvent.KEYCODE_ESCAPE;
-        boolean menu=k==KeyEvent.KEYCODE_MENU;
         int number=k-KeyEvent.KEYCODE_0;
         boolean digit=number>=0 && number<=PosterSlots.COUNT;
-        if (!ok && !menu && !back && !digit && x==0 && y==0) return super.dispatchKeyEvent(e);
-        if(tuning() && (digit || menu)) { press.cancel(); return true; }
+        if (!ok && !back && !digit && x==0 && y==0) return super.dispatchKeyEvent(e);
+        if(bar.tuning() && digit) { press.cancel(); return true; }
         if (e.getAction()==KeyEvent.ACTION_UP || e.isCanceled() || e.getRepeatCount()==0) {
             panel.removeCallbacks(hold);
             heldRow=null;
         }
-        if(disposed || e.isCanceled() || quickEditor!=null || openingEditor || options!=null || !loaded && !back) {
+        if(disposed || e.isCanceled() || quickEditor!=null || openingEditor || !loaded && !back) {
             press.cancel();
             if(openingEditor && back && e.getAction()==KeyEvent.ACTION_UP) onBackPressed();
             return true;
@@ -584,23 +529,23 @@ final class PosterChannelDialog extends Dialog {
             if (x!=0 || y!=0 || digit) {
                 press.cancel();
                 if (e.getRepeatCount()%3!=0) return true;
+                if (e.getRepeatCount()>0 && x!=0 && bar.tuning() && bar.focus!=Focus.TONE) return true;
                 if (digit) {
-                    for(int i=0;i<channels.size();i++) if(channels.get(i).number==number) { row(i); break; }
+                    for(int i=0;i<channels.size();i++) if(channels.get(i).number==number) { selectRow(i); break; }
                 } else {
-                    if (x!=0) step(x); else vertical(y);
+                    direction(x,y);
                     panel.playSoundEffect(x<0?SoundEffectConstants.NAVIGATION_LEFT:x>0?SoundEffectConstants.NAVIGATION_RIGHT:
                             y<0?SoundEffectConstants.NAVIGATION_UP:SoundEffectConstants.NAVIGATION_DOWN);
                 }
             } else if (e.getRepeatCount()==0) {
-                press.begin(e,focus);
-                if(ok && !fixedPage && focus==Focus.GROUP && current()!=null) {
+                press.begin(e,bar.focus);
+                if(ok && bar.rotation() && bar.focus==Focus.GROUP) {
                     heldRow=current();
                     panel.postDelayed(hold,android.view.ViewConfiguration.getLongPressTimeout());
                 }
             }
-        } else if (press.finish(e,focus)) {
+        } else if (press.finish(e,bar.focus)) {
             if (back) onBackPressed();
-            else if (menu) openManager();
             else if (ok) confirm();
         }
         return true;
@@ -655,82 +600,49 @@ final class PosterChannelDialog extends Dialog {
             c.restore();
         }
 
-        private static final float ROTATION_Y=667;
-        private float rowStep() { return channels.size()>=6?52:channels.size()==5?62:channels.size()==4?76:93; }
-        private float rowCenter(int i) { return 313+rowStep()*(i+.5f); }
+        private static final float TOP=283, STEP=92, FOOT=970, REEL=792;
+        private static final int SKY=PosterRibbon.SKY, GREEN=0xff9debd5;
+        private long scrollAt,rollAt;
+        private int scrollDir,rollDir;
 
-        private void header(Canvas c) {
-            boolean back=focus==Focus.BACK;
-            if(back) pen.mark(c,92,69,126,70,paper,PosterRibbon.SKY);
-            pen.icon(c,"left",108,105,36,back?ink:light);
-            pen.text(c,"壁纸",128,104,43,back?ink:white,2,91,false,false);
-            headerButton(c,Focus.GALLERY,240,"gallery","图库");
-            headerButton(c,Focus.MANAGE,354,"stack","预设");
-            headerButton(c,Focus.SOUND,468,sound.icon,"声音");
-            headerButton(c,Focus.TONE,582,"sun","明暗");
-            pen.box(c,102,168,674,170,1,0x4acfe1ff);
-            if(!loaded) return;
-            tabLabel(c,true,106);
-            tabLabel(c,false,397);
+        void scroll(int previous) {
+            int d=bar.first()-previous;
+            if(d!=0) {
+                scrollDir=Math.abs(d)==1 && EdgeMotion.allowed(this)?d:0;
+                scrollAt=android.os.SystemClock.uptimeMillis();
+            }
         }
 
-        private void headerButton(Canvas c,Focus target,float left,String glyph,String label) {
-            boolean hot=target==focus;
-            if(hot) pen.mark(c,left,69,105,70,paper,PosterRibbon.SKY);
-            int shade=hot?ink:light;
-            pen.icon(c,glyph,left+22,104,33,shade);
-            pen.text(c,label,left+43,104,30,shade,1,63,false,false);
+        void roll(int direction) {
+            rollDir=EdgeMotion.allowed(this)?direction:0;
+            rollAt=android.os.SystemClock.uptimeMillis();
         }
 
-        private void toneSlider(Canvas c) {
-            int value=selectedTone.value();
-            boolean following=selectedTone.follows(), reset=focus==Focus.FOLLOW_TONE;
-            float pixels=414f/(WallpaperTone.ORIGINAL-WallpaperTone.MIN);
-            float knob=174+pixels*(value-WallpaperTone.MIN);
-            float mark=174+pixels*(selectedTone.recommended-WallpaperTone.MIN);
-            pen.mark(c,90,711,576,284,0xf0121e30,PosterRibbon.SKY);
-            pen.icon(c,"sun",170,765,42,PosterRibbon.SKY);
-            pen.text(c,"壁纸明暗",211,765,38,white,2,260,false,false);
-            pen.textEnd(c,WallpaperTone.label(value),624,765,39,white,2,145);
-            pen.icon(c,"left",132,837,32,value==WallpaperTone.MIN||reset?0x60ffffff:white);
-            pen.icon(c,"right",630,837,32,value==WallpaperTone.ORIGINAL||reset?0x60ffffff:white);
-            pen.box(c,174,832,588,842,5,0x50ffffff);
-            pen.box(c,174,832,knob,842,5,reset?light:PosterRibbon.SKY);
-            if(Math.abs(mark-knob)>12) pen.box(c,mark-2,826,mark+2,848,2,paper);
-            pen.fill(paper);
-            c.drawCircle(knob,837,reset?10:15,pen.brush);
-            if(reset) pen.mark(c,133,893,487,73,paper,PosterRibbon.SKY);
-            else pen.box(c,150,878,621,880,1,0x3affffff);
-            int color=reset?ink:following?light:white;
-            pen.icon(c,"refresh",176,929,32,color);
-            pen.text(c,following?"跟随推荐":"恢复推荐",211,929,32,color,1,265,false,false);
-            pen.textEnd(c,WallpaperTone.label(selectedTone.recommended),598,929,32,color,1,145);
+        private float shift(long start) {
+            float rest=Math.max(0,1-(android.os.SystemClock.uptimeMillis()-start)/158f);
+            if(rest>0) postInvalidateOnAnimation();
+            return rest*rest*rest;
         }
 
         private void tabLabel(Canvas c,boolean fixed,float x) {
-            boolean here=fixed==fixedPage,hot=here && focus==Focus.TAB;
-            int color=hot?ink:here?white:light;
-            if(hot) pen.mark(c,x,199,262,75,paper,PosterRibbon.SKY);
-            else if(here) pen.mark(c,x+22,276,220,5,PosterRibbon.SKY,0);
-            pen.icon(c,fixed?"pin":"cycle",x+86,236,39,color);
-            pen.text(c,fixed?"固定":"轮换",x+122,236,37,color,2,87,false,false);
-            if(fixed==usingFixed && (fixed || !channels.isEmpty()))
-                pen.icon(c,"tick",x+236,237,29,hot?0xff166851:0xff99ead6);
+            boolean here=fixed==bar.fixed, hot=here && bar.focus==Focus.TAB;
+            if(hot) pen.mark(c,x-8,116,128,75,paper,SKY);
+            pen.text(c,fixed?"固定":"轮换",x+48,151,47,hot?ink:here?white:0xffadc1da,2,108,true,false);
+            if(here && !hot) pen.box(c,x,197,x+95,202,3,SKY);
         }
 
-        private void action(Canvas c,Focus target,float x,float w,String glyph,String label,boolean arrow) {
-            boolean hot=target==focus;
-            int fg=hot?ink:white;
-            float y=target==Focus.ORDER || target==Focus.TIMING ? ROTATION_Y:912;
-            float h=y==ROTATION_Y?76:88;
-            pen.mark(c,x,y-h/2,w,h,hot?paper:0x1dc1dbff,hot?PosterRibbon.SKY:0);
-            float size=h==76?33:36;
-            float cx=x+w/2+5-(arrow?15:0);
-            float textW=Math.min(w-(arrow?96:70),label.length()*size);
-            if(label.startsWith("每")) textW=Math.min(textW, label.endsWith("分钟")?(label.contains("30")?156:136):117);
-            pen.icon(c,glyph,cx-textW/2-6,y,36,fg);
-            pen.text(c,label,cx+24,y,size,fg,hot?2:1,textW+7,true,false);
-            if(arrow) pen.icon(c,"right",x+w-22,y,23,fg);
+        private void tool(Canvas c,Focus target,float x,float width,String icon,String label) {
+            boolean hot=bar.focus==target;
+            if(hot) pen.mark(c,x-7,FOOT-34,width+15,68,paper,SKY);
+            pen.icon(c,icon,x+22,FOOT,38,hot?ink:light);
+            pen.text(c,label,x+52,FOOT,34,hot?ink:white,hot?2:1,width-46,false,false);
+        }
+
+        private void footer(Canvas c) {
+            pen.box(c,102,907,670,909,1,0x49cfe1ff);
+            tool(c,Focus.GALLERY,102,bar.fixed?198:127,"gallery",bar.fixed?"更换壁纸":"图库");
+            if(!bar.fixed) tool(c,Focus.MANAGE,299,194,"rename","编辑预设");
+            tool(c,Focus.TUNE,551,126,"filters","调节");
         }
 
         private String title(String name) {
@@ -738,57 +650,57 @@ final class PosterChannelDialog extends Dialog {
                     name.substring(1,name.lastIndexOf('》')):name;
         }
 
+        private void command(Canvas c,float y,String icon,String label) {
+            boolean hot=bar.focus==Focus.GROUP;
+            if(hot) pen.mark(c,111,y-41,242,82,paper,SKY);
+            pen.icon(c,icon,158,y,38,hot?ink:SKY);
+            pen.text(c,label,195,y,36,hot?ink:white,2,161,false,false);
+        }
+
         private void fixed(Canvas c) {
-            if(fixedEntry==null) {
-                action(c,Focus.CHANGE,106,294,"gallery","选择壁纸",false);
-                return;
-            }
-            String name=title(fixedEntry.title);
-            if(name.length()>11) {
-                pen.letters.setTextSize(54);
-                int at=pen.letters.breakText(name,true,551,null);
-                if(at>0 && at<name.length()) {
-                    if(Character.isLowSurrogate(name.charAt(at))) at--;
-                    int word=name.lastIndexOf(' ',at);
-                    if(word>at/2) at=word;
-                    pen.text(c,name.substring(0,at).trim(),101,646,54,white,2,600,false,false);
-                    name=name.substring(at).trim();
-                }
-            }
-            pen.text(c,name,101,713,60,white,2,613,false,false);
-            pen.icon(c,fixedEntry.video?"play":"gallery",121,792,fixedEntry.video?53:36,PosterRibbon.SKY);
-            pen.text(c,fixedEntry.video?"视频":"图片",153,792,32,light,1,80,false,false);
-            pen.text(c,dimensions,254,792,33,light,1,387,false,false);
-            if(usingFixed) action(c,Focus.CHANGE,106,294,"swap","更换壁纸",false);
-            else {
-                action(c,Focus.USE,106,278,"pin","设为固定",false);
-                action(c,Focus.CHANGE,416,201,"swap","更换",false);
-            }
+            if(fixedEntry==null) { command(c,353,"gallery","选择壁纸"); return; }
+            Bitmap b=thumbs[1];
+            if(b==null && fixedEntry.path.equals(heroPath)) b=hero;
+            c.save();
+            crop.rewind();
+            crop.addRoundRect(102,297,670,617,12,12,Path.Direction.CW);
+            c.clipPath(crop);
+            c.drawColor(0xff17283f);
+            bitmap(c,b,102,297,568,320,false);
+            if(fixedEntry.video) badges.right(c,658,309,1.4f,WallpaperBadges.Media.PLAY,1);
+            c.restore();
+            pen.text(c,title(fixedEntry.title),102,658,36,white,2,572,false,false);
+            command(c,751,"pin",usingFixed?"已固定":"设为固定");
         }
 
-        private void rotation(Canvas c,Channel row) {
-            action(c,Focus.ORDER,106,248,row.random?"shuffle":"forward",row.random?"随机":"顺序",false);
-            action(c,Focus.TIMING,382,280,row.intervalSeconds==0?"hand":"clock",
-                    PlaylistEditor.interval(row.intervalSeconds),true);
-        }
-
-        private void channel(Canvas c,int i) {
-            Channel ch=channels.get(i);
-            float y=rowCenter(i), h=rowStep()-Math.min(13,rowStep()*.12f);
-            boolean selected=i==group,hot=selected && focus==Focus.GROUP;
+        private void channel(Canvas c,int index,float y) {
+            Channel ch=channels.get(index);
+            boolean selected=index==bar.group,hot=selected && bar.focus==Focus.GROUP;
             boolean applied=!usingFixed && ch.id.equals(appliedId);
-            if(selected) pen.mark(c,106,y-h/2,554,h,hot?paper:0x1fffffff,hot?PosterRibbon.SKY:0);
-            int accent=hot?0xff265589:0xffa6cbef;
-            float size=channels.size()>=5?33:38;
-            if(ch.number==0) pen.icon(c,"stack",154,y,size,accent);
-            else pen.text(c,PosterSlots.number(ch.number),130,y,size+3,accent,2,66,false,false);
-            String name=WallpaperPresets.brief(ch.name);
-            pen.text(c,name,211,y,size,hot?ink:white,2,applied?255:300,false,false);
-            if(applied) {
-                float x=Math.min(491,211+pen.letters.measureText(name)+39);
-                pen.icon(c,"tick",x,y,32,hot?0xff166851:0xff99ead6);
+            if(hot) pen.mark(c,111,y-45,552,90,paper,SKY);
+            else if(selected) pen.box(c,108,y-44,669,y+44,10,0x19b4dfff);
+            int accent=hot?0xff265589:SKY;
+            if(ch.number==0) pen.icon(c,"stack",164,y,40,accent);
+            else pen.text(c,PosterSlots.number(ch.number),164,y,39,accent,2,68,true,false);
+            pen.text(c,WallpaperPresets.brief(ch.name),212,y,39,hot?ink:white,2,applied?364:415,false,false);
+            if(applied) pen.icon(c,"tick",625,y,36,hot?0xff166851:GREEN);
+        }
+
+        private void channels(Canvas c) {
+            int first=bar.first(),end=bar.end();
+            float offset=scrollDir==0?0:scrollDir*shift(scrollAt);
+            if(offset==0) scrollDir=0;
+            c.save();
+            c.clipRect(80,TOP,689,TOP+STEP*WallpaperBar.WINDOW);
+            for(int i=Math.max(0,first-(offset>0?1:0));i<Math.min(channels.size(),end+(offset<0?1:0));i++)
+                channel(c,i,TOP+STEP*(i-first+.5f+offset));
+            c.restore();
+            if(channels.size()>WallpaperBar.WINDOW) {
+                float h=STEP*WallpaperBar.WINDOW-24,unit=h/channels.size(),start=TOP+12;
+                float top=start+(first-offset)*unit;
+                pen.box(c,691,start,694,start+h,2,0x45c2e5ff);
+                pen.box(c,690,top,695,top+unit*WallpaperBar.WINDOW,3,0xc5c8e7ff);
             }
-            pen.textEnd(c,ch.entries.size()+" 件",641,y,31,hot?ink:light,1,114);
         }
 
         private void thumbnail(Canvas c, Channel ch, int offset,float cx,float width) {
@@ -796,7 +708,7 @@ final class PosterChannelDialog extends Dialog {
             Entry entry=ch.offset(offset);
             if (bitmap==null && entry.path.equals(heroPath)) bitmap=hero;
             float h=width*9f/16f;
-            float top=930-h/2,left=cx-width/2;
+            float top=REEL-h/2,left=cx-width/2;
             c.save();
             crop.rewind();
             crop.addRoundRect(left,top,left+width,top+h,7,7,Path.Direction.CW);
@@ -807,48 +719,103 @@ final class PosterChannelDialog extends Dialog {
             if (offset!=0) c.drawColor(0x52040a16);
             c.restore();
             if (offset==0) {
-                boolean focused=focus==Focus.FRAME;
-                pen.outline(c,left-5,top-5,left+width+5,top+h+5,10,focused?6:2,focused?paper:0xccfff8ef);
+                pen.outline(c,left-5,top-5,left+width+5,top+h+5,11,3,0xeef5faff);
             }
         }
 
         private void film(Canvas c,Channel ch) {
-            pen.box(c,102,744,674,746,1,0x4acfe1ff);
             int count=ch.entries.size();
-            pen.text(c,title(ch.offset(0).title),102,795,36,white,2,407,false,false);
-            pen.textEnd(c,PosterSlots.number(ch.index+1)+" / "+PosterSlots.number(count),671,795,31,light,1,154);
+            pen.text(c,title(ch.offset(0).title),102,686,35,white,2,count>1?411:566,false,false);
             if(count>1) {
-                pen.icon(c,"left",115,930,30,white);
-                pen.icon(c,"right",660,930,30,white);
-                thumbnail(c,ch,-1,215,140);
-                thumbnail(c,ch,1,561,140);
+                pen.textEnd(c,PosterSlots.number(ch.index+1)+" / "+PosterSlots.number(count),670,686,28,light,1,148);
+                pen.icon(c,"left",115,REEL,30,white);
+                pen.icon(c,"right",656,REEL,30,white);
             }
-            thumbnail(c,ch,0,388,194);
+            float offset=rollDir==0?0:shift(rollAt)*rollDir;
+            if(offset==0) rollDir=0;
+            c.save();
+            c.translate(offset*23,0);
+            if(count>1) {
+                thumbnail(c,ch,-1,214,129);
+                thumbnail(c,ch,1,559,129);
+            }
+            thumbnail(c,ch,0,387,188);
+            c.restore();
+        }
+
+        private float controlY(Focus target) {
+            switch(target) {
+                case ORDER: return 293;
+                case TIMING: return 393;
+                case SOUND: return bar.rotation()?528:293;
+                default: return bar.rotation()?628:393;
+            }
+        }
+
+        private void control(Canvas c,Focus target,String icon,String label,String value) {
+            float y=controlY(target);
+            boolean hot=target==bar.focus;
+            if(hot) pen.mark(c,111,y-47,552,94,paper,SKY);
+            pen.icon(c,icon,157,y,39,hot?ink:light);
+            pen.text(c,label,201,y,38,hot?ink:white,hot?2:1,181,false,false);
+            if(hot) {
+                pen.icon(c,"left",419,y,27,ink);
+                pen.icon(c,"right",631,y,27,ink);
+                pen.text(c,value,525,y,32,0xff264562,2,176,true,false);
+            } else pen.textEnd(c,value,641,y,33,light,1,235);
+        }
+
+        private void adjustments(Canvas c) {
+            pen.icon(c,"left",122,141,39,SKY);
+            pen.text(c,"调节",168,139,53,white,2,479,false,false);
+            pen.box(c,102,211,670,213,1,0x45cfe1ff);
+            if(bar.rotation()) {
+                Channel row=current();
+                control(c,Focus.ORDER,row.random?"shuffle":"cycle","播放顺序",row.random?"随机":"顺序");
+                control(c,Focus.TIMING,row.intervalSeconds==0?"hand":"clock","切换间隔",PlaylistEditor.interval(row.intervalSeconds));
+            }
+            control(c,Focus.SOUND,sound.icon,"壁纸声音",sound.label);
+            if(!bar.available() || selectedTone==null) return;
+            control(c,Focus.TONE,"sun","壁纸明暗",WallpaperTone.label(selectedTone.value()));
+            if(bar.focus!=Focus.TONE) return;
+            float y=controlY(Focus.TONE)+94;
+            float step=548f/(WallpaperTone.ORIGINAL-WallpaperTone.MIN);
+            float x=112+step*(selectedTone.value()-WallpaperTone.MIN);
+            float mark=112+step*(selectedTone.recommended-WallpaperTone.MIN);
+            pen.box(c,112,y-4,660,y+4,4,0x60c3d8ef);
+            pen.box(c,112,y-4,x,y+4,4,SKY);
+            if(Math.abs(mark-x)>12) pen.box(c,mark-2,y-10,mark+2,y+10,2,white);
+            pen.fill(white);
+            c.drawCircle(x,y,11,pen.brush);
+            if(!selectedTone.follows()) {
+                pen.outline(c,111,y+43,160,y+92,25,3,light);
+                pen.text(c,"OK",136,y+67,22,white,2,43,true,false);
+                pen.text(c,"恢复推荐",183,y+67,32,white,1,240,false,false);
+                pen.textEnd(c,WallpaperTone.label(selectedTone.recommended),661,y+67,32,light,1,166);
+            }
         }
 
         @Override protected void onDraw(Canvas c) {
+            if(manager!=null) return;
             c.save();
             c.scale(getWidth()/1920f,getHeight()/1080f);
-            if(manager!=null) { c.restore(); return; }
-            if(tuning()) {
-                if(right) c.translate(1144,0);
-                toneSlider(c);
-                c.restore();
-                return;
-            }
             pen.edge(c,right);
-            if(options!=null) { c.restore(); return; }
             if(right) c.translate(1144,0);
-            if(!loaded) { header(c); c.restore(); return; }
-            if(pagesForTab) header(c);
-            pages.content(c);
-            if(!pagesForTab) header(c);
-            if(fixedPage) fixed(c);
-            else if(current()!=null) {
-                for(int i=0;i<channels.size();i++) channel(c,i);
-                rotation(c,current());
-                film(c,current());
-            } else action(c,Focus.CHANGE,106,294,"gallery","选择壁纸",false);
+            if(!pagesForTab) pages.content(c);
+            if(bar.tuning()) adjustments(c);
+            else {
+                tabLabel(c,true,102);
+                tabLabel(c,false,243);
+                if(loaded) {
+                    if(pagesForTab) pages.content(c);
+                    if(bar.fixed) fixed(c);
+                    else if(current()!=null) {
+                        channels(c);
+                        film(c,current());
+                    } else command(c,353,"gallery","选择壁纸");
+                    footer(c);
+                }
+            }
             c.restore();
         }
 
@@ -858,47 +825,56 @@ final class PosterChannelDialog extends Dialog {
             return true;
         }
 
+        private void tap(Focus target) {
+            bar.focus=target;
+            performClick();
+        }
+
+        private void tapAdjustment(float x,float y) {
+            if(y<216) { onBackPressed(); return; }
+            if(bar.focus==Focus.TONE && selectedTone!=null) {
+                float sliderY=controlY(Focus.TONE)+94;
+                if(Math.abs(y-sliderY)<35) {
+                    int next=Math.max(20,Math.min(100,20+5*Math.round((x-112)*16/548)));
+                    if(next!=selectedTone.value()) { selectedTone.set(next); toneChanged(); describe(); }
+                    return;
+                }
+                if(y>sliderY+35 && y<sliderY+108) { performClick(); return; }
+            }
+            Focus target=null;
+            if(bar.rotation() && Math.abs(y-controlY(Focus.ORDER))<=50) target=Focus.ORDER;
+            else if(bar.rotation() && Math.abs(y-controlY(Focus.TIMING))<=50) target=Focus.TIMING;
+            else if(Math.abs(y-controlY(Focus.SOUND))<=50) target=Focus.SOUND;
+            else if(bar.available() && Math.abs(y-controlY(Focus.TONE))<=50) target=Focus.TONE;
+            if(target==null) return;
+            boolean hot=bar.focus==target;
+            bar.focus=target;
+            if(hot && x>382) direction(x<509?-1:1,0);
+            else describe();
+        }
+
         @Override public boolean onTouchEvent(MotionEvent e) {
-            if(e.getAction()!=MotionEvent.ACTION_UP || openingEditor || quickEditor!=null || !loaded) return true;
-            float x=e.getX()*1920f/getWidth()-(right?1144:0);
-            float y=e.getY()*1080f/getHeight();
-            if(tuning()) {
-                if(y<800 || y>992 || x<90 || x>674) onBackPressed();
-                else if(y>=879) { if(!selectedTone.follows()) followTone(); }
-                else if(x<160 || x>604) step(x<160?-1:1);
-                else setTone(Math.max(20,Math.min(100,20+5*Math.round((x-174)*16/414))));
-            } else if(x<56 || x>715) onBackPressed();
-            else if(y<170) {
-                if(x>=578) openTone();
-                else if(x>=464) chooseSound();
-                else if(x>=350) openManager();
-                else if(x>=236) gallery();
-                else onBackPressed();
-            } else if(y>=189 && y<=290) tab(x<385,true);
-            else if(fixedPage) {
-                if(y>=855 && y<=968) {
-                    if(x<405) { focus=fixedAction(); performClick(); }
-                    else if(!usingFixed && fixedEntry!=null && x<=649) gallery();
-                }
-            } else if(current()==null) {
-                if(y>=300 && y<=412) gallery();
-            } else {
-                if(Math.abs(y-ROTATION_Y)<=43) {
-                    focus=x<370?Focus.ORDER:Focus.TIMING;
-                    performClick();
-                } else if(y>=834 && y<=1020) {
-                    if(x<281) frame(-1);
-                    else if(x>496) frame(1);
-                    else { focus=Focus.FRAME; performClick(); }
-                } else if(y>=313 && y<625) {
-                    int index=Math.round((y-rowCenter(0))/rowStep());
-                    if(index<0 || index>=channels.size()) return true;
-                    row(index);
-                    if(e.getEventTime()-e.getDownTime()>=android.view.ViewConfiguration.getLongPressTimeout()) {
-                        heldRow=current();
-                        openHeldPreset();
-                    } else performClick();
-                }
+            if(e.getActionMasked()!=MotionEvent.ACTION_UP || openingEditor || quickEditor!=null || !loaded) return true;
+            float x=e.getX()*1920f/getWidth()-(right?1144:0),y=e.getY()*1080f/getHeight();
+            if(x<56 || x>715) onBackPressed();
+            else if(bar.tuning()) tapAdjustment(x,y);
+            else if(y>=86 && y<=224 && x<379) run(bar.tab(x<221,true),0);
+            else if(Math.abs(y-FOOT)<56) {
+                if(x<269 || bar.fixed && x<332) tap(Focus.GALLERY);
+                else if(!bar.fixed && x<522) tap(Focus.MANAGE);
+                else if(x>=522) tap(Focus.TUNE);
+            } else if(!bar.rotation()) {
+                if(y>=263 && y<832) tap(Focus.GROUP);
+            } else if(y>=TOP && y<TOP+STEP*(bar.end()-bar.first())) {
+                int index=bar.first()+(int)((y-TOP)/STEP);
+                boolean hot=bar.focus==Focus.GROUP && bar.group==index;
+                selectRow(index);
+                if(e.getEventTime()-e.getDownTime()>=android.view.ViewConfiguration.getLongPressTimeout()) editSelected();
+                else if(hot) performClick();
+            } else if(Math.abs(y-REEL)<78) {
+                bar.focus=Focus.GROUP;
+                if(x<283 || x>491) direction(x<283?-1:1,0);
+                else performClick();
             }
             return true;
         }

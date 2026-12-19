@@ -682,9 +682,17 @@ final class WallpaperPlayer {
     /** Rebase edits on the displayed member, leaving a disabled rotation disabled. */
     void updatePreset(WallpaperPresets library) {
         if (!editing || closed) return;
-        String active=playlistStore.activeId();
-        if(active.isEmpty()) { refreshMembers(); return; }
+        if(FixedWallpaper.active(root.getContext())) return;
+        String active=PlaylistStart.source(libraryPreferences);
         WallpaperPlaylistStore.Playlist saved=library.findById(active);
+        if(saved!=null && visibleFile!=null && library.versions.containsKey(visibleFile.getPath())) {
+            int position=library.workIndex(saved.entries,visibleFile.getPath());
+            if(position>=0 && !saved.entries.get(position).path.equals(visibleFile.getPath())) {
+                invalidateSources();
+                select(playlistStore.activeId().isEmpty()?null:saved,saved.entries.get(position),null);
+                return;
+            }
+        }
         if(saved!=null) updatePreset(saved);
         else if(playlist!=null && !playlist.id.equals(active)) refreshMembers();
     }
@@ -897,6 +905,17 @@ final class WallpaperPlayer {
         return null;
     }
 
+    /** While the decoder starts, a long press targets the incoming wallpaper, never its predecessor. */
+    File versionTarget() {
+        if(loading) {
+            if(coveredFile!=null) return coveredFile;
+            if(playlist!=null && playlistIndex>=0 && playlistIndex<playlist.entries.size())
+                return new File(playlist.entries.get(playlistIndex).path);
+            if(fixedCursor!=null) return new File(fixedCursor);
+        }
+        return activeVideo==null?visibleFile:activeVideo;
+    }
+
     boolean settledOn(File file) {
         return !loading && file.equals(visibleFile) && (activeVideo == null || showingVideo());
     }
@@ -1005,6 +1024,14 @@ final class WallpaperPlayer {
         if (!validMember(fixedGroup,live)) throw new java.io.IOException();
         PosterSlots.pin(app,file,entry.video,entry.title,live!=null && live.subscribed ? live:null,fixedGroup.id,false);
         select(null,entry,null);
+    }
+
+    void changeVersion(String source,File from,WallpaperVersions versions,WallpaperPlaylistStore.Entry entry)
+            throws java.io.IOException {
+        if(closed || !editing || !from.equals(visibleFile)) throw new java.io.IOException("Wallpaper changed");
+        WallpaperPlaylistStore.Playlist updated=playlistStore.useVersion(source,from,versions,entry);
+        invalidateSources();
+        select(updated,entry,null);
     }
 
     private static boolean validMember(WallpaperPlaylistStore.Playlist source, WallpaperFeed.Item item) {

@@ -56,11 +56,4 @@ final class WallpaperMenus {
         rows.add(link("back","恢复主题"));
         return new WallpaperMenu("高级",0,separator,rows);
     }
-
-    static WallpaperMenu sound(WallpaperSound current) {
-        List<Row> rows=new ArrayList<>();
-        for(WallpaperSound mode:WallpaperSound.values())
-            rows.add(choice(mode.icon,mode.label,mode==current));
-        return new WallpaperMenu("壁纸声音",current.ordinal(),-1,rows);
-    }
 }

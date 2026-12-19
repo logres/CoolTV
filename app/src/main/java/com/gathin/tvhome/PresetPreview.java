@@ -24,7 +24,7 @@ final class PresetPreview extends TextureView {
     private WallpaperRecovery recovery;
     private Entry item;
     private String key;
-    private boolean expanded, frozen, paused=true;
+    private boolean expanded, paused=true;
     private PosterStyle backdrop;
 
     void backdrop(PosterStyle style) {
@@ -85,7 +85,11 @@ final class PresetPreview extends TextureView {
                     if(player==current) fit(size);
                 }
                 @Override public void onRenderedFirstFrame() {
-                    if(player==current) { setAlpha(1f); board.invalidate(); }
+                    if(player!=current) return;
+                    setAlpha(1f);
+                    board.invalidate();
+                    if(expanded && backdrop==null && WallpaperFrames.peek(key)==null)
+                        postOnAnimation(()->captureCover(current));
                 }
                 @Override public void onPlayerError(PlaybackException error) {
                     if(player!=current) return;
@@ -96,8 +100,24 @@ final class PresetPreview extends TextureView {
                 }
             });
             current.prepare();
-            current.setPlayWhenReady(!frozen);
+            current.setPlayWhenReady(true);
         } catch(RuntimeException e) { stop(); still(file); }
+    }
+
+    // One small snapshot only when a newly previewed movie has no cached cover.
+    private void captureCover(ExoPlayer current) {
+        if(player!=current || paused || !isAvailable() || getAlpha()==0 || WallpaperFrames.peek(key)!=null) return;
+        try {
+            Bitmap b=getBitmap(480,270);
+            if(b==null) return;
+            poster=b;
+            WallpaperFrames.rememberFrame(getContext(),key,b);
+            board.invalidate();
+        } catch(IllegalStateException | OutOfMemoryError unavailable) { /* Surface retired during a switch. */ }
+    }
+
+    Bitmap posterFor(Entry e) {
+        return item!=null && item.path.equals(e.path)?poster:null;
     }
 
     private void still(File file) {
@@ -136,13 +156,6 @@ final class PresetPreview extends TextureView {
         setTransform(matrix);
     }
 
-    // Keep the visible frame while OK can still restore a removed video.
-    // Losing the window still releases the decoder through suspend().
-    void freeze(boolean value) {
-        if(frozen==value) return;
-        frozen=value;
-        if(!paused && player!=null) player.setPlayWhenReady(!value);
-    }
 
     void suspend(boolean value) {
         if(value==paused) return;
@@ -151,7 +164,7 @@ final class PresetPreview extends TextureView {
         if(value) {
             if(backdrop==null) stop();
             else if(player!=null) player.pause();
-        } else if(player!=null) player.setPlayWhenReady(!frozen);
+        } else if(player!=null) player.setPlayWhenReady(true);
         else if(item!=null) board.postDelayed(load,backdrop!=null?120L:delay());
     }
 

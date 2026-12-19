@@ -116,6 +116,13 @@ final class WallpaperSubscription {
         return folder == null ? null : CATALOG.lookup(index,folder,file);
     }
 
+    static WallpaperVersions versions(Context context,File file) {
+        if(file==null) return null;
+        String index=prefs(context).getString("index","[]");
+        File folder=catalogFolder(context,index);
+        return folder==null?null:CATALOG.versions(index,folder,file,LocalWallpapers.removed(context));
+    }
+
     static WallpaperDesign localDesign(Context context, File file) {
         WallpaperFeed.Item item = localItem(context, file);
         return item == null ? null : item.design;
@@ -310,7 +317,12 @@ final class WallpaperSubscription {
         if (!result.emptyGuard) changes.putString(repo.key("catalog"), catalogText).putString(repo.key("catalogETag"), catalogRevision)
                 .putString(repo.key(CATALOG_SOURCE), identity).putString("index", WallpaperIndex.write(index))
                 .putLong(repo.key("success"), System.currentTimeMillis());
-        if (!changes.commit()) throw new WallpaperFeed.Failure("无法保存清单");
+        java.util.Map<String,WallpaperReplacements.Change> upgrades = result.emptyGuard
+                ? Collections.emptyMap() : WallpaperReplacements.resolve(titles,scope,index,folder,LocalWallpapers.removed(context));
+        synchronized(WallpaperPlaylistStore.PRESET_WRITES) {
+            if (!changes.commit()) throw new WallpaperFeed.Failure("无法保存清单");
+            WallpaperReplacements.apply(context,upgrades);
+        }
         int visible = 0;
         List<WallpaperWorks.Work> groups = WallpaperWorks.group(result.items, PosterSlots.choices(context));
         for (WallpaperWorks.Work g : groups) {

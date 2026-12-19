@@ -2,18 +2,20 @@ package com.gathin.tvhome;
 
 /** Two pages, one focus. Each page remembers its cursor and first visible row. */
 final class PresetBoard {
-    static final int BACK=0, RENAME=1, PLAY=2, MORE=3;
+    static final int BACK=0, RENAME=1, UNDO=2, MORE=3;
     static final int GALLERY=0, CHOSEN=1, FILTER=2;
     static final int CAPACITY=4*6;
     enum Zone { HEADER, TABS, GRID }
 
     static final class Grid {
+        final boolean list;
         int size,columns,rows,index,top;
+
+        Grid(boolean list) { this.list=list; }
 
         void resize(int count) {
             size=count;
-            // Size uses retained slots, not the active count. Undo never changes the geometry.
-            columns=count<=6?2:count<=12?3:4;
+            columns=list?1:count<=6?2:count<=12?3:4;
             rows=columns==2?3:columns==3?4:6;
             select(index);
         }
@@ -50,23 +52,34 @@ final class PresetBoard {
         }
     }
 
-    final Grid gallery=new Grid(), selected=new Grid();
+    final Grid gallery=new Grid(false), selected=new Grid(true);
     Grid grid=gallery;
     Zone zone=Zone.GRID;
     int choice,type;
-    private int active;
+    boolean undo;
+    private int removing=-1;
+    boolean confirming() { return removing>=0 && ordering() && zone==Zone.GRID && removing==grid.index; }
+    void cancelRemoval() { removing=-1; }
+
+    // Called only for a complete press and release. Holding a remote key cannot confirm.
+    boolean removePress() {
+        if(!ordering() || zone!=Zone.GRID || grid.size==0 || held()) return false;
+        boolean confirmed=confirming();
+        removing=confirmed?-1:grid.index;
+        return confirmed;
+    }
     private int fallback=-1;
     int origin=-1;
-
     private static int clamp(int i,int count) { return Math.max(0,Math.min(count-1,i)); }
     boolean ordering() { return grid==selected; }
     boolean held() { return origin>=0; }
 
-    void resize(int available,int slots,int chosen) {
-        active=chosen;
+    void resize(int available,int chosen,boolean canUndo) {
+        cancelRemoval();
+        undo=canUndo;
         gallery.resize(available);
-        selected.resize(slots);
-        if(zone==Zone.HEADER && choice==PLAY && chosen==0) choice=MORE;
+        selected.resize(chosen);
+        if(zone==Zone.HEADER && choice==UNDO && !undo) choice=MORE;
         if(zone==Zone.GRID && grid.size==0) enterGrid();
     }
 
@@ -80,20 +93,10 @@ final class PresetBoard {
         else tabs();
     }
 
-    // Resolve the neighbor on the old grid before closing the hole. A blocked arrow
-    // keeps the undo target. Moving to a different row or to the tabs releases it.
-    boolean leaveSlot(int removed) {
-        if(!ordering() || (zone==Zone.GRID && selected.index==removed)) return false;
-        int target=selected.index;
-        selected.resize(selected.size-1);
-        selected.select(target>removed?target-1:target);
-        if(zone==Zone.TABS && selected.size==0) choice=GALLERY;
-        fallback=-1;
-        return true;
-    }
 
     void open(boolean order) {
         if(held()) return;
+        cancelRemoval();
         fallback=-1;
         grid=order?selected:gallery;
         enterGrid();
@@ -102,6 +105,7 @@ final class PresetBoard {
     // A direct round trip through an unrelated selection must not move the original cursor.
     void open(boolean order,int match) {
         if(held()) return;
+        cancelRemoval();
         if(order!=ordering()) {
             boolean returning=grid.index==fallback;
             grid=order?selected:gallery;
@@ -111,8 +115,8 @@ final class PresetBoard {
         enterGrid();
     }
 
-    boolean pickup(boolean included) {
-        if(!ordering() || zone!=Zone.GRID || !included || active<2 || held()) return false;
+    boolean pickup() {
+        if(!ordering() || zone!=Zone.GRID || confirming() || grid.size<2 || held()) return false;
         origin=grid.index;
         return true;
     }
@@ -124,11 +128,12 @@ final class PresetBoard {
     }
 
     void arrow(int dx,int dy) {
+        cancelRemoval();
         switch(zone) {
         case HEADER:
             if(dx!=0) {
                 int next=clamp(choice+dx,MORE+1);
-                choice=next==PLAY && active==0?next+dx:next;
+                choice=next==UNDO && !undo?next+dx:next;
             }
             if(dy>0) tabs();
             break;

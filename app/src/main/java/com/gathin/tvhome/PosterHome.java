@@ -153,6 +153,7 @@ final class PosterHome extends FrameLayout {
 
     private void present(File current) {
         if (previewing) return;
+        home.wallpaperReady(current);
         WallpaperFeed.Item item = WallpaperSubscription.localItem(getContext(), current);
         String key = PosterStyle.layoutKey(item, current);
         WallpaperDesign next = item == null ? null : item.design;

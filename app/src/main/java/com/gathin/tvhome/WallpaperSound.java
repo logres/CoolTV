@@ -11,6 +11,11 @@ enum WallpaperSound {
 
     WallpaperSound(String label,String icon) { this.label=label; this.icon=icon; }
 
+    WallpaperSound step(int direction) {
+        WallpaperSound[] modes=values();
+        return modes[Math.floorMod(ordinal()+direction,modes.length)];
+    }
+
     static WallpaperSound from(String value,boolean legacy) {
         for(WallpaperSound mode:values()) if(mode.name().equals(value)) return mode;
         return legacy?FULL:MUTED;

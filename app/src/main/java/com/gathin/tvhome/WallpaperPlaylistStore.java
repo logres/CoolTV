@@ -194,6 +194,47 @@ final class WallpaperPlaylistStore {
     String resumeId() { return preferences.getString(ACTIVE_KEY,""); }
     String activeId() { return FixedWallpaper.active(app) ? "" : resumeId(); }
 
+    String playbackSource() {
+        return FixedWallpaper.active(app)?FixedWallpaper.ID:PlaylistStart.source(preferences);
+    }
+
+    /** Commit exactly one version to the owning source without changing its playback mode. */
+    Playlist useVersion(String source,File from,WallpaperVersions options,Entry next) throws IOException {
+        synchronized(PRESET_WRITES) {
+            if(!source.equals(playbackSource())) throw new IOException("Playback source changed");
+            WallpaperVersions live=WallpaperSubscription.versions(app,from);
+            int old=options.index(from.getAbsolutePath()),pick=options.index(next.path);
+            int start=live==null?-1:live.index(from.getAbsolutePath()),end=live==null?-1:live.index(next.path);
+            if(old<0 || pick<0 || start<0 || end<0 || !options.at(old).same(live.at(start))
+                    || !options.at(pick).same(live.at(end))) throw new IOException("Version changed");
+            WallpaperFeed.Item target=live.at(end);
+            if(FixedWallpaper.ID.equals(source)) {
+                if(!FixedWallpaper.path(app).equals(from.getAbsolutePath())) throw new IOException("Fixed version changed");
+                FixedWallpaper.replace(app,target,from.getAbsolutePath());
+                return null;
+            }
+            Playlist original=get(source);
+            if(original==null) throw new IOException("Missing playlist");
+            List<Entry> entries=new ArrayList<>(original.entries);
+            if(!live.replace(entries,from.getAbsolutePath(),next.path)) throw new IOException("Playlist changed");
+            Playlist updated=original.withEntries(entries);
+            SharedPreferences.Editor edit=preferences.edit();
+            if(PosterSlots.builtin(source)) {
+                edit.putString(target.preferenceKey(),target.variantId());
+            } else {
+                List<Playlist> saved=new ArrayList<>(list());
+                int index=saved.indexOf(original);
+                if(index<0) throw new IOException("Preset changed");
+                saved.set(index,updated);
+                edit.putString(LIST_KEY,toJson(saved));
+            }
+            boolean manual=activeId().isEmpty();
+            if(manual) PosterSlots.stagePin(app,edit,new File(next.path),next.video,next.title,null,source);
+            if(!edit.commit()) throw new IOException("Version not saved");
+            return manual?null:LocalWallpapers.playable(app,updated);
+        }
+    }
+
     /** Update playback options without starting or stopping the preset. */
     Playlist setOptions(String id,int seconds,boolean shuffle,File showing) {
         synchronized(PRESET_WRITES) { return writeOptions(id,seconds,shuffle,showing); }

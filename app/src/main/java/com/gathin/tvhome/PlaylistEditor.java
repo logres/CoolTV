@@ -19,6 +19,10 @@ final class PlaylistEditor {
         return 3;
     }
 
+    static int step(int seconds,int direction) {
+        return seconds(Math.floorMod(index(seconds)+direction,LABELS.length));
+    }
+
     static int seconds(int choice) {
         return choice==0?0:WallpaperPlaylistStore.INTERVAL_OPTIONS_SECONDS[choice-1];
     }

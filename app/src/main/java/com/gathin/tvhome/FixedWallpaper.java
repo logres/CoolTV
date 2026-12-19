@@ -65,6 +65,18 @@ final class FixedWallpaper {
         if(!begin(c,previous==null?null:previous.getAbsolutePath()).commit()) throw new IOException("Pin not saved");
     }
 
+    static boolean redirect(SharedPreferences p,SharedPreferences.Editor edit,
+                            java.util.Map<String,WallpaperReplacements.Change> replacements) {
+        WallpaperReplacements.Change pin=replacements.get(p.getString(FILE,""));
+        WallpaperReplacements.Change cursor=replacements.get(p.getString(PREVIOUS,""));
+        if(cursor!=null) edit.putString(PREVIOUS,cursor.target.path);
+        if(pin==null || !pin.from.workId().equals(p.getString(WORK,""))
+                || !pin.from.variantId().equals(p.getString(VARIANT,""))) return cursor!=null;
+        edit.putString(FILE,pin.target.path).putString(TITLE,pin.target.title)
+                .putString(VARIANT,pin.to.variantId()).putLong(SIZE,pin.to.size);
+        return true;
+    }
+
     static void replace(Context c,WallpaperFeed.Item target,String previousPath) throws IOException {
         if(target==null) throw new IOException("Missing media");
         File folder=WallpaperSubscription.directory(c);

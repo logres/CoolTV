@@ -17,17 +17,25 @@ final class SideKeys {
     static final long DOUBLE_TAP_MS = 320;
     private final long timeout;
     private long pressed = -1, released = -1;
-    private boolean second;
+    private boolean second,menuFlagAtDown;
     private final java.util.Set<Integer> owned = new java.util.HashSet<>();
 
     SideKeys(long timeout) { this.timeout = timeout; }
 
     void cancel() { pressed = released = -1; }
 
+    boolean pendingTap() { return released>=0; }
     boolean takingSecond() { return second; }
 
     Reply event(int code, boolean down, long when, int repeats, boolean canceled, boolean visible) {
         boolean first = down && repeats == 0;
+        // Some remotes set the same vendor flag on both halves of a MENU press.
+        // A cancellation introduced only at release still aborts the gesture.
+        if(code==MENU) {
+            if(first) menuFlagAtDown=canceled;
+            if(menuFlagAtDown) canceled=false;
+            if(!down) menuFlagAtDown=false;
+        }
         if (first) {
             owned.remove(code);
             if (code != MENU) cancel();

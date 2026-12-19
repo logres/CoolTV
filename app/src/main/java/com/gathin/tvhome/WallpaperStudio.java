@@ -251,7 +251,7 @@ final class WallpaperStudio extends View {
         int dy=k==KeyEvent.KEYCODE_DPAD_UP?-1:k==KeyEvent.KEYCODE_DPAD_DOWN?1:0;
         int num=k-KeyEvent.KEYCODE_0-1;
         boolean digit=num>=0 && num<SLOTS;
-        if(!enter && !back && k!=KeyEvent.KEYCODE_MENU && !digit && dx==0 && dy==0) return false;
+        if(!enter && !back && !digit && dx==0 && dy==0) return false;
         if(event.isCanceled() || closed || editor!=null || library==null && !back) {
             press.cancel(); return true;
         }
@@ -268,7 +268,6 @@ final class WallpaperStudio extends View {
             } else press.begin(event,zone);
         } else if(press.finish(event,zone)) {
             if(back) goBack();
-            else if(k==KeyEvent.KEYCODE_MENU) edit();
             else performClick();
         }
         return true;

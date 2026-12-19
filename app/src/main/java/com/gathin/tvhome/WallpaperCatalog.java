@@ -19,6 +19,7 @@ final class WallpaperCatalog {
         final List<WallpaperFeed.Item> items;
         final Map<String,String> titles;
         final Map<String,WallpaperFeed.Item> byPath;
+        final Map<String,List<WallpaperFeed.Item>> byWork=new java.util.HashMap<>();
 
         Index(String json, File folder, List<WallpaperFeed.Item> items) {
             this.json = json;
@@ -26,6 +27,8 @@ final class WallpaperCatalog {
             this.items = items;
             titles = WallpaperWorks.localTitles(items,folder);
             byPath = WallpaperWorks.localItems(items,folder);
+            for(WallpaperFeed.Item item:items) if(item.subscribed)
+                byWork.computeIfAbsent(item.workId(),id->new ArrayList<>()).add(item);
         }
     }
 
@@ -50,6 +53,24 @@ final class WallpaperCatalog {
 
     WallpaperFeed.Item lookup(String json, File folder, File file) {
         return WallpaperWorks.localItem(index(json,folder).byPath,file);
+    }
+
+    // One lookup per gesture. Verify only this work, never rescan the library on the UI thread.
+    WallpaperVersions versions(String json,File folder,File file,java.util.Set<String> excluded) {
+        Index state=index(json,folder);
+        WallpaperFeed.Item focused=WallpaperWorks.localItem(state.byPath,file);
+        if(focused==null || !focused.subscribed) return null;
+        List<WallpaperFeed.Item> siblings=state.byWork.get(focused.workId());
+        if(siblings==null || siblings.size()<2) return null;
+        WallpaperVersions result=new WallpaperVersions();
+        for(WallpaperFeed.Item item:siblings) {
+            if(excluded.contains(LocalWallpapers.id(item))) continue;
+            try {
+                File local=item.local(folder);
+                if(state.byPath.get(local.getAbsolutePath())==item && item.matchesLocal(local)) result.add(item,local);
+            } catch(Exception missing) { /* The next metadata refresh will retire the stale entry. */ }
+        }
+        return result.size()>1 && result.index(file.getAbsolutePath())>=0?result:null;
     }
 
     List<WallpaperWorks.Work> works(String json, File folder, Map<String,?> choices, boolean strict) {

@@ -16,6 +16,7 @@ import java.util.function.IntConsumer;
 /** Keep the original wall in the window behind this one. Only the menu edge needs contrast. */
 final class WallpaperSheet extends Dialog {
     private final Panel panel;
+    private final MainActivity home;
     private final android.view.ViewGroup beneath;
     private final EdgeMotion motion;
     private final boolean insideChannel;
@@ -37,6 +38,7 @@ final class WallpaperSheet extends Dialog {
 
     private WallpaperSheet(Activity activity, PosterStyle style, Dialog parent, boolean right, int accent) {
         super(activity,android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
+        home=activity instanceof MainActivity?(MainActivity)activity:null;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         Window w = getWindow();
         w.setBackgroundDrawable(new ColorDrawable(style == null ? 0x69060c19 : Color.TRANSPARENT));
@@ -127,6 +129,7 @@ final class WallpaperSheet extends Dialog {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if(home!=null && home.wallpaperMenu(event,this)) { press.cancel(); return true; }
         int key = event.getKeyCode();
         boolean activate = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER
                 || key == KeyEvent.KEYCODE_NUMPAD_ENTER;

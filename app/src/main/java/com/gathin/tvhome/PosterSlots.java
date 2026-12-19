@@ -82,7 +82,8 @@ final class PosterSlots {
         else media.putString(PosterSlots.LAST_FIXED,slotId).putBoolean(PlaylistStart.modeKey(slotId),true);
         media.remove(WallpaperPlaylistStore.ACTIVE_KEY);
         FixedWallpaper.leave(media);
-        if (live!=null) media.putString(live.preferenceKey(),live.variantId());
+        // A numbered preset owns its version. Walking through it must not rewrite the All channel.
+        if (live!=null && builtin(slotId)) media.putString(live.preferenceKey(),live.variantId());
     }
 
     static final class Channel {

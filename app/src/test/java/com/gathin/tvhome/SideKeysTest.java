@@ -16,6 +16,36 @@ public class SideKeysTest {
         assertFalse(k.event(SideKeys.MENU,false,1620,0,false,false).consume);
     }
 
+    @Test public void onlyAnUninterruptedFirstReleaseCanOpenWallpapers() {
+        SideKeys k=new SideKeys(450);
+        k.event(SideKeys.MENU,true,50,0,true,false);
+        k.event(SideKeys.MENU,false,100,0,true,false);
+        assertTrue(k.pendingTap());
+        k.event(SideKeys.MENU,true,420,0,false,false);
+        assertFalse(k.pendingTap());
+        assertEquals(SideKeys.Reply.OPEN,k.event(SideKeys.MENU,false,480,0,false,false));
+        assertFalse(k.pendingTap());
+        k.event(SideKeys.MENU,true,800,0,false,false);
+        k.event(SideKeys.MENU,true,850,1,false,false);
+        k.event(SideKeys.MENU,false,900,0,false,false);
+        assertFalse(k.pendingTap());
+        k.event(SideKeys.MENU,true,980,0,false,false);
+        k.event(SideKeys.MENU,false,1020,0,false,false);
+        k.event(android.view.KeyEvent.KEYCODE_DPAD_DOWN,true,1100,0,false,false);
+        assertFalse(k.pendingTap());
+    }
+
+    @Test public void symmetricMenuFlagsAreRecognizedWhileAnInterruptedPressStillCancels() {
+        SideKeys k=new SideKeys(450);
+        k.event(SideKeys.MENU,true,100,0,true,false);
+        k.event(SideKeys.MENU,false,170,0,true,false);
+        assertTrue(k.event(SideKeys.MENU,true,290,0,true,false).consume);
+        assertEquals(SideKeys.Reply.OPEN,k.event(SideKeys.MENU,false,345,0,true,false));
+        k.event(SideKeys.MENU,true,1000,0,false,false);
+        k.event(SideKeys.MENU,false,1080,0,true,false);
+        assertEquals(SideKeys.Reply.PASS,k.event(SideKeys.MENU,true,1210,0,false,false));
+    }
+
     @Test public void singlePressLongPressAndChordsKeepTheirOriginalBehavior() {
         SideKeys k = new SideKeys(400);
         assertFalse(k.event(SideKeys.MENU,true,100,0,false,false).consume);
