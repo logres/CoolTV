@@ -1,0 +1,560 @@
+[
+  {
+    "title": "火焰之纹章 Engage",
+    "id": "fe-engage",
+    "variants": [
+      {
+        "label": "横幅原画",
+        "source": "Cat with Monocle",
+        "page": "https://catwithmonocle.com/news/2022/09/16/fire-emblem-engage-artwork-wallpaper/",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#377AC1",
+          "shade": 27,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 95
+        }
+      }
+    ]
+  },
+  {
+    "title": "《优米雅的炼金工房》先导视觉图",
+    "id": "atelier-yumia-kick",
+    "variants": [
+      {
+        "label": "无字",
+        "source": "原构图合成",
+        "page": "https://cdn.wccftech.com/wp-content/uploads/2025/03/Atelier-Yumia-Keyart.jpg",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#4379B8",
+          "shade": 51,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 95,
+          "desktopScale": 100
+        }
+      },
+      {
+        "label": "有字",
+        "source": "原构图合成",
+        "page": "https://cdn.wccftech.com/wp-content/uploads/2025/03/Atelier-Yumia-Keyart.jpg",
+        "design": {
+          "layout": "bottom-left",
+          "foreground": "#FFFFFF",
+          "accent": "#4279B8",
+          "shade": 54,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 95,
+          "desktopScale": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "异度神剑3",
+    "id": "xc3-1269824",
+    "variants": [
+      {
+        "label": "角色群像",
+        "source": "Wallpaper Abyss 收录，署名齋藤将嗣",
+        "page": "https://wall.alphacoders.com/big.php?i=1269824",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#C41A1A",
+          "shade": 0,
+          "fit": "paper",
+          "mode": "auto",
+          "tone": 85
+        }
+      }
+    ]
+  },
+  {
+    "title": "Fire Emblem: Fortune’s Weave",
+    "id": "fe-fortunes-weave-1414779",
+    "variants": [
+      {
+        "label": "角色群像",
+        "source": "Wallpaper Abyss 收录",
+        "page": "https://wall.alphacoders.com/big.php?i=1414779",
+        "design": {
+          "layout": "bottom-left",
+          "foreground": "#FFFFFF",
+          "accent": "#B87358",
+          "shade": 66,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 95
+        }
+      }
+    ]
+  },
+  {
+    "title": "极乐迪斯科",
+    "id": "disco-elysium-cover",
+    "variants": [
+      {
+        "label": "哈里与金",
+        "source": "Wallpaper Abyss / Aleksander Rostov",
+        "page": "https://wall.alphacoders.com/big.php?i=1193016",
+        "design": {
+          "layout": "left",
+          "foreground": "#FFFFFF",
+          "accent": "#B88350",
+          "shade": 69,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      },
+      {
+        "label": "Martinaise Skyline",
+        "source": "ZA/UM 官网 / Aleksander Rostov",
+        "page": "https://discoelysium.com/media?tab=Wallpapers",
+        "design": {
+          "layout": "bottom-left",
+          "foreground": "#FFFFFF",
+          "accent": "#186CB8",
+          "shade": 33,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "幸福时光",
+    "id": "ygo-saambell",
+    "variants": [
+      {
+        "label": "召唤师 塞姆贝尔",
+        "source": "Pixiv / 十八号",
+        "page": "https://www.pixiv.net/artworks/107093634",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#348078",
+          "shade": 42,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 90
+        }
+      }
+    ]
+  },
+  {
+    "title": "幽世血樱",
+    "id": "ygo-red-blossoms",
+    "variants": [
+      {
+        "label": "カクリヨノチザクラ",
+        "source": "Pixiv / 十八号",
+        "page": "https://www.pixiv.net/artworks/92417695",
+        "design": {
+          "layout": "right",
+          "foreground": "#FFFFFF",
+          "accent": "#B28CC8",
+          "shade": 43,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "闪刀姬＝零萝",
+    "id": "ygo-lemnisgate",
+    "variants": [
+      {
+        "label": "レムニスゲート",
+        "source": "Pixiv / Ro_G",
+        "page": "https://www.pixiv.net/artworks/139641292",
+        "design": {
+          "layout": "right",
+          "foreground": "#161C2C",
+          "accent": "#4C9AB8",
+          "shade": 54,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 95
+        }
+      }
+    ]
+  },
+  {
+    "title": "薇茵与艾里雅",
+    "id": "ygo-charmers",
+    "variants": [
+      {
+        "label": "风灵使与水灵使",
+        "source": "Pixiv / 十八号",
+        "page": "https://www.pixiv.net/artworks/102773968",
+        "design": {
+          "layout": "bottom-left",
+          "foreground": "#161C2C",
+          "accent": "#B98542",
+          "shade": 63,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 95
+        }
+      }
+    ]
+  },
+  {
+    "title": "鬼之笼手",
+    "id": "onimusha-oni-gauntlet",
+    "variants": [
+      {
+        "label": "静态",
+        "source": "Wallhaven",
+        "page": "https://wallhaven.cc/w/pom3we",
+        "design": {
+          "layout": "left",
+          "foreground": "#FFFFFF",
+          "accent": "#A5C8D6",
+          "shade": 0,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "宇宙机器人",
+    "id": "astro-bot-main",
+    "variants": [
+      {
+        "label": "有字",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/concept/10002684",
+        "design": {
+          "layout": "bottom-left",
+          "foreground": "#161C2C",
+          "accent": "#213FB8",
+          "shade": 0,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      },
+      {
+        "label": "无字",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/concept/10002684",
+        "design": {
+          "layout": "bottom-left",
+          "foreground": "#161C2C",
+          "accent": "#245BC5",
+          "shade": 8,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "优米雅的炼金工房",
+    "id": "atelier-yumia-key",
+    "variants": [
+      {
+        "label": "无字",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/concept/10012240",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#2D7E89",
+          "shade": 42,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 95
+        }
+      },
+      {
+        "label": "有字",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/concept/10012240",
+        "design": {
+          "layout": "bottom-right",
+          "foreground": "#FFFFFF",
+          "accent": "#FFF1C0",
+          "shade": 42,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 85
+        }
+      }
+    ]
+  },
+  {
+    "title": "蕾斯莱莉娅娜的炼金工房",
+    "id": "atelier-resleriana-rw",
+    "variants": [
+      {
+        "label": "红之炼金术士与白之守护者",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/concept/10012578",
+        "design": {
+          "layout": "left",
+          "foreground": "#FFFFFF",
+          "accent": "#4B68B8",
+          "shade": 48,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "莱莎的炼金工房3",
+    "id": "atelier-ryza3-key",
+    "variants": [
+      {
+        "label": "终结之炼金术士与秘密钥匙",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/product/UP4108-PPSA08520_00-RYZA300000MASTER",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#235E93",
+          "shade": 48,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 95
+        }
+      }
+    ]
+  },
+  {
+    "title": "BLUE REFLECTION 帝",
+    "id": "blue-reflection-tie",
+    "variants": [
+      {
+        "label": "双人主视觉",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/concept/10001806",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#395794",
+          "shade": 0,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 85
+        }
+      }
+    ]
+  },
+  {
+    "title": "异度神剑3",
+    "id": "xc3-hanegaito",
+    "variants": [
+      {
+        "label": "三代群像",
+        "source": "hanegaito",
+        "page": "https://www.pixiv.net/artworks/100064248",
+        "design": {
+          "layout": "bottom-left",
+          "foreground": "#FFFFFF",
+          "accent": "#FFE3A3",
+          "shade": 52,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "优米雅的炼金工房",
+    "id": "atelier-yumia-deluxe",
+    "variants": [
+      {
+        "label": "数字豪华版",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/concept/10012240",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#30698D",
+          "shade": 28,
+          "fit": "cover",
+          "mode": "manual",
+          "tone": 95
+        }
+      }
+    ]
+  },
+  {
+    "title": "苏菲的炼金工房2",
+    "id": "atelier-sophie2-key",
+    "variants": [
+      {
+        "label": "不可思议梦的炼金术士",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/concept/10003063",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#B83C62",
+          "shade": 0,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 90
+        }
+      }
+    ]
+  },
+  {
+    "title": "碧蓝幻想 Relink",
+    "id": "granblue-fantasy-relink-cover",
+    "variants": [
+      {
+        "label": "主视觉",
+        "source": "PlayStation Store",
+        "page": "https://store.playstation.com/en-us/concept/229066",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#B88672",
+          "shade": 0,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 90
+        }
+      }
+    ]
+  },
+  {
+    "title": "日蚀天线",
+    "id": "wallhaven-mly2vm",
+    "variants": [
+      {
+        "label": "静图",
+        "source": "Wallhaven",
+        "page": "https://wallhaven.cc/w/mly2vm",
+        "design": {
+          "layout": "left",
+          "foreground": "#FFFFFF",
+          "accent": "#7177B8",
+          "shade": 0,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "雪山下的小镇",
+    "id": "wallhaven-yq591g",
+    "variants": [
+      {
+        "label": "静图",
+        "source": "Wallhaven",
+        "page": "https://wallhaven.cc/w/yq591g",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#4B8CB8",
+          "shade": 45,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "Bing 2026-10-21",
+    "id": "bing-20261021",
+    "variants": [
+      {
+        "label": "静图",
+        "source": "Bing",
+        "page": "",
+        "design": {
+          "layout": "bottom-left",
+          "foreground": "#FFFFFF",
+          "accent": "#B8682F",
+          "shade": 78,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "星夜海湾",
+    "id": "wallhaven-ml2zwy",
+    "variants": [
+      {
+        "label": "静图",
+        "source": "Wallhaven",
+        "page": "https://wallhaven.cc/w/ml2zwy",
+        "design": {
+          "layout": "right",
+          "foreground": "#FFFFFF",
+          "accent": "#214CB8",
+          "shade": 6,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "海边候车亭",
+    "id": "wallhaven-9o2mwd",
+    "variants": [
+      {
+        "label": "静图",
+        "source": "Wallhaven",
+        "page": "https://wallhaven.cc/w/9o2mwd",
+        "design": {
+          "layout": "left",
+          "foreground": "#161C2C",
+          "accent": "#1875B8",
+          "shade": 42,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 100
+        }
+      }
+    ]
+  },
+  {
+    "title": "风吹草原",
+    "id": "wallhaven-3q3j6y",
+    "variants": [
+      {
+        "label": "静图",
+        "source": "Wallhaven",
+        "page": "https://wallhaven.cc/w/3q3j6y",
+        "design": {
+          "layout": "right",
+          "foreground": "#161C2C",
+          "accent": "#4380B8",
+          "shade": 48,
+          "fit": "cover",
+          "mode": "auto",
+          "tone": 95
+        }
+      }
+    ]
+  }
+]
