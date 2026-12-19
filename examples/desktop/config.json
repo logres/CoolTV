@@ -2,9 +2,6 @@
   "dock_apps": [],
   "fill_dock": true,
   "hidden_apps": [],
-  "app_library": true,
   "animations": true,
-  "advanced_effects": true,
-  "reduced_motion": false,
   "home_idle_clock_minutes": 0
 }

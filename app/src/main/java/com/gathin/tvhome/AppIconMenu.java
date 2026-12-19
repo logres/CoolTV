@@ -98,11 +98,11 @@ final class AppIconMenu {
         detail=null;
         CloudIconSubscription.Snapshot state=CloudIconSubscription.snapshot(home);
         Page list=new Page("图标库","一次只用一套，缺少的图标显示应用原图","",null);
-        list.tools.add(new Action("来源","folder",()->sources(SOURCES,null,1)));
+        list.tools.add(new Action("管理来源","folder",()->sources(SOURCES,null,1)));
         if (CloudIconSubscription.connected(home)) {
             boolean auto=CloudIconSubscription.automatic(home);
             list.tools.add(new Action(working?"更新中":"全部更新","refresh",()->update(null)));
-            list.tools.add(new Action("自动更新",auto,()->{
+            list.tools.add(new Action("全部在线库自动更新",auto,()->{
                 if (working) return;
                 CloudIconSubscription.automatic(home,!auto);
                 if (!auto) update(null);
@@ -149,7 +149,7 @@ final class AppIconMenu {
         }
         Page page=new Page(GROUPS[next],"图标库",next==LOCAL?"用电脑通过 ADB 导入 .coolicons":"尚未添加图标库",
                 ()->sources(SOURCES,GROUPS[next],-1));
-        if (next==LOCAL) page.tools.add(new Action("电脑导入","input",()->SourceForm.computer(home,true)));
+        if (next==LOCAL) page.tools.add(new Action("电脑导入方法","input",()->SourceForm.computer(home,true)));
         else page.tools.add(new Action(next==OSS?"添加 OSS":"添加链接","plus",()->{
             if (!working) SourceForm.add(home,next==OSS,true,()->{ if (ui.isShowing()) refresh(); });
         }));
@@ -205,13 +205,13 @@ final class AppIconMenu {
         TvStyle.dialog(home).setTitle(name).setMessage(address)
                 .setNegativeButton("返回",null)
                 .setNeutralButton("改名",(d,i)->SourceNames.rename(home,"icon",key,name,this::refresh))
-                .setPositiveButton(feed!=null?"退订":"断开",(d,i)->{
+                .setPositiveButton(feed!=null?"停止订阅":"断开共享连接",(d,i)->{
                     if (feed!=null) {
-                        confirm("退订并保留本地图标？","退订",()->{
+                        confirm("停止订阅并保留本地图标？","停止订阅",()->{
                             working=true;
                             HttpsIconFeeds.stop(home,id,error->{
                                 working=false;
-                                if (ui.isShowing()) { refresh(); toast(error==null?"已退订":error); }
+                                if (ui.isShowing()) { refresh(); toast(error==null?"已停止订阅":error); }
                             });
                         });
                     } else SourceForm.disconnect(home,repo,this::refresh);
@@ -243,9 +243,9 @@ final class AppIconMenu {
         }));
         if (IconLibrary.online(id)) {
             page.tools.add(new Action(working?"更新中":"更新","refresh",()->update(id)));
-            page.tools.add(new Action("存到本地","folder",()->copy(id)));
+            page.tools.add(new Action("另存为本地库","folder",()->copy(id)));
         } else if (IconLibrary.local(id)) {
-            page.tools.add(new Action("移除","remove",()->{
+            page.tools.add(new Action("移除本地库","remove",()->{
                 if (!working) confirm(active?"移除后将使用应用原图":"移除这个本地图标库？","移除",()->write(id,false,false));
             }));
         }

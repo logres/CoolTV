@@ -38,7 +38,7 @@ node tools/cooltv.mjs tv status --serial SERIAL --json
 ## 切换壁纸版本
 
 - 先看 `tv list` 的来源、作品 ID 和版本 ID。同一作品可以有静态图和视频。用户只想在预设内换版时，保持原来的轮换模式，避免用 `tv use` 切到固定模式。
-- 1.14.0 在「壁纸 → 轮换 → 编辑预设」中支持长按确定预览。左右翻作品，上下换版本，确定选用，原顺序保留。在「已选」短按确定进入排序，连续两次按左只移出当前预设。不要将移出预设解读为退订或删除媒体。
+- 在「壁纸 → 轮换 → 编辑预设」中支持长按确定预览。左右翻作品，上下换版本，确定选用，原顺序保留。在「已选」短按确定进入排序，连续两次按左只移出当前预设。不要将移出预设解读为退订或删除媒体。
 - 需要在电视上演示时先确认是否允许切屏或修改预设。详见[遥控器操作](../../../docs/local.md#在电视上编辑预设)。
 
 ## 整理本地图库
@@ -53,7 +53,8 @@ node tools/cooltv.mjs tv status --serial SERIAL --json
 
 - 离线分享用 `pack 图库 --out ./Travel.cooltv`，静态站点用 `export 图库 --out ./site`。输出位置须为图库外的新路径。`export` 只写本地目录。部署需明确的站点和授权，检查可见范围、作品权利及原文件元数据。先上传媒体，再更新 `index.json`。
 - 图库合并展示全部壁纸，点来源封面按图集浏览。图标按库预览，默认使用应用原图。用 `tv status --serial SERIAL --json` 查 `httpsFeeds`、`iconSubscriptions`、`privateBuckets`、`scheduled` 和 `iconLibraries`，用 `tv list` 查每版的 `kit`、`source`、`scope`。同名时必须指定目标来源。
-- `tv subscribe https://example.org/art/ --serial SERIAL` 追加 HTTPS 清单，公开 OSS 自定义域名可加 `--source oss`。只接收无账号、无查询参数、无重定向的 HTTPS。多条地址共存。退订只针对用户指定的 `tv unsubscribe https --scope SCOPE --serial SERIAL`，保留缓存。私有 OSS 首次用 `PairTv.java pair`，追加用 `PairTv.java add`，沿用其他配对。电视两页均可用「来源 → OSS → 添加 OSS → 添加访问凭证」。私有桶共用授权。公开链接与密钥分开处理。
+- 用 `tv storage --serial SERIAL --json` 查看壁纸占用与可清理清单。用户要求提前清理时，核对目标和摘要后再执行 `tv cleanup FINGERPRINT --serial SERIAL --apply`。清单变化需重新核对。只清理电视上的退订副本，保留云端原件。
+- `tv subscribe https://example.org/art/ --serial SERIAL` 追加 HTTPS 清单，公开 OSS 自定义域名可加 `--source oss`。只接收无账号、无查询参数、无重定向的 HTTPS。多条地址共存。退订只针对用户指定的 `tv unsubscribe https --scope SCOPE --serial SERIAL`。1.20.0 起，无引用的退订壁纸副本满 7 天后自动回收。私有 OSS 首次用 `PairTv.java pair`，追加用 `PairTv.java add`，沿用其他配对。电视两页均可用「来源 → OSS → 添加 OSS → 添加访问凭证」。私有桶共用授权。公开链接与密钥分开处理。
 - 1.8 起用 `tv subscribe https://example.org/pixel.coolicons --icons --serial SERIAL` 单独订阅图标，支持无参数的 HTTPS `.coolicons` 或 `.json` 直链。`tv unsubscribe icons --scope SCOPE --serial SERIAL` 只停对应链接，保留本地副本。`scope` 取自 `status.iconSubscriptions`。`tv refresh --source https` 检查公开壁纸及图标链接。
 - 本地样例可用 `pack examples/library --out ./Travel.cooltv` 和 `pack-icons examples/pixel --out ./Pixel.coolicons`，分别用名称「远行」「像素」。生成、导入均先预演，获授权后再加 `--apply`。导入与切换是分开的操作。
 - 用 `tv push 文件名 --name 名称 --serial SERIAL` 从电脑经 ADB 导入目录、`.cooltv` 或 `.coolicons`。名称省略时取文件名或目录名。用预演的 `request.name` 核对。图集同名增量合并，图标库同名替换。先确认目标库和替换授权。换壁纸不会换图标。

@@ -34,7 +34,8 @@ final class WallpaperAgentProtocol {
             op=text(fields,"op",false);
             List<String> allowed;
             switch (op) {
-                case "status": case "dock": allowed=Arrays.asList("op"); break;
+                case "cleanup": allowed=Arrays.asList("op","fingerprint"); break;
+                case "storage": case "status": case "dock": allowed=Arrays.asList("op"); break;
                 case "icons": allowed=Arrays.asList("op","app"); break;
                 case "setIcons": allowed=Arrays.asList("op","source"); break;
                 case "list": allowed=Arrays.asList("op","offset","limit"); break;
@@ -55,7 +56,7 @@ final class WallpaperAgentProtocol {
             Object suppliedToken=fields.opt("token");
             token=suppliedToken instanceof String?(String)suppliedToken:null;
             if (allowed.contains("token") && !validToken(token)) throw new Invalid("任务令牌无效");
-            fingerprint=text(fields,"fingerprint",!"import".equals(op));
+            fingerprint=text(fields,"fingerprint",!"import".equals(op) && !"cleanup".equals(op));
             if (fingerprint!=null && !fingerprint.matches("[a-f0-9]{64}")) throw new Invalid("传输摘要无效");
             boolean iconCommand="icons".equals(op) || "setIcons".equals(op);
             id=iconCommand ? text(fields,"app",true) : "use".equals(op)?text(fields,"id",false):null;

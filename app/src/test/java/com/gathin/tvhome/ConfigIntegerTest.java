@@ -4,12 +4,12 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 
-public class DockOpacityTest {
+public class ConfigIntegerTest {
     private static int read(Object value) throws Exception {
-        return Config.integer(new org.json.JSONObject().put("dock_opacity", value), "dock_opacity",80,30,100);
+        return Config.integer(new org.json.JSONObject().put("test_limit", value), "test_limit",80,30,100);
     }
 
-    @Test public void allowsTheTwoBoundsAndIntermediateOpacity() throws Exception {
+    @Test public void allowsBothBoundsAndIntermediateValues() throws Exception {
         assertEquals(30,read(30));
         assertEquals(63,read(63));
         assertEquals(100,read(100));

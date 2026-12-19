@@ -130,6 +130,6 @@ final class OssRepositories {
             more.remove(repo.id);
             edit.putStringSet(OTHERS,more);
         }
-        return edit.commit();
+        return WallpaperStorage.disconnect(app,repo.scope,edit);
     }
 }

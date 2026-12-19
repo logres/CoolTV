@@ -1,6 +1,6 @@
 # 从电脑用 ADB 操作电视
 
-下载 [CLI](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-CLI-1.14.0.zip) 并在解压后的 `CoolTV` 目录打开终端。需要 Node.js 22+、Android SDK Platform-Tools，以及支持 Agent v1 的 CoolTV。电视需已授权这台电脑进行 ADB 调试。先找出目标序列号，再用它查询状态和图库。
+下载 [CLI](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-CLI-1.20.0.zip) 并在解压后的 `CoolTV` 目录打开终端。需要 Node.js 22+、Android SDK Platform-Tools，以及支持 Agent v1 的 CoolTV。电视需已授权这台电脑进行 ADB 调试。先找出目标序列号，再用它查询状态和图库。
 
 若使用自有签名和自定义应用 ID，先按[构建指南](build.md)指定进程环境和 `--package`，核对同一台电视上的目标安装。
 
@@ -129,3 +129,14 @@ node tools/cooltv.mjs tv push './我的图库' --token TOKEN --serial TV_SERIAL 
 电视保留最近 32 条回执。导入任务提交后，令牌绑定本批清单和媒体的内容摘要。传输中断时，用同一份图库和原令牌重发。已完整写入且摘要一致的文件会复用，也能借令牌查询已提交任务或补做清理。ADB 断开时可能留下未完成的随机暂存目录，这些目录在令牌目录之外，同令牌重发时会另建暂存目录。如果正式传输目录内的文件校验失败、电视拒绝旧令牌，或任务已经失败，核对错误后用新令牌重新开始。保留的旧目录可在电视文件系统中单独检查。
 
 命令正常返回时读取标准输出 JSON。失败时检查退出码和标准错误，长任务错误可携带 `token`。`result` 成功时返回 `queued`、`running` 或 `done`，导入任务还提供 `added`、`updated`、`reused` 和 `skipped`。跳过了媒体时，命令以非零状态退出并保留传输目录，`--json` 同时报告计数与错误。无需连接电视即可运行 `node --test tools/tv.test.mjs` 验证 CLI 的设备请求、传输和重试流程。
+
+## 壁纸存储
+
+在「桌面设置 → 存储空间」查看壁纸文件、缩略图及可提前清理的退订文件。退订从电视确认变更时起计时，满 7 天后由本地任务回收。期间重新订阅会取消回收。当前显示、固定槽位、返回位置和所有预设引用的文件受保护。本地导入和旧版复用的原件不参与自动清理。缩略图单独按容量淘汰。关闭自动同步不会触发退订。
+
+使用 CLI 时先查询清单，再按需确认提前清理。清单变化时须重新查询。操作只涉及电视上的订阅副本，云端文件不变。
+
+```sh
+node tools/cooltv.mjs tv storage --serial TV_SERIAL --json
+node tools/cooltv.mjs tv cleanup FINGERPRINT --serial TV_SERIAL --apply
+```

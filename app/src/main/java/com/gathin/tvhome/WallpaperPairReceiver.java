@@ -149,7 +149,19 @@ public final class WallpaperPairReceiver extends BroadcastReceiver {
         String command = intent.getStringExtra("command");
         Context app = context.getApplicationContext();
         if ("agent-v1".equals(command)) {
-            setResultData(WallpaperAgent.respond(app,intent.getStringExtra("request")));
+            String raw=intent.getStringExtra("request");
+            try {
+                String op=WallpaperAgentProtocol.decode(raw).op;
+                if("storage".equals(op) || "cleanup".equals(op)) {
+                    PendingResult result=goAsync();
+                    WallpaperSubscription.runOnWorker(()->{
+                        try { result.setResultData(WallpaperAgent.respond(app,raw)); }
+                        finally { result.finish(); }
+                    });
+                    return;
+                }
+            } catch(WallpaperAgentProtocol.Invalid invalid) { /* Return the normal protocol error below. */ }
+            setResultData(WallpaperAgent.respond(app,raw));
             return;
         }
         if ("status".equals(command)) {

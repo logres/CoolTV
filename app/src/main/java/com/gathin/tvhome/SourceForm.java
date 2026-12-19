@@ -50,9 +50,9 @@ final class SourceForm {
     }
 
     static void disconnect(Activity host,OssRepositories.Repo repo,Runnable changed) {
-        TvStyle.dialog(host).setTitle("断开 OSS？")
-                .setMessage(repo.host+"\n\n这会移除访问凭证，停止该地址的壁纸和图标同步。已下载的壁纸、本地图标和预设会保留。")
-                .setNegativeButton("取消",null).setPositiveButton("断开",(d,i)->{
+        TvStyle.dialog(host).setTitle("断开共享连接？")
+                .setMessage(repo.host+"\n\n这会移除访问凭证，停止该地址的壁纸和图标同步。未使用的订阅壁纸将在 7 天后清理。本地图标和预设保留。")
+                .setNegativeButton("取消",null).setPositiveButton("断开共享连接",(d,i)->{
                     if (WallpaperPairReceiver.forget(host,repo)) changed.run();
                     else Toast.makeText(host,"正在更新，请稍后重试",Toast.LENGTH_SHORT).show();
                 }).show();

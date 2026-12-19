@@ -41,7 +41,9 @@ import androidx.media3.exoplayer.ExoPlayer;
 
 /** Displays and rotates a theme's local wallpaper images while Home is visible. */
 final class WallpaperPlayer {
-    private final FrameLayout root;
+    private final FrameLayout root, art;
+    private final UhdLayer uhd;
+    private final Runnable enhance=this::enhanceIfSettled;
     private final ImageView image;
     private final ImageView matte;
     private File visibleFile, stillFile;
@@ -123,6 +125,8 @@ final class WallpaperPlayer {
 
     WallpaperPlayer(Context context, FrameLayout root, Config config) {
         this.root = root;
+        art=new FrameLayout(context);
+        root.addView(art,0,new FrameLayout.LayoutParams(-1,-1));
         stills = new WallpaperDecode<>(decoder,ahead,root::post,Bitmap::recycle);
         files = new ArrayList<>(config.wallpapers);
         interval = config.wallpaperRotationMinutes * 60_000L;
@@ -176,17 +180,18 @@ final class WallpaperPlayer {
                 ? WallpaperCaptions.read(files.get(0).getParentFile()) : Collections.emptyMap();
         caption = names.isEmpty() ? null : makeCaption(context, root);
         if (playlist != null || (pinned!=null || config.wallpaperEnabled) && !files.isEmpty()) {
-            root.addView(image, 0, new FrameLayout.LayoutParams(
+            art.addView(image, 0, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             if (playlist == null) showFirst();
         }
         video = new TextureView(context);
+        uhd = new UhdLayer(root,art,video);
         video.setAlpha(0f); // Keep the static wallpaper visible until the first video frame is ready.
         video.setOpaque(true);
         video.addOnLayoutChangeListener((v, l, t, r, b, a, c, d, e) -> applyVideoTransform());
         video.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         if (activeVideo != null || playlist != null) {
-            root.addView(video, image.getParent() == root ? 1 : 0, new FrameLayout.LayoutParams(
+            art.addView(video, image.getParent() == art ? 1 : 0, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
     }
@@ -245,6 +250,7 @@ final class WallpaperPlayer {
 
     void start() {
         active = true;
+        scheduleEnhancement();
         refreshSound();
         if (covered) return;
         rotationFrozen = false;
@@ -278,6 +284,8 @@ final class WallpaperPlayer {
 
     void stop() {
         active = false;
+        root.removeCallbacks(enhance);
+        uhd.leave(false);
         trimAhead();
         if (playlist != null) {
             root.removeCallbacks(playlistTick);
@@ -301,7 +309,10 @@ final class WallpaperPlayer {
         if (activeVideo!=null) {
             parkedVideo=activeVideo;
             parkedAt=Math.max(0L,mediaPlayer.getCurrentPosition());
-            if (transition==null && showingVideo() && video.isAvailable()) {
+            if (transition==null && uhd.snapshot()!=null) {
+                overlay(uhd.snapshot(),false);
+                root.removeCallbacks(transitionTimeout);
+            } else if (transition==null && showingVideo() && video.isAvailable()) {
                 try {
                     Bitmap still=video.getBitmap(640,360);
                     if(still!=null) {
@@ -321,7 +332,7 @@ final class WallpaperPlayer {
     }
 
     boolean isWallpaperView(View view) {
-        return view == image || view == video || view == transition || view == matte;
+        return view == art || view == transition || uhd.owns(view);
     }
 
     /** Holds the outgoing wallpaper over this player's layers until its replacement is visible. */
@@ -350,13 +361,14 @@ final class WallpaperPlayer {
         transition.setImageBitmap(frame);
         transition.setFocusable(false);
         transition.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int layer = Math.max(root.indexOfChild(video),root.indexOfChild(image));
+        int layer = root.indexOfChild(art);
         root.addView(transition,layer+1,new FrameLayout.LayoutParams(-1,-1));
         root.postDelayed(transitionTimeout,8000);
     }
 
     private Bitmap captureFrame() {
         try {
+            if (uhd.snapshot()!=null) return uhd.snapshot().copy(Bitmap.Config.ARGB_8888,false);
             if (activeVideo != null && video.isAvailable() && video.getAlpha() > 0f) {
                 Bitmap frame = video.getBitmap(Math.max(1, root.getWidth()), Math.max(1, root.getHeight()));
                 if (frame != null) return frame;
@@ -397,6 +409,8 @@ final class WallpaperPlayer {
     void close() {
         active = false;
         closed = true;
+        root.removeCallbacks(enhance);
+        uhd.close();
         playlistGeneration++;
         root.removeCallbacks(playlistTick);
         trimAhead();
@@ -410,9 +424,7 @@ final class WallpaperPlayer {
         presentation = null;
         coverTone = null;
         matte.setImageDrawable(null);
-        root.removeView(matte);
-        root.removeView(image);
-        root.removeView(video);
+        root.removeView(art);
         if (caption != null) {
             caption.animate().cancel();
             root.removeView(caption);
@@ -506,7 +518,7 @@ final class WallpaperPlayer {
             return;
         }
         caption.setContentDescription(name);
-        if (!fade || caption.getAlpha() == 0f) {
+        if (!fade || !EdgeMotion.allowed(caption) || caption.getAlpha() == 0f) {
             caption.setText(name);
             caption.setAlpha(1f);
             return;
@@ -575,7 +587,7 @@ final class WallpaperPlayer {
         if(!file.equals(parkedVideo)) { parkedVideo=null; parkedAt=0; }
         // Selecting a video under a dialog should only prepare it after the preview exits.
         if(covered || !active) return;
-        if (video.getParent() != root) root.addView(video,root.indexOfChild(image)+1,
+        if (video.getParent() != art) art.addView(video,art.indexOfChild(image)+1,
                 new FrameLayout.LayoutParams(-1,-1));
         try {
             if (mediaPlayer == null) {
@@ -607,12 +619,12 @@ final class WallpaperPlayer {
                     if (this == videoEvents) applyVideoTransform();
                 }
                 @Override public void onRenderedFirstFrame() {
-                    if (this != videoEvents) return;
+                    if (this != videoEvents || uhd.onFrame(player)) return;
                     videoFirstFrame = true;
                     revealVideo();
                 }
                 @Override public void onPlayerError(PlaybackException error) {
-                    if (this != videoEvents || loading) return;
+                    if (this != videoEvents || loading || uhd.recover(player)) return;
                     if (recovery.allow(error.errorCode,playlist != null,activeVideo != null && activeVideo.isFile())) {
                         Log.w("TvHome.Wallpaper","Restarting wallpaper decoder once: "+error.errorCode);
                         releaseVideo();
@@ -662,7 +674,9 @@ final class WallpaperPlayer {
 
     private void notifyArt(File file) {
         visibleFile = file;
+        if (activeVideo==null) uhd.dismissFreeze();
         if (presentation != null) presentation.accept(file);
+        scheduleEnhancement();
     }
 
     /** Gallery edits affect future choices without changing a stopped desktop. */
@@ -734,6 +748,10 @@ final class WallpaperPlayer {
     void setEditing(boolean value, boolean opaque) {
         if (editing == value || closed) return;
         editing = value;
+        if (value) {
+            root.removeCallbacks(enhance);
+            uhd.leave(false);
+        } else scheduleEnhancement();
         boolean wasCovered = covered;
         covered = value && opaque;
         refreshSound();
@@ -807,6 +825,7 @@ final class WallpaperPlayer {
     }
 
     Bitmap previewFrame() {
+        if (uhd.snapshot()!=null) return uhd.snapshot();
         if (activeVideo != null && video.getAlpha() > 0f && video.isAvailable()) {
             try { return video.getBitmap(320, 180); }
             catch (RuntimeException | OutOfMemoryError ignored) { return null; }
@@ -836,9 +855,9 @@ final class WallpaperPlayer {
         boolean backdrop = !paper && (contain || scale < 1f);
         image.setAlpha(backdrop && movie ? 0f : 1f);
         if (backdrop) {
-            int layer = root.indexOfChild(image);
-            if (layer < 0) layer = root.indexOfChild(video);
-            if (layer >= 0 && matte.getParent() == null) root.addView(matte, layer,
+            int layer = art.indexOfChild(image);
+            if (layer < 0) layer = art.indexOfChild(video);
+            if (layer >= 0 && matte.getParent() == null) art.addView(matte, layer,
                     new FrameLayout.LayoutParams(-1, -1));
             if (!movie) matte.setImageBitmap(current);
             else if (!activeVideo.equals(matteSource)) {
@@ -883,7 +902,7 @@ final class WallpaperPlayer {
         activeVideo = null;
         releaseVideo();
         video.setAlpha(0f);
-        root.removeView(video);
+        art.removeView(video);
         notifyArt(stillFile);
         finishTransition(false);
         if (playlist != null) advancePlaylist();
@@ -1121,17 +1140,24 @@ final class WallpaperPlayer {
     }
 
     private void showEntry(WallpaperPlaylistStore.Entry entry, Bitmap preview, int generation) {
+        root.removeCallbacks(enhance);
+        if (uhd.deferChange(() -> {
+            if (!closed && generation==playlistGeneration) {
+                showEntry(entry,preview,generation);
+            }
+        })) return;
         ++warmRevision;
         root.removeCallbacks(neighbor);
         loading = false;
         File file = new File(entry.path);
-        if (image.getParent() == null) root.addView(image,0,new FrameLayout.LayoutParams(-1,-1));
+        if (image.getParent() == null) art.addView(image,0,new FrameLayout.LayoutParams(-1,-1));
         if (entry.video && file.equals(activeVideo) && mediaPlayer != null) {
             stills.cancel();
             if (active && !covered) { mediaPlayer.play(); revealVideo(); }
             if (videoPrepared) requestAudioFocus();
             updateVideoVolume();
             if (showingVideo()) {
+                scheduleEnhancement();
                 finishTransition(false);
                 planNext();
             }
@@ -1149,6 +1175,7 @@ final class WallpaperPlayer {
         if (entry.video) {
             stills.cancel();
             if (cover != null) cover(file,cover);
+            else if (uhd.snapshot()!=null) overlay(uhd.snapshot(),false);
             else if (showingVideo() && video.isAvailable()) {
                 // No target cover. Keep a small private snapshot rather than read back a 4K texture.
                 try {
@@ -1237,17 +1264,39 @@ final class WallpaperPlayer {
         ExoPlayer player = mediaPlayer;
         mediaPlayer = null;
         if (player != null) {
+            uhd.forget(player);
             player.clearVideoTextureView(video);
             player.release();
         }
+    }
+
+    private void scheduleEnhancement() {
+        root.removeCallbacks(enhance);
+        if (fullscreen && active && !closed && !editing && showingVideo() && libraryPreferences.getBoolean(UhdMode.KEY,true))
+            root.postDelayed(enhance,UhdMode.SETTLE_MS);
+    }
+
+    private void enhanceIfSettled() {
+        if (!fullscreen || closed || !active || editing || loading || visibleFile==null
+                || !libraryPreferences.getBoolean(UhdMode.KEY,true) || !showingVideo()) return;
+        if (transition!=null) {
+            scheduleEnhancement();
+            return;
+        }
+        if (mediaPlayer!=null && videoPrepared && videoFirstFrame)
+            uhd.enter(visibleFile,mediaPlayer);
     }
 
     void setFullscreen(boolean fullscreen) {
         if (this.fullscreen != fullscreen) {
             this.fullscreen = fullscreen;
             if (poster != null) setPoster(poster);
-            if (fullscreen) planNext();
-            else {
+            if (fullscreen) {
+                planNext();
+                scheduleEnhancement();
+            } else {
+                root.removeCallbacks(enhance);
+                uhd.leave(true);
                 fixedGroup = null;
                 trimAhead();
             }

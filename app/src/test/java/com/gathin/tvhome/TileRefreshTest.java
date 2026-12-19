@@ -13,7 +13,7 @@ public class TileRefreshTest {
     public void firstResumeBuildsTheTiles() {
         TileRefresh r = new TileRefresh();
         r.onStart();
-        assertEquals(TileRefresh.Action.REBUILD, r.onResume(false));
+        assertTrue(r.onResume(false));
     }
 
     @Test
@@ -21,7 +21,7 @@ public class TileRefreshTest {
         TileRefresh r = shown();
         r.onStop();
         r.onStart();
-        assertEquals(TileRefresh.Action.REFOCUS, r.onResume(false));
+        assertFalse(r.onResume(false));
     }
 
     @Test
@@ -31,10 +31,10 @@ public class TileRefreshTest {
         assertFalse(r.onPackagesChanged());
         assertFalse(r.onPackagesChanged());
         r.onStart();
-        assertEquals(TileRefresh.Action.REBUILD, r.onResume(false));
+        assertTrue(r.onResume(false));
         r.onStop();
         r.onStart();
-        assertEquals(TileRefresh.Action.REFOCUS, r.onResume(false));
+        assertFalse(r.onResume(false));
     }
 
     @Test
@@ -42,31 +42,14 @@ public class TileRefreshTest {
         TileRefresh r = shown();
         r.onStop();
         r.onStart();
-        assertEquals(TileRefresh.Action.REBUILD, r.onResume(true));
+        assertTrue(r.onResume(true));
     }
 
     @Test
     public void anAppChangedWhileHomeIsShownRebuildsAtOnce() {
         TileRefresh r = shown();
         assertTrue(r.onPackagesChanged());
-        assertEquals(TileRefresh.Action.NOTHING, r.onResume(false));
-    }
-
-    @Test
-    public void homeOnHomeGoesBackToTheFirstTileWithoutRebuilding() {
-        TileRefresh r = shown();
-        r.onHomeAgain();
-        assertEquals(TileRefresh.Action.REFOCUS, r.onResume(false));
-    }
-
-    @Test
-    public void homePressedInAnAppRefocusesWithoutRebuilding() {
-        // onNewIntent calls onHomeAgain only while Home is stopped; on screen (#552) it just focuses the first tile.
-        TileRefresh r = shown();
-        r.onStop();
-        r.onHomeAgain();
-        r.onStart();
-        assertEquals(TileRefresh.Action.REFOCUS, r.onResume(false));
+        assertFalse(r.onResume(false));
     }
 
     @Test
@@ -75,13 +58,13 @@ public class TileRefreshTest {
         r.onStop();
         r.invalidate();
         r.onStart();
-        assertEquals(TileRefresh.Action.REBUILD, r.onResume(false));
+        assertTrue(r.onResume(false));
     }
 
     @Test
     public void pauseWithoutStopChangesNothing() {
         TileRefresh r = shown();
-        assertEquals(TileRefresh.Action.NOTHING, r.onResume(false));
+        assertFalse(r.onResume(false));
     }
 
     private static TileRefresh shown() {

@@ -87,7 +87,7 @@ final class HttpsSubscription {
             SharedPreferences.Editor edit=p.edit().putStringSet(URLS,next);
             if (f.url.equals(p.getString(LEGACY,""))) edit.remove(LEGACY).remove("https.auto");
             for (String name:new String[]{"auto","oss","failed","status","attempt","last"}) edit.remove(f.key(name));
-            boolean ok=edit.commit();
+            boolean ok=WallpaperStorage.disconnect(app,f.scope,edit);
             WallpaperSyncJob.reconcile(app);
             return ok;
         }
@@ -131,7 +131,7 @@ final class HttpsSubscription {
                                     .putString(feed.key("status"),"已更新");
                             if (fresh || feed.oss) edit.putBoolean(feed.key("oss"),feed.oss);
                             if (!edit.commit()) throw new WallpaperFeed.Failure("无法保存订阅");
-                            WallpaperSubscription.retire(app,folder,before,after);
+                            WallpaperSubscription.retire(app,before);
                         });
                         Log.i("CoolTV.HTTPS","updated="+result.added+" reused="+result.kept+" bytes="+result.downloaded);
                     } catch (Exception | OutOfMemoryError problem) {

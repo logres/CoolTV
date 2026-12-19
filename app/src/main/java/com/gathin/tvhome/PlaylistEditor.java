@@ -32,7 +32,7 @@ final class PlaylistEditor {
         int selected=index(seconds);
         for(int i=0;i<LABELS.length;i++)
             rows.add(WallpaperMenu.choice(i==0?"hand":"clock",LABELS[i],i==selected));
-        return new WallpaperMenu("切换方式",selected,-1,rows);
+        return new WallpaperMenu("切换间隔",selected,-1,rows);
     }
 
     static void page(WallpaperSheet sheet, int number, int seconds, boolean shuffle, Change change) {
@@ -43,7 +43,7 @@ final class PlaylistEditor {
                                Change change,int focus) {
         WallpaperMenu menu=new WallpaperMenu("轮换设置  "+PosterSlots.number(number),focus,-1,Arrays.asList(
                 new WallpaperMenu.Row(shuffle?"shuffle":"forward","播放顺序",shuffle?"随机":"顺序"),
-                WallpaperMenu.link(seconds==0?"hand":"clock","切换方式",interval(seconds))));
+                WallpaperMenu.link(seconds==0?"hand":"clock","切换间隔",interval(seconds))));
         sheet.page(menu,null,which->{
             if(which==0) {
                 if(change.apply(seconds,!shuffle)) render(sheet,number,seconds,!shuffle,change,0);

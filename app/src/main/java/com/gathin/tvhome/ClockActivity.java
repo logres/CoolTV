@@ -53,6 +53,7 @@ public class ClockActivity extends Activity {
     @Override
     public void finish() {
         super.finish();
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        if(EdgeMotion.allowed(getWindow().getDecorView())) overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        else overridePendingTransition(0,0);
     }
 }

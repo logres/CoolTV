@@ -90,8 +90,7 @@ final class TvStyle {
 
     static void styleFocusable(View view) {
         view.setOnFocusChangeListener((v, focused) -> {
-            v.animate().scaleX(focused ? 1.045f : 1f).scaleY(focused ? 1.045f : 1f)
-                    .setDuration(focused ? 140 : 100).start();
+            EdgeMotion.focus(v,focused ? 1.045f : 1f,focused ? 140 : 100);
             if (v instanceof TextView) ((TextView) v).setTextColor(focused ? 0xff171719 : TEXT);
             v.setElevation(focused ? dp(v.getContext(), 12) : 0);
         });

@@ -32,7 +32,10 @@ final class LibraryBrowser extends Dialog {
         Action(String label,String glyph,Boolean toggle,Runnable click) {
             this.label=label; this.glyph=glyph; this.toggle=toggle; this.click=click;
         }
-        int width() { return toggle!=null?304:label.length()>4?316:label.length()>2?254:176; }
+        int width() {
+            if (toggle!=null) return Math.max(304,148+label.length()*37);
+            return Math.max(176,96+label.length()*39);
+        }
     }
 
     static final class Item {

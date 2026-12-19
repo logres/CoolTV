@@ -36,7 +36,7 @@ node tools/cooltv.mjs tv push ./Pixel.coolicons --name 像素 --serial TV_SERIAL
 
 ## 导入壁纸包
 
-下载 [CoolTV-Samples.cooltv](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Samples.cooltv)。在「本地图集 → 文件导入 → 壁纸包」直接选该文件。包里有四幅 4K 插画，《星环天文台》另有一版带音轨的 1080p 循环视频。媒体独立于安装包。图标包单独用 [CoolTV CLI、HTTPS 或 OSS](sharing.md) 发送和更新。
+下载 [CoolTV-Samples.cooltv](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-Samples.cooltv)。在「本地图集 → 文件导入 → 壁纸包」直接选该文件。包里有四幅 4K 插画，《星环天文台》另有一版带音轨的 1080p 循环视频。媒体独立于安装包。图标包单独用 [CoolTV CLI、HTTPS 或 OSS](sharing.md) 发送和更新。
 
 ## 导入一个文件夹
 
@@ -63,7 +63,7 @@ node tools/cooltv.mjs tv push ./Pixel.coolicons --name 像素 --serial TV_SERIAL
 
 ## 在电视上编辑预设
 
-桌面默认单按菜单键打开「壁纸」，双击打开快捷侧栏。在「轮换」页上下切预设，左右试看，按确定应用，按返回放弃试选。选「调节」可以改播放顺序、切换间隔、声音和明暗。「固定」页只保留声音和明暗。
+桌面单按菜单键打开「壁纸」，双击打开快捷侧栏。在「轮换」页上下切预设，左右试看，按确定应用，按返回放弃试选。选「调节」可以改播放顺序、切换间隔、声音和明暗。「固定」页只保留声音和明暗。
 
 ![壁纸栏中的轮换列表和编辑预设入口](media/wallpaper-bar.jpg)
 
@@ -99,3 +99,7 @@ node tools/cooltv.mjs check ./library
 - 检查电视剩余空间。导入会暂存当前文件并留出 256 MiB 余量。管理目录中另放一份导入包时也要为它留空间。
 - 确认选对目录、版本已订阅，并检查「筛选 → 来源」与「已移除」。
 - 清除应用数据或卸载应用可能同时移除媒体副本、预设和手动调整。自行保留需要长期保存的原件。
+
+## 全屏视频
+
+在「壁纸 → 调节 → 视频」里可以切换「全屏 4K」。播放符合条件的 4K 视频时，CoolTV 会尝试使用独立视频层。实际显示取决于电视的解码和显示能力。若出现色差或兼容问题，可以关闭这个开关。静图始终沿用桌面的图像显示方式。

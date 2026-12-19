@@ -12,8 +12,12 @@ import static org.junit.Assert.*;
 public class SideToolsTest {
     @Test public void genericDeviceShowsOnlyItsResolvedSettingsInRemoteOrder() {
         EnumSet<SideTools> available = EnumSet.of(DISPLAY, NETWORK, DEVICES, SETTINGS);
-        assertArrayEquals(new SideTools[]{DISPLAY, DEVICES, NETWORK, SETTINGS}, SideTools.main(available::contains));
+        assertArrayEquals(new SideTools[]{DISPLAY, DEVICES, SETTINGS}, SideTools.main(available::contains));
         assertEquals(0, DEVICES.children(available::contains).length);
+    }
+
+    @Test public void networkOnlyWhenSystemMenuUnavailable() {
+        assertArrayEquals(new SideTools[]{NETWORK},SideTools.main(item -> item==NETWORK));
     }
 
     @Test public void unavailableSpecializedSettingsLeaveOnlyGeneralSettings() {
@@ -31,10 +35,10 @@ public class SideToolsTest {
 
     @Test public void vendorControlsAreIndependentOfEachOtherAndOfGeneralSettings() {
         EnumSet<SideTools> available = EnumSet.of(SOURCE, DISPLAY, NETWORK, LAMP, SETTINGS);
-        assertArrayEquals(new SideTools[]{SOURCE, DISPLAY, NETWORK, LAMP, SETTINGS}, SideTools.main(available::contains));
+        assertArrayEquals(new SideTools[]{SOURCE, DISPLAY, LAMP, SETTINGS}, SideTools.main(available::contains));
         available.remove(LAMP);
         available.add(BRIGHTNESS);
-        assertArrayEquals(new SideTools[]{SOURCE, DISPLAY, NETWORK, BRIGHTNESS, SETTINGS},
+        assertArrayEquals(new SideTools[]{SOURCE, DISPLAY, BRIGHTNESS, SETTINGS},
                 SideTools.main(available::contains));
     }
 

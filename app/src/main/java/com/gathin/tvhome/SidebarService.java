@@ -25,57 +25,28 @@ public final class SidebarService extends AccessibilityService {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final int timeout = ViewConfiguration.getLongPressTimeout();
     private final SideKeys keys = new SideKeys(timeout);
-    private Runnable homeTap;
-    private final Runnable deliverTap = () -> {
-        Runnable action = homeTap;
-        homeTap = null;
-        if (action != null && !openForMenu() && !keys.takingSecond()) action.run();
-    };
     private final EdgeMotion motion = new EdgeMotion();
     private final Runnable retreat = () -> hide(true);
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { hide(); }
     };
-    private boolean registered, atHome;
+    private boolean registered;
     private QuickSidebar panel;
     private FrameLayout window;
 
     static boolean running() { return current.get() != null; }
-    static boolean openForMenu() {
-        SidebarService active = current.get();
-        return active != null && active.panel != null;
-    }
     private static WeakReference<MainActivity> resumedHome=new WeakReference<>(null);
+
     static void homeResumed(MainActivity home) {
         resumedHome=new WeakReference<>(home);
+        SidebarService active=current.get();
+        if(active!=null) active.hide();
     }
+
     static void homeLeaving(MainActivity home) {
-        if(resumedHome.get()!=home) return;
-        resumedHome.clear();
-        SidebarService active = current.get();
-        if (active == null) return;
-        active.cancelTap();
-        if (active.atHome || active.panel == null) active.hide();
+        if(resumedHome.get()==home) resumedHome.clear();
     }
 
-    static void onHomeTap(Runnable action) {
-        SidebarService active = current.get();
-        if (active == null) { action.run(); return; }
-        active.cancelTap();
-        if (active.panel != null || active.keys.takingSecond()) return;
-        active.homeTap = action;
-        active.main.postDelayed(active.deliverTap, SideKeys.DOUBLE_TAP_MS + 25);
-    }
-
-    static void cancelHomeMenuTap() {
-        SidebarService active = current.get();
-        if (active != null) active.cancelTap();
-    }
-
-    private void cancelTap() {
-        main.removeCallbacks(deliverTap);
-        homeTap = null;
-    }
     static void turnOff() {
         SidebarService active = current.get();
         if (active == null) return;
@@ -86,6 +57,8 @@ public final class SidebarService extends AccessibilityService {
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
         current = new WeakReference<>(this);
+        MainActivity home=resumedHome.get();
+        if(home!=null) home.refreshDesktopSettings();
         if (!registered) {
             registerReceiver(screen, new IntentFilter(Intent.ACTION_SCREEN_OFF));
             registered = true;
@@ -96,6 +69,8 @@ public final class SidebarService extends AccessibilityService {
         if (event.getAction() == KeyEvent.ACTION_MULTIPLE || current.get() != this) return false;
         int code = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (resumedHome.get() != null)
+            return keys.finishOwnedPress(code, down, event.getRepeatCount());
         if (down && (code == KeyEvent.KEYCODE_HOME || code == KeyEvent.KEYCODE_POWER
                 || code == KeyEvent.KEYCODE_TV_POWER || code == KeyEvent.KEYCODE_APP_SWITCH
                 || code == KeyEvent.KEYCODE_VOICE_ASSIST || code == KeyEvent.KEYCODE_ASSIST)) {
@@ -104,7 +79,6 @@ public final class SidebarService extends AccessibilityService {
         }
         SideKeys.Reply r = keys.event(code, down, event.getEventTime(), event.getRepeatCount(),
                 event.isCanceled(), panel != null);
-        if (code == SideKeys.MENU && down && r.consume) cancelTap();
         if(r.op==SideKeys.Op.OPEN) show();
         else if(panel!=null && r.consume) {
             watchIdle();
@@ -132,9 +106,7 @@ public final class SidebarService extends AccessibilityService {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.setTitle("HomeQuickSidebar");
-        MainActivity home=resumedHome.get();
-        if(home!=null && (!home.hasWindowFocus() || !home.allowsQuickPanel() || home.isFinishing())) home=null;
-        QuickSidebar view=new QuickSidebar(this,home,this::hide);
+        QuickSidebar view=new QuickSidebar(this,null,this::hide);
         if (view.isEmpty()) {
             QuickSidebar.unavailable(this);
             return;
@@ -150,7 +122,6 @@ public final class SidebarService extends AccessibilityService {
         window = surface;
         panel = view;
         motion.enter(view, EdgeMotion.QUICK);
-        atHome = home != null;
         watchIdle();
     }
 
@@ -158,12 +129,10 @@ public final class SidebarService extends AccessibilityService {
 
     private void hide(boolean animate) {
         if (!animate) motion.clear();
-        cancelTap();
         main.removeCallbacks(retreat);
         keys.cancel();
         QuickSidebar view = panel;
         panel = null;
-        atHome = false;
         if (view == null) return;
         // Release remote ownership now. Home restores its highlight when the surface detaches.
         view.release();
@@ -180,7 +149,11 @@ public final class SidebarService extends AccessibilityService {
     }
 
     private void detach() {
-        if (current.get() == this) current.clear();
+        if (current.get() == this) {
+            current.clear();
+            MainActivity home=resumedHome.get();
+            if(home!=null) home.refreshDesktopSettings();
+        }
         hide();
         if (registered) { unregisterReceiver(screen); registered = false; }
     }

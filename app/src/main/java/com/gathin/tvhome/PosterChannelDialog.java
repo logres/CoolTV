@@ -40,10 +40,10 @@ final class PosterChannelDialog extends Dialog {
     private Channel heldRow;
     private final Runnable hold=this::openHeldPreset;
     private final FrameLayout content;
-    private int directSlot=-1;
-    private boolean returnHome,usingFixed,pagesForTab;
+    private boolean usingFixed,pagesForTab;
     private Entry fixedEntry;
     private WallpaperSound sound;
+    private boolean uhdEnabled;
     private final PresetPreview movie;
     private String appliedId = "", heroPath;
     private final PageMotion pages=new PageMotion();
@@ -60,6 +60,7 @@ final class PosterChannelDialog extends Dialog {
         this.host=host;
         selectedTone=host.currentTone();
         sound=WallpaperSound.read(PosterSlots.prefs(host));
+        uhdEnabled=PosterSlots.prefs(host).getBoolean(UhdMode.KEY,true);
         this.openingStyle=style;
         this.original=visible==null ? null : visible.getAbsolutePath();
         requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -110,14 +111,13 @@ final class PosterChannelDialog extends Dialog {
         super.show();
         getWindow().setLayout(-1,-1);
         panel.requestFocus();
-        if (directSlot < 0) host.panelMotion.enter(panel, EdgeMotion.menu(panel.right));
-        else host.panelMotion.clear();
+        host.panelMotion.enter(panel, EdgeMotion.menu(panel.right));
         reload(galleryNumber,galleryPath);
     }
 
     private void closePanel() {
         if (disposed) return;
-        if(manager==null && quickEditor==null && directSlot<0) {
+        if(manager==null && quickEditor==null) {
             // Preserve a visible frame until the strip leaves, even if its small cover was late.
             if(thumbs[1]==null && (bar.fixed?fixedEntry!=null && fixedEntry.path.equals(heroPath):current()!=null && !current().empty() && current().path().equals(heroPath)))
                 thumbs[1] = hero;
@@ -144,12 +144,6 @@ final class PosterChannelDialog extends Dialog {
     }
 
     private Channel current() { return channels.isEmpty()?null:channels.get(bar.group); }
-
-    void enterStudio(int initial,boolean direct) {
-        directSlot=initial;
-        returnHome=direct;
-        if (loaded) openManager();
-    }
 
     void reload() { reload(-1,null); }
 
@@ -192,10 +186,7 @@ final class PosterChannelDialog extends Dialog {
                 int selected=byNumber>=0?byNumber:preferred>=0?preferred:home>=0?home:match>=0?match:0;
                 bar.bind(result.size(),selected,fixedMode,fixed!=null);
                 loaded=true;
-                if(directSlot>=0) {
-                    if(returnHome && current()!=null) directSlot=Math.max(0,current().number-1);
-                    openManager();
-                } else preview();
+                preview();
             });
         });
     }
@@ -270,11 +261,12 @@ final class PosterChannelDialog extends Dialog {
     private String spoken() {
         Channel row=current();
         switch(bar.focus) {
-            case SOUND: return "壁纸声音，"+sound.label;
-            case TONE: return selectedTone==null ? "壁纸明暗" : "壁纸明暗，"
+            case SOUND: return "视频声音，"+sound.label;
+            case UHD: return "视频全屏 4K，"+(uhdEnabled?"开":"关");
+            case TONE: return selectedTone==null ? "本张明暗" : "本张明暗，"
                     +WallpaperTone.label(selectedTone.value())+(selectedTone.follows()?"，跟随推荐":"，确定恢复推荐");
             case GALLERY: return bar.fixed?"更换壁纸":"图库";
-            case MANAGE: return "编辑预设";
+            case MANAGE: return "管理预设";
             case TUNE: return "调节";
             case TAB: return (bar.fixed?"固定":"轮换")+(bar.fixed==usingFixed?"，使用中":"");
             case ORDER: return "播放顺序，"+(row!=null && row.random?"随机":"顺序");
@@ -339,23 +331,21 @@ final class PosterChannelDialog extends Dialog {
         ++picture;
         request.cancel();
         press.cancel();
-        int slot=directSlot>=0 ? directSlot : current()==null ? 0 : Math.max(0,current().number-1);
-        directSlot=-1;
+        int slot=current()==null ? 0 : Math.max(0,current().number-1);
         String path=current()==null || current().empty() ? original : current().path();
         movie.clear();
         manager=new WallpaperStudio(host,this,slot,path);
         content.addView(manager,new FrameLayout.LayoutParams(-1,-1));
         manager.requestFocus();
-        setTitle("壁纸预设");
+        setTitle("管理预设");
         panel.invalidate();
     }
 
     void leaveStudio(int slot,String path) {
         if(disposed || manager==null) return;
         manager.dispose();
-        PageMotion.returnFrom(returnHome?(android.view.ViewGroup)host.getWindow().getDecorView():content,manager);
+        PageMotion.returnFrom(content,manager);
         manager=null;
-        if(returnHome) { dismiss(); return; }
         press.cancel();
         setTitle("壁纸");
         panel.requestFocus();
@@ -379,7 +369,7 @@ final class PosterChannelDialog extends Dialog {
                 panel.roll(direction);
                 preview();
                 return;
-            case EDIT: editSelected(); return;
+            case MANAGE_PRESETS: openManager(); return;
             case GALLERY: gallery(); return;
             case APPLY: applySelection(); return;
             case ADJUST: case RETURN:
@@ -387,6 +377,7 @@ final class PosterChannelDialog extends Dialog {
                 pages.shift(panel,effect==WallpaperBar.Effect.ADJUST);
                 setTitle(bar.tuning()?"调节":"壁纸");
                 break;
+            case TOGGLE: setUhd(!uhdEnabled); break;
             case VALUE: adjust(direction); break;
             case RESET:
                 if(selectedTone!=null && !selectedTone.follows()) {
@@ -416,6 +407,12 @@ final class PosterChannelDialog extends Dialog {
         run(effect,dx);
     }
 
+    private void setUhd(boolean enabled) {
+        if(enabled==uhdEnabled) return;
+        uhdEnabled=enabled;
+        PosterSlots.prefs(host).edit().putBoolean(UhdMode.KEY,enabled).apply();
+    }
+
     private void adjust(int direction) {
         Channel row=current();
         switch(bar.focus) {
@@ -425,6 +422,7 @@ final class PosterChannelDialog extends Dialog {
             case TIMING:
                 if(row!=null) change(row,PlaylistEditor.step(row.intervalSeconds,direction),row.random);
                 break;
+            case UHD: setUhd(direction>0); break;
             case SOUND:
                 sound=sound.step(direction);
                 sound.save(PosterSlots.prefs(host));
@@ -458,7 +456,7 @@ final class PosterChannelDialog extends Dialog {
 
     boolean canDismissFromMenu() {
         return isShowing() && !disposed && manager==null && !openingEditor && quickEditor==null
-                && directSlot<0 && panel.hasWindowFocus() && !bar.tuning();
+                && panel.hasWindowFocus() && !bar.tuning();
     }
 
     void dismissFromMenu() {
@@ -641,7 +639,7 @@ final class PosterChannelDialog extends Dialog {
         private void footer(Canvas c) {
             pen.box(c,102,907,670,909,1,0x49cfe1ff);
             tool(c,Focus.GALLERY,102,bar.fixed?198:127,"gallery",bar.fixed?"更换壁纸":"图库");
-            if(!bar.fixed) tool(c,Focus.MANAGE,299,194,"rename","编辑预设");
+            if(!bar.fixed) tool(c,Focus.MANAGE,299,194,"rename","管理预设");
             tool(c,Focus.TUNE,551,126,"filters","调节");
         }
 
@@ -745,10 +743,11 @@ final class PosterChannelDialog extends Dialog {
 
         private float controlY(Focus target) {
             switch(target) {
-                case ORDER: return 293;
-                case TIMING: return 393;
-                case SOUND: return bar.rotation()?528:293;
-                default: return bar.rotation()?628:393;
+                case ORDER: return 290;
+                case TIMING: return 392;
+                case SOUND: return bar.rotation()?566:290;
+                case UHD: return bar.rotation()?668:392;
+                default: return bar.rotation()?842:566;
             }
         }
 
@@ -765,18 +764,38 @@ final class PosterChannelDialog extends Dialog {
             } else pen.textEnd(c,value,641,y,33,light,1,235);
         }
 
+        private void scope(Canvas c,Focus first,String label) {
+            float y=controlY(first)-88;
+            pen.text(c,label,114,y,31,SKY,2,223,false,false);
+            pen.box(c,346,y-1,665,y+1,1,0x45cfe1ff);
+        }
+
+        private void videoOutput(Canvas c) {
+            float y=controlY(Focus.UHD);
+            boolean hot=bar.focus==Focus.UHD;
+            if(hot) pen.mark(c,111,y-47,552,94,paper,SKY);
+            pen.icon(c,"screen",157,y,39,hot?ink:light);
+            pen.text(c,"全屏 4K",201,y,38,hot?ink:white,hot?2:1,331,false,false);
+            pen.box(c,550,y-23,640,y+23,23,uhdEnabled?(hot?0xff2364ad:SKY):(hot?0xff8593a4:0x69798596));
+            pen.fill(uhdEnabled && !hot?ink:white);
+            c.drawCircle(uhdEnabled?617:573,y,17,pen.brush);
+        }
+
         private void adjustments(Canvas c) {
             pen.icon(c,"left",122,141,39,SKY);
             pen.text(c,"调节",168,139,53,white,2,479,false,false);
-            pen.box(c,102,211,670,213,1,0x45cfe1ff);
             if(bar.rotation()) {
                 Channel row=current();
+                scope(c,Focus.ORDER,row.number==0?"全部壁纸":"预设 "+PosterSlots.number(row.number));
                 control(c,Focus.ORDER,row.random?"shuffle":"cycle","播放顺序",row.random?"随机":"顺序");
                 control(c,Focus.TIMING,row.intervalSeconds==0?"hand":"clock","切换间隔",PlaylistEditor.interval(row.intervalSeconds));
             }
-            control(c,Focus.SOUND,sound.icon,"壁纸声音",sound.label);
+            scope(c,Focus.SOUND,"视频");
+            control(c,Focus.SOUND,sound.icon,"声音",sound.label);
+            videoOutput(c);
             if(!bar.available() || selectedTone==null) return;
-            control(c,Focus.TONE,"sun","壁纸明暗",WallpaperTone.label(selectedTone.value()));
+            scope(c,Focus.TONE,"当前版本");
+            control(c,Focus.TONE,"sun","本张明暗",WallpaperTone.label(selectedTone.value()));
             if(bar.focus!=Focus.TONE) return;
             float y=controlY(Focus.TONE)+94;
             float step=548f/(WallpaperTone.ORIGINAL-WallpaperTone.MIN);
@@ -831,7 +850,7 @@ final class PosterChannelDialog extends Dialog {
         }
 
         private void tapAdjustment(float x,float y) {
-            if(y<216) { onBackPressed(); return; }
+            if(y<188) { onBackPressed(); return; }
             if(bar.focus==Focus.TONE && selectedTone!=null) {
                 float sliderY=controlY(Focus.TONE)+94;
                 if(Math.abs(y-sliderY)<35) {
@@ -845,6 +864,7 @@ final class PosterChannelDialog extends Dialog {
             if(bar.rotation() && Math.abs(y-controlY(Focus.ORDER))<=50) target=Focus.ORDER;
             else if(bar.rotation() && Math.abs(y-controlY(Focus.TIMING))<=50) target=Focus.TIMING;
             else if(Math.abs(y-controlY(Focus.SOUND))<=50) target=Focus.SOUND;
+            else if(Math.abs(y-controlY(Focus.UHD))<=50) { bar.focus=Focus.UHD; confirm(); return; }
             else if(bar.available() && Math.abs(y-controlY(Focus.TONE))<=50) target=Focus.TONE;
             if(target==null) return;
             boolean hot=bar.focus==target;

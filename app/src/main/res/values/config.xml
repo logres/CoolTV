@@ -23,10 +23,6 @@
     <!-- A tile's name instead of the app's own: "package=Name". It also shows above the dock. -->
     <string-array name="app_labels">
     </string-array>
-    <!-- A tile's artwork instead of the app's banner: "package=drawable", a banner_* drawable bundled with the
-         launcher (res/drawable). banner_tv is a magenta field with the Live TV glyph. -->
-    <string-array name="app_banners">
-    </string-array>
 
     <!-- Additional Android key codes delivered to Home for the settings shortcut. -->
     <integer-array name="settings_key_keycodes">
@@ -39,17 +35,6 @@
     <!-- Additional Android key codes delivered to Home for the input picker. -->
     <integer-array name="input_key_keycodes">
     </integer-array>
-    <!-- In the application order editor, draw the dock as its own row. a lighter band, no names under the tiles, parked low on the screen with the top
-         shelf above it. false makes the dock apps simply the first tiles of one plain grid (still in dock_apps
-         order, no empty slots), with names under every tile and the glow behind every focused tile. -->
-    <bool name="dock_row">true</bool>
-    <!-- The dock band as light frosted glass, like the Inputs, Wi-Fi and Settings pills, so a sky or wallpaper shows
-         through it. false (the default) keeps the solid near-black band, or the cinematic shelf's dark glass. Can
-         also be set with "dock_glass": true in a theme's config.json. -->
-    <bool name="dock_glass">false</bool>
-    <!-- Names under every tile, not only the focused one: unfocused names stay dimmed, the focused one is full white.
-         With dock_row the band grows down to hold the dock's names too. -->
-    <bool name="always_show_names">false</bool>
     <!-- Wallpapers decode as RGB_565 (2 bytes a pixel, 4 MB at 1080p), which bands dark gradients such as a night
          sky, most of all under wallpaper_dim. true decodes them in 32-bit colour: 8 MB, for TVs with 2 GB or more. -->
     <bool name="wallpaper_true_color">false</bool>
@@ -57,49 +42,13 @@
          pictures in wallpapers/ ("01-dusk.jpg<TAB>Dusk over the peaks", one per line). A picture without a line
          shows no name. Can also be set with "wallpaper_captions": true in a theme's config.json. -->
     <bool name="wallpaper_captions">false</bool>
-    <!-- Hold OK on a tile opens a small menu: Move (picks the tile up for reordering), Remove from Home (only with
-         app_library) and App info. false keeps the old behaviour: holding OK opens the app's App info page.
-         Can also be set with "tile_menu": true in a theme's config.json. -->
-    <bool name="tile_menu">false</bool>
 
-    <!-- Basic motion is on; advanced effects are opt-in in the launcher's own Settings screen. -->
+    <!-- One preference covers every CoolTV interface transition. -->
     <bool name="animations">true</bool>
-    <bool name="advanced_effects">false</bool>
 
-    <!-- Optional Default-home tile; keep this key for existing themes and tile-ordering work.
-         Off by default because the chooser is also available from launcher settings. -->
-    <bool name="show_home_settings_shortcut">false</bool>
-
-    <!-- Installed launchable apps, including ordinary Android apps. Also settable in config.json. -->
-    <bool name="app_library">true</bool>
-
-    <!-- Reduced motion: for TVs whose GPU cannot keep up (MediaTek MT5895 on Android 10 is the known case).
-         true keeps the GPU drawing path but calms the movement and draws far fewer frames: the highlight
-         slides with no bounce and settles within 5 frames, every animation lasts 90 ms or less, names, top
-         shelf, glow and highlight appear instead of fading, and there is no tile entrance. Set it
-         here or with "reduced_motion": true in a theme's config.json; false keeps the normal motion. -->
-    <bool name="reduced_motion">false</bool>
-
-    <!-- The glass highlight springs past the tile it moves to and the focused tile zooms past its size
-         before settling. false: both go straight there, with no bounce, while scrolling stays smooth
-         (reduced_motion also removes the overshoot, but scrolls in one jump). Can also be set with
-         "focus_overshoot" in a theme's config.json. -->
-    <bool name="focus_overshoot">true</bool>
-
-    <!-- The glow behind the dock in the focused app's colour (red for YouTube, blue for Prime Video). false keeps
-         only background_color or the wallpaper behind everything. Can also be set with "ambient_glow": false in a
-         theme's config.json. -->
-    <bool name="ambient_glow">false</bool>
-    <!-- The focus highlight glows in the focused app's colour on every tile, as the cinematic shelf does for the
-         dock, without cinematic_home. Can also be set with "app_glow": true in a theme's config.json. -->
-    <bool name="app_glow">false</bool>
     <!-- Minutes Home may sit untouched before it shows the clock screensaver (ClockActivity); 0 turns it off.
          Unlike the system screensaver this never starts over live TV or an app, which matters on TVs whose
          Live TV window does not keep the screen on (CVTE): there the system screensaver would start in the
          middle of a programme. Can also be set with "home_idle_clock_minutes": 10 in a theme's config.json. -->
     <integer name="home_idle_clock_minutes">0</integer>
-    <!-- Shape of the glow behind the focused app, in its colour: radial (a soft glow, the default) or horizon (the
-         colour washes down from the top edge and fades to black, brightest along the top). The cinematic shelf
-         keeps its own glow. Can also be set with "glow_style": "horizon" in a theme's config.json. -->
-    <string name="glow_style" translatable="false">radial</string>
 </resources>

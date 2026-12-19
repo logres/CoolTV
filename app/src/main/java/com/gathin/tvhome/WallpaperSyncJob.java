@@ -14,6 +14,7 @@ public final class WallpaperSyncJob extends JobService {
     private static final int CHECK = 31927;
     private static final int AGENT = 31928;
     private static final int PERIODIC = 31929;
+    private static final int CLEANUP = 31930;
     private static final String TOKEN="token";
     private JobParameters current;
     private JobParameters agent,periodic;
@@ -81,7 +82,37 @@ public final class WallpaperSyncJob extends JobService {
         return pending!=null && token.equals(pending.getExtras().getString(TOKEN));
     }
 
+    // This job is independent of network sync, including after the last feed is removed.
+    static void scheduleCleanup(Context app,boolean pending,long next,long now) {
+        try {
+            JobScheduler jobs=app.getSystemService(JobScheduler.class);
+            if(jobs==null) return;
+            JobInfo existing=jobs.getPendingJob(CLEANUP);
+            if(!pending) {
+                if(existing!=null) jobs.cancel(CLEANUP);
+                return;
+            }
+            long due=next<=now || next==Long.MAX_VALUE ? now+86400000L : next;
+            if(existing!=null) {
+                long old=existing.getExtras().getLong("due",0);
+                if(old>now && old<=due) return;
+            }
+            PersistableBundle data=new PersistableBundle();
+            data.putLong("due",due);
+            jobs.schedule(new JobInfo.Builder(CLEANUP,new ComponentName(app,WallpaperSyncJob.class))
+                    .setPersisted(true).setExtras(data).setMinimumLatency(due-now)
+                    .setOverrideDeadline(due-now+3600000L).build());
+        } catch(RuntimeException unavailable) { android.util.Log.w("CoolTV.Storage","Deferred until next sync"); }
+    }
+
     @Override public boolean onStartJob(JobParameters params) {
+        if(params.getJobId()==CLEANUP) {
+            WallpaperSubscription.runOnWorker(()->{
+                WallpaperStorage.sweep(getApplicationContext(),null);
+                new Handler(getMainLooper()).post(()->jobFinished(params,false));
+            });
+            return true;
+        }
         if (params.getJobId()==AGENT) {
             agent=params;
             if (WallpaperAgentTasks.run(getApplicationContext(),params.getExtras().getString(TOKEN),params.getExtras().getString("source"),()->new Handler(getMainLooper()).post(()->{
@@ -117,6 +148,7 @@ public final class WallpaperSyncJob extends JobService {
     }
 
     @Override public boolean onStopJob(JobParameters params) {
+        if(params.getJobId()==CLEANUP) return true;
         if (params.getJobId()==AGENT) {
             if (agent==params) agent=null;
         } else if (periodic==params) periodic=null;

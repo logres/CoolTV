@@ -28,6 +28,8 @@ final class WallpaperAgent {
 
     private static JSONObject dispatch(Context app,WallpaperAgentProtocol.Request request) throws Exception {
         switch (request.op) {
+            case "storage": return WallpaperStorage.inspect(app).report();
+            case "cleanup": return object("ok",true,"freed",WallpaperStorage.clean(app,request.fingerprint));
             case "status": return status(app);
             case "dock": return dock(app);
             case "icons": case "setIcons": return icons(app,request);

@@ -261,14 +261,14 @@ final class UnifiedWallpaperLibrary {
 
     private void pickCollection(WallpaperSheet sheet) {
         List<String> options = new ArrayList<>();
-        options.add("全部作品集");
+        options.add("全部系列");
         for (WallpaperWorks.Work work : WallpaperSubscription.works(activity)) {
             if (sourceKey!=null && !sourceKey.equals(GallerySources.key(work.selected))) continue;
             String group = work.selected.collection;
             if (!group.isEmpty() && !options.contains(group)) options.add(group);
         }
         int active = Math.max(0,options.indexOf(collection));
-        sheet.push(WallpaperMenus.choose("作品集","folder",options.toArray(new String[0]),active),which -> {
+        sheet.push(WallpaperMenus.choose("系列","folder",options.toArray(new String[0]),active),which -> {
             sheet.leave();
             String next = which == 0 ? "" : options.get(which);
             if (!next.equals(collection)) {
@@ -320,8 +320,8 @@ final class UnifiedWallpaperLibrary {
         TextView brand=rail.findViewWithTag("rail-title");
         brand.setText(removedOnly?"已移除":scoped?"图库  ›  "+sourceName:"图库");
         Button source=rail.findViewWithTag("rail-sources");
-        source.setText(scoped?"全部壁纸":"来源");
-        source.getLayoutParams().width=dp(scoped?98:76);
+        source.setText(scoped?"全部壁纸":"管理来源");
+        source.getLayoutParams().width=dp(104);
         source.setOnClickListener(v->{
             if (!scoped) { activity.showSources(); return; }
             sourceCategory=-1;
@@ -387,7 +387,7 @@ final class UnifiedWallpaperLibrary {
 
     void importing(boolean running) {
         Button add=rail.findViewWithTag("rail-sources");
-        add.setText(running?"导入中":"来源");
+        add.setText(running?"导入中":"管理来源");
         if (running || !isShowing()) return;
         cloudFilter="all"; collection=""; removedOnly=false; anchor=null; sourceKey=null; sourceName="全部"; sourceCategory=-1;
         render();
@@ -410,11 +410,7 @@ final class UnifiedWallpaperLibrary {
             card.addView(image, new FrameLayout.LayoutParams(-1, -1));
             flags = WallpaperBadges.attach(card);
             card.setOnFocusChangeListener((v, focused) -> {
-                float scale=focused?1.014f:1f;
-                v.animate().cancel();
-                if(EdgeMotion.allowed(v))
-                    v.animate().scaleX(scale).scaleY(scale).setDuration(focused?104:82).start();
-                else { v.setScaleX(scale); v.setScaleY(scale); }
+                EdgeMotion.focus(v,focused ? 1.014f : 1f,focused ? 104 : 82);
                 updateLabel();
             });
             card.setOnClickListener(v -> {

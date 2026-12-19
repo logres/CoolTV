@@ -25,7 +25,21 @@ final class SideKeys {
     void cancel() { pressed = released = -1; }
 
     boolean pendingTap() { return released>=0; }
-    boolean takingSecond() { return second; }
+
+    // Home handles its own gestures. Only finish a key the overlay already swallowed.
+    boolean finishOwnedPress(int code, boolean down, int repeats) {
+        cancel();
+        if (down && repeats == 0) {
+            owned.remove(code);
+            if (code == MENU) second = false;
+            return false;
+        }
+        if (code == MENU && second) {
+            if (!down) second = false;
+            return true;
+        }
+        return down ? owned.contains(code) : owned.remove(code);
+    }
 
     Reply event(int code, boolean down, long when, int repeats, boolean canceled, boolean visible) {
         boolean first = down && repeats == 0;

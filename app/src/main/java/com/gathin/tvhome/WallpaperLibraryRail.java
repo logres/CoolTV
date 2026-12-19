@@ -36,7 +36,7 @@ final class WallpaperLibraryRail {
         position.setSingleLine(true);
         position.setPadding(dp(activity,8),0,dp(activity,18),0);
         bar.addView(position,new LinearLayout.LayoutParams(-2,-1));
-        add(activity,bar,"来源","sources",activity::showSources);
+        add(activity,bar,"管理来源","sources",activity::showSources);
         add(activity,bar,"已移除","removed",()->{});
         bar.findViewWithTag("rail-removed").setVisibility(View.GONE);
         add(activity,bar,"筛选","filter",filter);
@@ -52,7 +52,7 @@ final class WallpaperLibraryRail {
         b.setPadding(dp(a,4),0,0,0);
         TvStyle.styleFocusable(b);
         b.setOnClickListener(v->action.run());
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(a,76),dp(a,42)); lp.rightMargin=dp(a,6); bar.addView(b,lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(a,label.length()>=4?104:76),dp(a,42)); lp.rightMargin=dp(a,6); bar.addView(b,lp);
     }
     static StateListDrawable states(boolean tool) {
         StateListDrawable states = new StateListDrawable();

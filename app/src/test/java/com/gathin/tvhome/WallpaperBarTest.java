@@ -22,7 +22,7 @@ public class WallpaperBarTest {
         b.move(0,1);
         assertEquals(GALLERY,b.activate());
         b.move(1,0);
-        assertEquals(EDIT,b.activate());
+        assertEquals(MANAGE_PRESETS,b.activate());
         b.move(1,0);
         assertEquals(ADJUST,b.activate());
         assertEquals(Focus.ORDER,b.focus);
@@ -49,6 +49,12 @@ public class WallpaperBarTest {
         assertEquals(ADJUST,b.activate());
         b.move(0,-1);
         assertEquals(Focus.SOUND,b.focus);
+        b.move(0,1);
+        assertEquals(Focus.UHD,b.focus);
+        assertEquals(TOGGLE,b.activate());
+        assertEquals(VALUE,b.move(-1,0));
+        assertEquals(VALUE,b.move(1,0));
+        assertTrue(b.tuning());
         b.move(0,1);
         assertEquals(Focus.TONE,b.focus);
         assertEquals(VALUE,b.move(-1,0));

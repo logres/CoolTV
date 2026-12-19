@@ -12,7 +12,6 @@ import android.view.View;
 import android.widget.Toast;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import static com.gathin.tvhome.WallpaperMenu.*;
@@ -63,16 +62,22 @@ final class AppActionMenu {
         boolean full=pins.size()>=DockHistory.SLOTS;
         List<Row> rows=new ArrayList<>();
         rows.add(from>=0 ? new Row("unpin","取消固定") :
-                full ? link("pin","固定到桌面") : new Row("pin","固定到桌面"));
+                full ? link("pin","替换桌面应用") : new Row("pin","固定到桌面"));
         if (from>=0 && pins.size()>1) rows.add(link("order","调整位置"));
-        rows.add(link("info","应用信息"));
-        sheet.page(new WallpaperMenu(label,0,rows.size()-1,rows),null,which -> {
-            if (which==rows.size()-1) { info(true); return; }
+        int category=rows.size();
+        rows.add(link("folder","分类",AppCategory.current(host,pkg,label)));
+        rows.add(new Row("info","系统应用详情"));
+        WallpaperMenu page=new WallpaperMenu(label,0,category,rows);
+        java.util.function.IntConsumer action=which -> {
+            if (which==category) { categories(); return; }
+            if (which==category+1) { details(); return; }
             if (which==1 || from<0 && full) { positions(from); return; }
             if (from>=0) pins.remove(from);
             else pins.add(pkg);
             save();
-        });
+        };
+        if (sheet.isShowing()) sheet.replacePage(page,action);
+        else sheet.page(page,null,action);
     }
 
     private void positions(int from) {
@@ -94,48 +99,31 @@ final class AppActionMenu {
         sheet.leave();
     }
 
-    private void info(boolean enter) {
-        String category=AppCategory.current(host,pkg,label);
-        WallpaperMenu page=new WallpaperMenu("应用信息",0,-1,Arrays.asList(
-                link("folder","分类",category),link("gear","系统设置"))).caption(label+"\n"+wrapPackage(pkg));
-        if (enter) sheet.push(page,this::detail);
-        else sheet.replacePage(page,this::detail);
+    private void categories() {
+        SharedPreferences p=host.getSharedPreferences(DockHistory.PREFS,Activity.MODE_PRIVATE);
+        String key=AppCategory.key(pkg);
+        String current=AppCategory.manual(p.getString(key,null));
+        List<Row> rows=new ArrayList<>();
+        rows.add(choice("","自动分类",current==null));
+        int selected=0;
+        for (String category:AppCategory.GROUPS) {
+            if (category.equals(current)) selected=rows.size();
+            rows.add(choice("",category,category.equals(current)));
+        }
+        sheet.push(new WallpaperMenu("分类",selected,1,rows),index -> {
+            if (index==0) p.edit().remove(key).apply();
+            else p.edit().putString(key,AppCategory.GROUPS[index-1]).apply();
+            changed=true;
+            sheet.onBackPressed();
+            actions();
+        });
     }
 
-    private void detail(int which) {
-        if (which==0) {
-            SharedPreferences p=host.getSharedPreferences(DockHistory.PREFS,Activity.MODE_PRIVATE);
-            String key=AppCategory.key(pkg);
-            String current=AppCategory.manual(p.getString(key,null));
-            List<Row> rows=new ArrayList<>();
-            rows.add(choice("","自动分类",current==null));
-            int selected=0;
-            for (String category:AppCategory.GROUPS) {
-                if (category.equals(current)) selected=rows.size();
-                rows.add(choice("",category,category.equals(current)));
-            }
-            sheet.push(new WallpaperMenu("分类",selected,1,rows),index -> {
-                if (index==0) p.edit().remove(key).apply();
-                else p.edit().putString(key,AppCategory.GROUPS[index-1]).apply();
-                changed=true;
-                sheet.onBackPressed();
-                info(false);
-            });
-        } else {
-            try {
-                host.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",pkg,null)));
-            } catch (ActivityNotFoundException | SecurityException unavailable) {
-                Toast.makeText(host,R.string.not_available,Toast.LENGTH_SHORT).show();
-            }
+    private void details() {
+        try {
+            host.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",pkg,null)));
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            Toast.makeText(host,R.string.not_available,Toast.LENGTH_SHORT).show();
         }
-    }
-
-    private static String wrapPackage(String name) {
-        StringBuilder out=new StringBuilder();
-        for (int i=0;i<name.length();i+=24) {
-            if (i>0) out.append('\n');
-            out.append(name,i,Math.min(i+24,name.length()));
-        }
-        return out.toString();
     }
 }

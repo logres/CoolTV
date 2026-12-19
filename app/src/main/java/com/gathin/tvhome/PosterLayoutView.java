@@ -38,8 +38,8 @@ final class PosterLayoutView extends View {
             int x = 1342 + (i % 2)*250, y = 324 + (i / 2)*222;
             tiles[i] = new RectF(x, y, x+225, y+190);
         }
-        tiles[4] = new RectF(1342, 778, 1618, 851);
-        tiles[5] = new RectF(1637, 778, 1817, 851);
+        tiles[4] = new RectF(1342, 778, 1574, 851);
+        tiles[5] = new RectF(1583, 778, 1817, 851);
         preview();
     }
 
@@ -59,10 +59,10 @@ final class PosterLayoutView extends View {
         String current;
         if (choice < 4) current=PosterStyle.TITLES[choice];
         else if (choice == PosterLayoutEditor.FOLLOW) current=stage.followLabel();
-        else if (choice == PosterLayoutEditor.ADVANCED) current="高级";
+        else if (choice == PosterLayoutEditor.ADVANCED) current="填充与缩放";
         else if (choice == PosterLayoutEditor.FIT) current="填充，"+PosterLayoutEditor.LABELS[editor.fitIndex()];
         else if (choice == PosterLayoutEditor.SCALE) current="桌面缩放，"+editor.style().scale+"%";
-        else current=choice==PosterLayoutEditor.SAVE?"保存":"恢复推荐";
+        else current=choice==PosterLayoutEditor.SAVE?"保存":"重置填充与缩放";
         if (choice == suggested) current += "，" + stage.recommendationLabel();
         if (choice == savedPosition) current += "，本机已保存";
         setContentDescription(current);
@@ -178,14 +178,14 @@ final class PosterLayoutView extends View {
         RectF button = tiles[4];
         if(follow) pen.mark(c,button.left+8,button.top,button.width()-18,button.height(),PosterRibbon.PAPER,PosterRibbon.SKY);
         int color = follow ? INK : WHITE;
-        if (followed) pen.icon(c,"tick",1391,815,33,color);
-        pen.text(c,stage.followLabel(),followed ? 1501 : 1480,815,33,color,1,197,true,false);
+        if (followed) pen.icon(c,"tick",1387,815,30,color);
+        pen.text(c,stage.followLabel(),followed ? 1476 : 1458,815,31,color,1,153,true,false);
         boolean advanced = choice == PosterLayoutEditor.ADVANCED;
         RectF more = tiles[5];
         if(advanced) pen.mark(c,more.left+8,more.top,more.width()-18,more.height(),PosterRibbon.PAPER,PosterRibbon.SKY);
         color = advanced ? INK : WHITE;
-        pen.text(c,"高级",1712,815,33,color,1,96,true,false);
-        pen.icon(c,"right",1775,815,29,color);
+        pen.text(c,"填充与缩放",1683,815,30,color,1,164,true,false);
+        pen.icon(c,"right",1779,815,25,color);
     }
 
     private void touchAdvanced(float x, float y) {
@@ -198,7 +198,7 @@ final class PosterLayoutView extends View {
             editor.select(PosterLayoutEditor.SCALE);
             editor.setScale(70+Math.round(30*(x-1382)/395f));
         } else if (y >= 752 && y <= 862) {
-            editor.select(x < 1575 ? PosterLayoutEditor.RESET : PosterLayoutEditor.SAVE);
+            editor.select(x < 1617 ? PosterLayoutEditor.RESET : PosterLayoutEditor.SAVE);
             performClick();
             return;
         }
@@ -210,7 +210,7 @@ final class PosterLayoutView extends View {
         PosterStyle style=editor.style();
         int mint=0xffa9f1d9, muted=0xffc9d8eb;
         pen.icon(c,"left",1354,262,39,WHITE);
-        pen.text(c,"高级布局",1394,262,45,WHITE,2,345,false,false);
+        pen.text(c,"填充与缩放",1394,262,43,WHITE,2,345,false,false);
         pen.text(c,"填充",1342,356,32,muted,1,180,false,false);
         int n=editor.fitCount();
         float step=490f/n;
@@ -246,10 +246,10 @@ final class PosterLayoutView extends View {
         pen.fill(slider ? WHITE : INK);
         c.drawCircle(thumb,659,5,pen.brush);
         boolean reset=focus==PosterLayoutEditor.RESET, save=focus==PosterLayoutEditor.SAVE;
-        if(reset) pen.mark(c,1342,765,208,85,PosterRibbon.PAPER,PosterRibbon.SKY);
-        pen.text(c,"恢复推荐",1446,807,32,reset?INK:WHITE,1,177,true,false);
-        if(save) pen.mark(c,1591,765,214,85,PosterRibbon.PAPER,PosterRibbon.SKY);
-        pen.icon(c,"tick",1650,807,37,save?INK:mint);
-        pen.text(c,"保存",1730,807,35,save?INK:WHITE,2,114,true,false);
+        if(reset) pen.mark(c,1342,765,265,85,PosterRibbon.PAPER,PosterRibbon.SKY);
+        pen.text(c,"重置填充与缩放",1474,807,30,reset?INK:WHITE,1,223,true,false);
+        if(save) pen.mark(c,1627,765,178,85,PosterRibbon.PAPER,PosterRibbon.SKY);
+        pen.icon(c,"tick",1670,807,34,save?INK:mint);
+        pen.text(c,"保存",1740,807,34,save?INK:WHITE,2,114,true,false);
     }
 }

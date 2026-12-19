@@ -27,12 +27,14 @@ public final class QuickSettingsActivity extends Activity {
         LinearLayout rows = findViewById(R.id.rows);
         addRow(rows, R.drawable.ic_picture, R.string.wallpaper_label, 0,
                 new Intent(this, MainActivity.class).setAction(MainActivity.ACTION_WALLPAPER_CONTROLS));
-        addRow(rows, R.drawable.ic_settings, R.string.tv_settings, 0, SystemSettings.intent(this, Settings.ACTION_SETTINGS));
-        addRow(rows, R.drawable.ic_picture, R.string.quick_picture, 0, SystemSettings.intent(this, Settings.ACTION_DISPLAY_SETTINGS));
-        addRow(rows, R.drawable.ic_wifi, R.string.quick_network, 0, SystemSettings.intent(this, Settings.ACTION_WIFI_SETTINGS));
-        addRow(rows, R.drawable.ic_apps, R.string.quick_apps, R.string.quick_apps_hint,
-                SystemSettings.intent(this, Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
-        // Through Home, so it rebuilds with the new choices when Launcher settings closes.
+        SystemSettings system=SystemSettings.main(this);
+        addSetting(rows, R.drawable.ic_settings, system);
+        addSetting(rows, R.drawable.ic_picture, SystemSettings.picture(this));
+        if (system==null) {
+            addSetting(rows, R.drawable.ic_wifi, SystemSettings.network(this));
+            addSetting(rows, R.drawable.ic_apps, SystemSettings.standard(this,
+                    Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, R.string.quick_apps));
+        }
         addRow(rows, R.drawable.ic_home_settings, R.string.launcher_settings, 0,
                 new Intent(this, MainActivity.class).setAction(MainActivity.ACTION_LAUNCHER_SETTINGS));
         rows.getChildAt(0).requestFocus();
@@ -51,6 +53,10 @@ public final class QuickSettingsActivity extends Activity {
         super.onPause();
         finish();
         overridePendingTransition(0, 0);
+    }
+
+    private void addSetting(LinearLayout rows, int icon, SystemSettings destination) {
+        if (destination != null) addRow(rows, icon, destination.title, 0, destination.intent);
     }
 
     private void addRow(LinearLayout rows, int icon, int title, int status, Intent target) {

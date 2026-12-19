@@ -35,11 +35,21 @@ final class WallpaperMenu {
     final String title;
     final List<Row> rows;
     final int separator;
+    final boolean grouped;
+    final String upper, lower;
     int focus, first;
     String caption="";
+    WallpaperStorage storage;
     WallpaperMenu caption(String value) { caption=value; return this; }
 
     WallpaperMenu(String title, int focus, int separator, List<Row> rows) {
+        this(title,focus,separator,rows,"","");
+    }
+
+    WallpaperMenu(String title,int focus,int separator,List<Row> rows,String upper,String lower) {
+        this.upper=upper;
+        this.lower=lower;
+        this.grouped=!upper.isEmpty();
         if (rows.isEmpty()) throw new IllegalArgumentException("Missing menu actions");
         this.title = title;
         this.rows = rows;
@@ -49,14 +59,17 @@ final class WallpaperMenu {
 
     Row current() { return rows.get(focus); }
 
-    int end() { return Math.min(rows.size(),first+6); }
+    int capacity() { return 6; }
+    int end() { return Math.min(rows.size(),first+capacity()); }
 
     int center(int index) {
+        if(storage!=null) return 772;
+        if (grouped) return 306+(index-first)*110+(separator>first && index>=separator ? 88 : 0);
         return 294+(index-first)*114+(separator>first && index>=separator ? 48 : 0);
     }
 
     void move(int delta) {
         focus = Math.max(0,Math.min(rows.size()-1,focus+delta));
-        first = Math.max(focus-5,Math.min(first,focus));
+        first = Math.max(focus-capacity()+1,Math.min(first,focus));
     }
 }

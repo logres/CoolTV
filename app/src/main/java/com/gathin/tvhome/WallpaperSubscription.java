@@ -332,7 +332,7 @@ final class WallpaperSubscription {
                 + " excluded=" + result.excluded + " reused=" + result.kept + " linked=" + result.adopted + " removed=" + result.removed
                 + " failed=" + result.failed + " designs=" + designs + " tones=" + tones + " visible=" + visible
                 + " works=" + groups.size() + " " + summary);
-        if (!result.emptyGuard) retire(context, folder, previous, index);
+        if (!result.emptyGuard) retire(context,previous);
     }
 
     static boolean decodes(File file, WallpaperFeed.Item item) throws Exception {
@@ -394,18 +394,7 @@ final class WallpaperSubscription {
         }
     }
 
-    /** Start the grace period on removal, not on download. Pinned versions outlive the cloud key. */
-    static void retire(Context context, File folder, List<WallpaperFeed.Item> before,
-                       List<WallpaperFeed.Item> after) {
-        try {
-            SharedPreferences prefs = prefs(context);
-            SharedPreferences library = context.getSharedPreferences("wallpaper_library", Context.MODE_PRIVATE);
-            String pinned = library.getString("active_video", "") + library.getString("playlists_json", "")
-                    + java.util.Objects.toString(PosterSlots.imageChoice(context),"") + FixedWallpaper.path(context);
-            JSONObject history = new JSONObject(prefs.getString("retired", "{}"));
-            JSONObject keep = WallpaperRetirement.remove(folder, before, after, pinned, history,
-                    System.currentTimeMillis());
-            prefs.edit().putString("retired", keep.toString()).apply();
-        } catch (Exception ignored) { /* Retain on uncertainty. */ }
+    static void retire(Context context, List<WallpaperFeed.Item> before) {
+        WallpaperStorage.sweep(context,before);
     }
 }

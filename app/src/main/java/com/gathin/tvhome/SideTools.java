@@ -12,7 +12,7 @@ enum SideTools {
     BRIGHTNESS(R.string.sidebar_brightness, 4),
     DEVICES(R.string.sidebar_bluetooth, 5),
     GAMEPAD(R.string.sidebar_gamepad, 2),
-    BLUETOOTH(R.string.sidebar_bluetooth, 5),
+    BLUETOOTH(R.string.sidebar_combo, 5),
     SETTINGS(R.string.settings, 7);
 
     final int title;
@@ -26,6 +26,7 @@ enum SideTools {
     static SideTools[] main(Predicate<SideTools> available) {
         List<SideTools> rows = new ArrayList<>();
         for (SideTools item : new SideTools[]{SOURCE, DISPLAY, BLUETOOTH, NETWORK, LAMP, BRIGHTNESS, SETTINGS}) {
+            if (item == NETWORK && available.test(SETTINGS)) continue;
             if (item == BLUETOOTH) {
                 SideTools[] children = item.children(available);
                 if (children.length == 1) rows.add(children[0]);

@@ -4,10 +4,10 @@
 
 | 拿到什么 | 在电视上怎么用 |
 | --- | --- |
-| [远行壁纸包](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Samples.cooltv) | 用 `tv push CoolTV-Samples.cooltv --name 远行` 导入到本地图集 |
+| [远行壁纸包](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-Samples.cooltv) | 用 `tv push CoolTV-Samples.cooltv --name 远行` 导入到本地图集 |
 | HTTPS 目录地址 | 「壁纸 → 图库 → 来源 → HTTPS 订阅 → 添加链接」 |
-| [像素图标包](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Icons.coolicons) | 用 `tv push CoolTV-Icons.coolicons --name 像素` 导入十枚图标 |
-| [示例站点](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Website.zip) | 在电脑解压，部署到自己控制的 HTTPS 站点，把地址交给电视 |
+| [像素图标包](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-Icons.coolicons) | 用 `tv push CoolTV-Icons.coolicons --name 像素` 导入十枚图标 |
+| [示例站点](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-Website.zip) | 在电脑解压，部署到自己控制的 HTTPS 站点，把地址交给电视 |
 
 表中命令需补充 `--serial TV_SERIAL`，加上 `--apply` 后执行。空图库直接从「壁纸」进入来源。没有文件选择器的电视可以用 [ADB](adb.md) 发送资源包。壁纸和图标各自单独导入，换壁纸时沿用全局图标。
 
@@ -48,7 +48,7 @@ node tools/cooltv.mjs tv status --serial TV_SERIAL --json
 
 - 使用系统信任的 TLS 证书和最终地址。路径可用英文字母、数字、`/`、`-`、`_`、`.` 和 `~`。禁用重定向、登录信息、查询参数、锚点和相对跳转。目录自动补 `index.json`。站点须允许匿名读取，地址应按公开信息处理。
 - 图库和图标页各自管理订阅。公开 OSS 静态链接从「来源 → OSS → 添加 OSS」接入。私有桶在同一表单展开「添加访问凭证」，也可在电脑上用 [PairTv](oss.md)。
-- 对单条壁纸链接可手动更新或开关自动更新。「管理」里可查看地址、改名和退订。退订保留本地内容和预设。多条链接时从 `tv status --json` 的 `httpsFeeds` 复制目标 `scope`，执行 `node tools/cooltv.mjs tv unsubscribe https --scope SCOPE --serial TV_SERIAL --apply`。
+- 对单条壁纸链接可手动更新或开关自动更新。「管理」里可查看地址、改名和退订。退订后，未被引用的订阅文件进入 7 天回收期。本地导入和预设保留。多条链接时从 `tv status --json` 的 `httpsFeeds` 复制目标 `scope`，执行 `node tools/cooltv.mjs tv unsubscribe https --scope SCOPE --serial TV_SERIAL --apply`。
 - 图库打开时列出所有来源的作品。「来源」里点封面可只看这一套，顶部显示「图库 › 图集名」。选「全部壁纸」回到原位置。也可以从「筛选 → 来源」切换范围。不同来源的同名作品可用 `tv list --json` 的 `source`、`scope`、`id` 和 `variant` 区分。
 
 ## 只换图标

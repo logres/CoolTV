@@ -337,7 +337,7 @@ final class WallpaperStudio extends View {
 
     private void drawTop(Canvas c) {
         pen.icon(c,"left",110,91,41,WHITE);
-        pen.text(c,"壁纸预设",149,90,44,WHITE,2,271,false,true);
+        pen.text(c,"管理预设",149,90,44,WHITE,2,271,false,true);
         float total=0;
         for(int i=0;i<SLOTS;i++) {
             String id=library.at(i).id;

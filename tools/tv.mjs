@@ -22,14 +22,16 @@ function kitName(arg) {
 }
 
 const sources = new Set(['local', 'oss', 'https']);
-const writes = new Set(['icons', 'open', 'push', 'refresh', 'oss', 'use', 'preset', 'subscribe', 'unsubscribe']);
-const commands = new Set(['devices', 'status', 'dock', 'list', 'result', ...writes]);
-const arity = new Map([['oss', 1], ['push', 1], ['subscribe', 1], ['unsubscribe', 1], ['use', 1], ['preset', 1], ['result', 1]]);
+const writes = new Set(['cleanup', 'icons', 'open', 'push', 'refresh', 'oss', 'use', 'preset', 'subscribe', 'unsubscribe']);
+const commands = new Set(['devices', 'storage', 'status', 'dock', 'list', 'result', ...writes]);
+const arity = new Map([['cleanup', 1], ['oss', 1], ['push', 1], ['subscribe', 1], ['unsubscribe', 1], ['use', 1], ['preset', 1], ['result', 1]]);
 const inProgress = new Set(['queued', 'running']);
 
 const help = `用法
   node tools/cooltv.mjs tv devices [--json]
   node tools/cooltv.mjs tv open --serial <序列号> [--apply]    在前台打开桌面
+  node tools/cooltv.mjs tv storage --serial <序列号> [--json]
+  node tools/cooltv.mjs tv cleanup <清单摘要> --serial <序列号> [--apply]
   node tools/cooltv.mjs tv status|dock|list --serial <序列号> [--json]
   node tools/cooltv.mjs tv icons [--app <应用包名>] --serial <序列号> [--json]
   node tools/cooltv.mjs tv icons --source <图标库 ID> --serial <序列号> [--apply]
@@ -110,7 +112,10 @@ function optionsFor(argv) {
   const token = command === 'result' ? arg : values.token;
   requireValue(token === undefined || tokenPattern.test(token), '任务令牌须为 32 位小写十六进制字符');
   let request;
-  if (command === 'icons') {
+  if (command === 'cleanup') {
+    requireValue(/^[0-9a-f]{64}$/.test(arg), '请先运行 tv storage 核对清单摘要');
+    request = { op: 'cleanup', fingerprint: arg };
+  } else if (command === 'icons') {
     const { app, source } = values;
     requireValue(app === undefined || (app.length <= 200 && /^[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+$/.test(app)), '应用包名无效');
     requireValue(!app || source === undefined, '每次只用一套图标库，--app 仅供查询');
@@ -418,6 +423,12 @@ function display(options, data) {
   if (options.command === 'devices') {
     if (!data.devices.length) console.log('未找到 ADB 设备');
     for (const item of data.devices) console.log(`${item.serial}  ${item.state}${item.model ? '  ' + item.model : ''}`);
+  } else if (options.command === 'storage') {
+    console.log('壁纸文件 '+data.mediaBytes+' 字节，缩略图 '+data.thumbnailBytes+' 字节');
+    console.log('可清理 '+data.managed.length+' 个退订文件，共 '+data.reclaimable+' 字节');
+    console.log('清单摘要 '+data.fingerprint);
+  } else if (options.command === 'cleanup') {
+    console.log('已释放 '+data.freed+' 字节');
   } else if (options.command === 'dock') {
     const reasons = { pinned: '固定', star: '旧版星标', recent: '最近使用', fallback: '补位' };
     data.slots.forEach((slot, i) => console.log((i+1)+'  '+reasons[slot.reason]+'  '+JSON.stringify(slot.label)+'  '+slot.package));
@@ -475,12 +486,13 @@ export async function runTv(argv, { adb = runAdb, delay = sleep } = {}) {
       slot && ['pinned','star','recent','fallback'].includes(slot.reason) && typeof slot.label === 'string' &&
       typeof slot.package === 'string' && /^[a-zA-Z0-9_.]+$/.test(slot.package)), '无法读取桌面应用');
   }
+  else if (command === 'storage') data = requireOk(await broadcast(options, { op: 'storage' }, adb));
   else if (command === 'list') data = await list(options, adb);
   else if (command === 'result') {
     data = await taskResult(options, options.token, adb, Math.min(options.timeout * 1000, 30_000));
     checkSkipped(options, data);
   }
-  else if (command === 'use' || command === 'preset' || (command === 'unsubscribe' && options.request.op !== 'stopIcons')) {
+  else if (command === 'cleanup' || command === 'use' || command === 'preset' || (command === 'unsubscribe' && options.request.op !== 'stopIcons')) {
     data = options.apply ? requireOk(await broadcast(options, options.request, adb)) :
       { mode: 'dry-run', serial, request: options.request };
   } else {

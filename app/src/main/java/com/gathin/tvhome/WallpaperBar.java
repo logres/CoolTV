@@ -2,8 +2,8 @@ package com.gathin.tvhome;
 
 /** One cursor for the two tabs, the scrolling list and its footer. No preference writes here. */
 final class WallpaperBar {
-    enum Focus { TAB, GROUP, GALLERY, MANAGE, TUNE, ORDER, TIMING, SOUND, TONE }
-    enum Effect { NONE, PAINT, PREVIEW, MODE, FRAME, APPLY, GALLERY, EDIT, ADJUST, VALUE, RESET, RETURN, CLOSE }
+    enum Focus { TAB, GROUP, GALLERY, MANAGE, TUNE, ORDER, TIMING, SOUND, UHD, TONE }
+    enum Effect { NONE, PAINT, PREVIEW, MODE, FRAME, APPLY, GALLERY, MANAGE_PRESETS, ADJUST, VALUE, TOGGLE, RESET, RETURN, CLOSE }
 
     static final int WINDOW=3;
     Focus focus=Focus.GROUP;
@@ -27,7 +27,7 @@ final class WallpaperBar {
     boolean rotation() { return !fixed && count>0; }
     boolean available() { return fixed?hasFixed:count>0; }
     boolean tuning() {
-        return focus==Focus.ORDER || focus==Focus.TIMING || focus==Focus.SOUND || focus==Focus.TONE;
+        return focus==Focus.ORDER || focus==Focus.TIMING || focus==Focus.SOUND || focus==Focus.UHD || focus==Focus.TONE;
     }
 
     Effect tab(boolean pin,boolean enter) {
@@ -57,8 +57,9 @@ final class WallpaperBar {
             case TAB: focus=Focus.GROUP; return Effect.PAINT;
             case GROUP: return available()?Effect.APPLY:Effect.GALLERY;
             case GALLERY: return Effect.GALLERY;
-            case MANAGE: return Effect.EDIT;
+            case MANAGE: return Effect.MANAGE_PRESETS;
             case TUNE: focus=rotation()?Focus.ORDER:Focus.SOUND; return Effect.ADJUST;
+            case UHD: return Effect.TOGGLE;
             case TONE: return Effect.RESET;
             default: return Effect.VALUE;
         }
@@ -85,9 +86,13 @@ final class WallpaperBar {
                 case TIMING: focus=dy<0?Focus.ORDER:Focus.SOUND; break;
                 case SOUND:
                     if(dy<0 && rotation()) focus=Focus.TIMING;
-                    if(dy>0 && available()) focus=Focus.TONE;
+                    if(dy>0) focus=Focus.UHD;
                     break;
-                case TONE: if(dy<0) focus=Focus.SOUND; break;
+                case UHD:
+                    if(dy<0) focus=Focus.SOUND;
+                    else if(available()) focus=Focus.TONE;
+                    break;
+                case TONE: if(dy<0) focus=Focus.UHD; break;
                 default: if(dy<0) focus=Focus.GROUP;
             }
         }

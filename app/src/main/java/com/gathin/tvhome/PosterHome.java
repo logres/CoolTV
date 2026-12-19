@@ -76,8 +76,8 @@ final class PosterHome extends FrameLayout {
                 else if (index == SETTINGS) home.showPosterMenu();
             });
             button.setOnLongClickListener(v -> {
-                if (index < count && !allApps[index]) home.onTileLongPress(appIndex[index], v);
-                else home.showPosterMenu();
+                if (index >= count || allApps[index]) return false;
+                home.onTileLongPress(appIndex[index], v);
                 return true;
             });
             if (i >= GALLERY) button.setContentDescription(i == SETTINGS ? "设置" : TOOLS[i - GALLERY]);
@@ -307,7 +307,6 @@ final class PosterHome extends FrameLayout {
         restore();
     }
 
-    int tile() { return count == 0 ? 0 : appIndex[selected]; }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();

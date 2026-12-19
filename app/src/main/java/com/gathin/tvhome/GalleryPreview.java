@@ -103,7 +103,7 @@ final class GalleryPreview extends Dialog {
         actions.setClipChildren(false);
         actions.setClipToPadding(false);
         bar.addView(actions,new LinearLayout.LayoutParams(-2,dp(56)));
-        pin=addAction(actions,"用作壁纸",108,this::pin);
+        pin=addAction(actions,"设为固定壁纸",132,this::pin);
         pin.setVisibility(removed?View.GONE:View.VISIBLE);
         editions=addAction(actions,"切换版本",145,()->{
             index=(index+1)%work.variants.size();
@@ -113,7 +113,7 @@ final class GalleryPreview extends Dialog {
         pause=addAction(actions,"暂停",74,this::togglePause);
         audio=addAction(actions,"开启声音",96,this::toggleAudio);
         back=addAction(actions,"返回",74,this::dismiss);
-        manage=addAction(actions,removed?"恢复":"移除",74,this::manage);
+        manage=addAction(actions,removed?"恢复":"从本机移除",removed?74:118,this::manage);
         stage.addView(bar,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         setContentView(stage);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
@@ -145,9 +145,7 @@ final class GalleryPreview extends Dialog {
         button.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         button.setPadding(dp(4),0,0,0);
         button.setOnFocusChangeListener((v,focused)->{
-            if(!EdgeMotion.allowed(v)) return;
-            float scale=focused?1.045f:1;
-            v.animate().scaleX(scale).scaleY(scale).setDuration(100).start();
+            EdgeMotion.focus(v,focused ? 1.045f : 1f,100);
         });
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(width),dp(42));lp.leftMargin=dp(12);row.addView(button,lp);
         if(action!=null)button.setOnClickListener(v->action.run());return button;
@@ -327,6 +325,7 @@ final class GalleryPreview extends Dialog {
         audio.setVisibility(View.GONE);
         audio.setText(silent?"开启声音":"静音");
         manage.setEnabled(true);
+        manage.setText(removed?"恢复":work.variants.size()>1?"移除此版本":"从本机移除");
         pin.setEnabled(!removed);
         heading.setText(item.label());
         String variant = !item.variantLabel.isEmpty() ? item.variantLabel

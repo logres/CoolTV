@@ -183,10 +183,10 @@ final class QuickSidebar extends View {
             boolean focused=pos==index;
             SideTools item=items[pos];
             float y=293+pos*106;
-            boolean arrow=item==SideTools.BRIGHTNESS || item==SideTools.BLUETOOTH || item==SideTools.LAMP;
+            boolean arrow=item==SideTools.BLUETOOTH;
             if(focused) pen.mark(c,1250,y-48,550,96,PosterRibbon.PAPER,PosterRibbon.SKY);
             icon(c,item.icon,1316,y,44,focused?INK:GLYPH);
-            pen.text(c,getContext().getString(item.title),1370,y,41,focused?INK:WHITE,focused?2:1,arrow?350:396,false,false);
+            pen.text(c,getContext().getString(destinations.title(item)),1370,y,41,focused?INK:WHITE,focused?2:1,arrow?350:396,false,false);
             if(arrow) pen.icon(c,"right",1756,y,32,focused?INK:0xffa9c6e8);
         }
         c.restore();

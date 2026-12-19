@@ -220,7 +220,8 @@ final class WallpaperSheet extends Dialog {
             place(returnKey,64,72,178,198);
             for (int i=menu.first;i<menu.end();i++) {
                 int center = menu.center(i);
-                place(targets[i-menu.first],80,center-55,683,center+55);
+                int radius=55;
+                place(targets[i-menu.first],80,center-radius,683,center+radius);
             }
         }
 
@@ -232,9 +233,14 @@ final class WallpaperSheet extends Dialog {
             if (right) c.translate(1140,0);
             pen.icon(c,"left",113,143,42,accent);
             pen.text(c,menu.title,166,140,62,Color.WHITE,2,495,false,false);
-            pen.box(c,106,221,652,223,1,0x42eff7ff);
+            if (!menu.grouped) pen.box(c,106,221,652,223,1,0x42eff7ff);
+            if (menu.storage!=null) storage(c,menu.storage);
             for (int i=menu.first;i<menu.end();i++) {
-                if (i == menu.separator && i>menu.first) {
+                if (menu.grouped && (i==0 || i==menu.separator)) {
+                    float baseline=menu.center(i)-85;
+                    pen.text(c,i==menu.separator?menu.lower:menu.upper,120,baseline,31,accent,2,98,false,false);
+                    pen.box(c,230,baseline-1,638,baseline+1,1,0x38eff7ff);
+                } else if (i == menu.separator && i>menu.first) {
                     float y=menu.center(i)-81;
                     pen.box(c,116,y,626,y+2,1,0x38eff7ff);
                 }
@@ -243,13 +249,29 @@ final class WallpaperSheet extends Dialog {
             float y0=menu.center(menu.end()-1)+114;
             for(int i=0;i<notes.length && y0+i*56<=1010;i++)
                 pen.text(c,notes[i],124,y0+i*56,34,0xffd5e2f6,1,541,false,false);
-            if (menu.rows.size()>6) {
-                float travel=menu.rows.size()-6;
+            if (menu.rows.size()>menu.capacity()) {
+                float travel=menu.rows.size()-menu.capacity();
                 float y=273+(menu.first/travel)*532;
                 pen.box(c,694,273,698,929,2,0x39ffffff);
                 pen.box(c,693,y,699,y+124,3,accent);
             }
             c.restore();
+        }
+
+        private void storage(Canvas c,WallpaperStorage s) {
+            long used=s.total+s.covers;
+            pen.text(c,"壁纸占用",120,293,34,0xffd5e2f6,1,420,false,false);
+            pen.text(c,WallpaperStorage.format(used),115,383,78,Color.WHITE,2,515,false,false);
+            pen.box(c,120,461,630,474,6,0x46ffffff);
+            if(used>0) pen.box(c,120,461,120+510f*(used-s.plan.bytes)/used,474,6,accent);
+            storageLine(c,538,"壁纸文件",s.total);
+            storageLine(c,607,"缩略图",s.covers);
+            storageLine(c,676,"退订可清理",s.plan.bytes);
+        }
+
+        private void storageLine(Canvas c,float y,String label,long bytes) {
+            pen.text(c,label,120,y,35,0xffd5e2f6,1,280,false,false);
+            pen.textEnd(c,WallpaperStorage.format(bytes),628,y,37,Color.WHITE,2,250);
         }
 
         private void row(Canvas c, int i) {

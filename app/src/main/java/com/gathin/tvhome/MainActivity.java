@@ -1,7 +1,5 @@
 package com.gathin.tvhome;
 
-import android.animation.ArgbEvaluator;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
@@ -13,21 +11,11 @@ import android.content.pm.PackageManager;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.ChangedPackages;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.RadialGradient;
-import android.graphics.Rect;
-import android.graphics.Shader;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -36,10 +24,7 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.SoundEffectConstants;
 import android.view.ViewGroup;
-import android.view.animation.AnimationUtils;
-import android.view.animation.LayoutAnimationController;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -47,13 +32,6 @@ import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
-import androidx.dynamicanimation.animation.DynamicAnimation;
-import androidx.dynamicanimation.animation.FloatPropertyCompat;
-import androidx.dynamicanimation.animation.SpringAnimation;
-import androidx.dynamicanimation.animation.SpringForce;
-import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 import java.io.File;
 import java.io.IOException;
@@ -67,16 +45,13 @@ import java.util.Map;
 import java.util.Set;
 
 /** Poster desktop, wallpaper controls and application order editor. */
-public class MainActivity extends Activity implements AppAdapter.TileListener {
+public class MainActivity extends Activity {
 
-    private static final int LAUNCHER_SETTINGS_REQUEST = 42;
     /** Sent by QuickSettingsActivity: open Launcher settings from here so Home rebuilds when they close. */
     static final String ACTION_WALLPAPER_CONTROLS = "com.gathin.tvhome.action.WALLPAPER_CONTROLS";
     static final String ACTION_LAUNCHER_SETTINGS = "com.gathin.tvhome.action.LAUNCHER_SETTINGS";
     /** Internal request to open the launcher's input picker. */
     static final String ACTION_VIEW_INPUTS = "com.android.tv.action.VIEW_INPUTS";
-    static final int COLUMNS = Config.HOME_SLOTS;
-    private boolean rtlAppGrid;
     private static final long MINUTE_MS = 60_000L;
     /** Idle time on Home before ClockActivity; 0 is off (config.xml, home_idle_clock_minutes). */
     private long idleClockMs;
@@ -161,7 +136,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         versionPressFile=null;
         return true;
     }
-    private int wallpaperFocus;
     private final java.util.ArrayList<View> wallpaperHidden = new java.util.ArrayList<>();
     private PosterHome posterHome;
     private WallpaperTone currentTone;
@@ -207,7 +181,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if(posterHome!=null) posterHome.showQuickPanel(visible);
     }
 
-    boolean allowsQuickPanel() { return !reordering && posterPicker == null && posterChannels == null && settingsControls == null; }
+    boolean allowsQuickPanel() { return posterPicker == null && posterChannels == null && settingsControls == null; }
     private PosterLayoutView posterPicker;
     private int posterCommand, fullCommand;
     private boolean agentPlaybackResumed;
@@ -225,7 +199,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void enterWallpaperOnly() {
         if (wallpaperOnly) return;
-        wallpaperFocus = posterHome == null ? Math.max(0, focusedTilePosition()) : posterHome.tile();
         if (posterHome != null) fullCommand = posterHome.focusedCommand();
         wallpaperOnly = true;
         wallpaperPlayer.setFullscreen(true);
@@ -265,13 +238,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         for (View child : wallpaperHidden) child.setVisibility(View.VISIBLE);
         wallpaperHidden.clear();
         if (posterHome != null) posterHome.restore(fullCommand);
-        else focusTile(wallpaperFocus);
         wallpaperPlayer.start();
         restartIdleClock();
     }
     private final Runnable showIdleClock = () -> startActivity(new Intent(this, ClockActivity.class));
     private AppAdapter adapter;
-    private RecyclerView grid;
     private FrameLayout root;
     private WallpaperPlayer wallpaperPlayer;
     private final Runnable checkSubscription = new Runnable() {
@@ -280,47 +251,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             root.postDelayed(this, WallpaperSubscription.INTERVAL);
         }
     };
-    private GlassView glass;
-    private View ambient;
-    /** config.xml ambient_glow, overridable by a theme. Off: the glow view is gone and no fade or colour animator
-     *  is started for it, so a focus move costs nothing extra on a launcher that runs all day. */
-    private boolean ambientGlow;
-    /** config.xml app_glow: the highlight takes the focused app's colour on every tile. */
-    private boolean appGlow;
-    /** config.xml glow_style: the shape setAmbient paints the glow mask in. */
-    private String glowStyle;
-    /** Accent and glow for the application order panel. */
-    private int glassAccent;
-    private int ambientColor = -1;
-    private ValueAnimator ambientAnimator;
-    private String glowingDockLabel;
-    private boolean animations;
-    private boolean advancedEffects;
-    private SpringAnimation springX, springY;
-    private float glassTargetX, glassTargetY;
-    // How far the grid has scrolled the glass. springY works without it, in grid content space, so a
-    // scroll moves the glass in lockstep with its tile instead of becoming a moving spring target.
-    private float glassScrollShift;
-    private int glassCardW;   // width of the tile the glass was last fitted to
-    private boolean glassShown;
-    private final Rect tileRect = new Rect();
-    private final Rect revealRect = new Rect();
-    // Static so they survive the activity being destroyed while another app is open (low-memory TVs,
-    // or Developer options → "Don't keep activities"); they only reset when the process dies.
-    private static int lastFocused = 0;
-    /** App of the last focused tile, so focus follows it when the app list changes. */
-    private static String lastFocusedKey;
     private float density;
     /** Additional remote key codes for settings and inputs while Home has focus. */
     private int[] settingsKeycodes = new int[0];
     private int[] inputKeycodes = new int[0];
     private boolean settingsKeyPanel;
-    /** Calmer motion for weak GPUs (config.xml, reduced_motion): stiff spring, short fades, no replay. */
-    private boolean reducedMotion;
-    /** config.xml dock_row: the first row is a separate dock (band, parked low, top shelf) rather than plain grid. */
-    private boolean dockRow;
-    /** The highlight springs past its target (config.xml, focus_overshoot); false goes straight there. */
-    private boolean focusOvershoot;
     /** Between onStop and onStart: Home was fully covered by an app, not just by the translucent quick panel. */
     private boolean stopped;
     /** Between onStart and onStop: Home is (at least partly) on screen. */
@@ -329,31 +264,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private final TileRefresh tileRefresh = new TileRefresh();
     /** PackageManager's change counter at the last rebuild, to catch a package broadcast that never arrived. */
     private int packageSequence;
-    /** Favorite/recent-app state used for the last dock build. */
+    /** Pin and recent-app state used for the last dock build. */
     private long dockRevision = -1;
     /** A popup owned by Home, so onPause can close it. */
     private PopupWindow openPopup;
-    /** Reorder mode is on (top-bar button). */
-    private boolean reordering;
-    /** Key of the tile being carried in reorder mode, or null. */
-    private String movingKey;
-    /** Tile order when reorder mode started, to save only when something moved. */
-    private List<String> orderAtStart;
-    /**
-     * fill_dock false: tiles in the dock when reorder mode started, plus those carried or swapped into it since
-     * (#499). A grid app that only slid into a free slot, which reorder mode does not show, is not one of them.
-     */
-    private Set<String> dockInSession;
-    /** Dock membership when the editor opened. */
-    private Set<String> dockAtStart;
-    /** dock_apps as loaded (config.xml or a theme): a saved Order only applies while these are unchanged. */
-    private List<String> dockApps;
-    /** fill_dock false: the dock can have empty slots, which reorder mode leaves out and restores afterwards. */
-    private boolean fillDockLeavesSlots;
-    private AppLibraryDialog appLibrary;
-    private boolean libraryFocusPending;
-    private RecyclerView.OnScrollListener pendingFocusScroll;
-
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final IntentFilter packageFilter = new IntentFilter();
     private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
@@ -364,8 +278,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return;
             // In the background this only marks the tiles stale; onResume rebuilds them once.
             if (!tileRefresh.onPackagesChanged()) return;
-            reloadApps(false);
-            if (appLibrary != null) appLibrary.refresh();
+            reloadApps();
         }
     };
     // Right after boot the clock is often wrong until network time arrives; don't wait a minute to catch up.
@@ -393,12 +306,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         settingsKeycodes = cfg.settingsKeycodes;
         inputKeycodes = cfg.inputKeycodes;
         settingsKeyPanel = cfg.settingsKeyPanel;
-        animations = cfg.animations;
         EdgeMotion.configure(cfg);
-        advancedEffects = cfg.animations && cfg.advancedEffects;
-        reducedMotion = cfg.reducedMotion;
-        dockRow = cfg.dockRow;
-        focusOvershoot = cfg.focusOvershoot;
         idleClockMs = cfg.homeIdleClockMinutes * MINUTE_MS;
         root = findViewById(R.id.root);
         root.setBackgroundColor(cfg.backgroundColor);
@@ -411,140 +319,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // The player inserts each image, video and transition below the first UI layer.
         wallpaperTint=new View(this);
         wallpaperTint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        root.addView(wallpaperTint,root.indexOfChild(findViewById(R.id.appOrderPanel)),
+        root.addView(wallpaperTint,
                 new FrameLayout.LayoutParams(-1,-1));
         paintWallpaperTone(WallpaperTone.ORIGINAL);
-        glass = findViewById(R.id.glass);
-        ambient = findViewById(R.id.ambient);
-        // The glow is one bitmap, so its alpha can be applied while drawing it. Otherwise every frame of
-        // a fade renders it into a full-screen offscreen buffer first.
-        ambient.forceHasOverlappingRendering(false);
-        ambientGlow = cfg.ambientGlow;
-        appGlow = cfg.appGlow;
-        if (!ambientGlow) ambient.setVisibility(View.GONE);
-        glowStyle = cfg.glowStyle;
-        View shade = findViewById(R.id.heroScrim);
-        shade.setBackground(homeEdges());
-        shade.setVisibility(View.VISIBLE);
-        grid = findViewById(R.id.grid);
-        rtlAppGrid = getResources().getBoolean(R.bool.rtl_app_grid);
-        // Mirror only the app grid; the header and other locales keep their own layouts.
-        grid.setLayoutManager(new GridLayoutManager(this, COLUMNS) {
-            @Override
-            protected boolean isLayoutRTL() {
-                return rtlAppGrid;
-            }
-
-            /**
-             * Every "bring this tile on screen" scroll lands here, both RecyclerView's own on focus and
-             * onTileFocused's. The stock version treats the grid's top padding as the visible top, but that
-             * padding only pushes the dock down the screen: grid rows scroll up into it. With the stock rule,
-             * Up into a row above the padding dragged that row down to the padding line, cut it off at the
-             * bottom of the screen and could scroll the focused tile out entirely, dropping focus into the
-             * top bar. Grid tiles now scroll just enough to show the rect between the grid's top edge and its
-             * bottom; dock tiles are left to onTileFocused, which parks the dock row on the padding line.
-             */
-            @Override
-            public boolean requestChildRectangleOnScreen(@NonNull RecyclerView parent, @NonNull View child,
-                                                         @NonNull Rect rect, boolean immediate,
-                                                         boolean focusedChildVisible) {
-                if (dockRow && getPosition(child) < COLUMNS) return false;
-                int top = child.getTop() + rect.top;
-                int bottom = top + rect.height();
-                // A row already fully on screen stays put, even inside the bottom padding (the last row
-                // rows_below_dock leaves visible ends there; nudging it up was the bug). A row that has to scroll
-                // in still stops at the padding line, clear of the screen edge, as before.
-                int limitBottom = getHeight() - getPaddingBottom();
-                int dy;
-                if (top < 0) dy = top;
-                else if (bottom <= getHeight()) dy = 0;
-                else dy = Math.min(top, bottom - limitBottom);
-                if (dy == 0) return false;
-                if (immediate || reducedMotion || !animations) parent.scrollBy(0, dy);
-                else parent.smoothScrollBy(0, dy);
-                return true;
-            }
-        });
-        ((GridLayoutManager) grid.getLayoutManager()).setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
-            @Override public int getSpanSize(int position) { return adapter != null && adapter.isLibraryAt(position) ? COLUMNS : 1; }
-        });
-        grid.setHasFixedSize(true);
-        grid.setItemAnimator(null);
-        // Tiles that scroll out while one is carried come back from the view cache without a rebind; set their
-        // dimming again whenever one attaches, so none stays dim after the drop.
-        grid.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
-            @Override
-            public void onChildViewAttachedToWindow(@NonNull View v) {
-                v.setAlpha(tileAlpha(grid.getChildAdapterPosition(v)));
-            }
-
-            @Override
-            public void onChildViewDetachedFromWindow(@NonNull View v) {
-            }
-        });
-        if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, false, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass));
-        // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
-        if (animations && !reducedMotion) {
-            grid.setLayoutAnimation(new LayoutAnimationController(
-                    AnimationUtils.loadAnimation(this, R.anim.tile_enter), 0.06f));
-        }
-        adapter = new AppAdapter(this, this, COLUMNS, cfg);
-        dockApps = cfg.dockApps;
-        fillDockLeavesSlots = !cfg.fillDock;
-        Order savedOrder = Order.load(Order.file(this));
-        adapter.setSavedOrder(Order.ranks(savedOrder, dockApps), Order.docked(savedOrder, dockApps));
-        grid.setAdapter(adapter);
-
-        // This grid is an editor only. Use the space below its heading from the first row onward.
-        grid.setPadding(grid.getPaddingLeft(), Math.round(AppAdapter.TOP_ROOM_DP * density),
-                grid.getPaddingRight(), grid.getPaddingBottom());
-        grid.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            // Cold start or column count > 4: the first focus can run before the grid has its final width or
-            // padding, leaving the glass at the XML design size until a key is pressed.
-            grid.post(this::refitGlass);
-        });
-
-        // Keep the glass glued to its tile while the grid scrolls.
-        grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override
-            public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
-                if (!glassShown) return;
-                glassTargetY -= dy;
-                glassScrollShift -= dy;
-                glass.setTranslationY(glass.getTranslationY() - dy);
-            }
-        });
-
-        // Liquid feel: soft springs on the highlight's position.
-        springX = new SpringAnimation(glass, DynamicAnimation.TRANSLATION_X);
-        springY = new SpringAnimation(glass, new FloatPropertyCompat<View>("glassContentY") {
-            @Override
-            public float getValue(View v) {
-                return v.getTranslationY() - glassScrollShift;
-            }
-
-            @Override
-            public void setValue(View v, float value) {
-                v.setTranslationY(value + glassScrollShift);
-            }
-        });
-        for (SpringAnimation s : new SpringAnimation[]{springX, springY}) {
-            if (reducedMotion) {
-                Motion.reduce(s);
-            } else if (!focusOvershoot) {
-                // Critically damped: glides straight onto the tile without swinging past it.
-                s.setSpring(new SpringForce().setStiffness(advancedEffects ? 520f : 440f).setDampingRatio(1f));
-            } else {
-                s.setSpring(new SpringForce().setStiffness(advancedEffects ? 320f : 260f)
-                        .setDampingRatio(advancedEffects ? 0.76f : 0.58f));
-            }
-        }
-
-        // Hide the glass when focus leaves the tiles.
-        getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
-            boolean onTile = newF != null && newF.getId() == R.id.card;
-            if (!onTile) hideGlass();
-        });
+        adapter = new AppAdapter(this, cfg);
 
         packageFilter.addAction(Intent.ACTION_PACKAGE_ADDED);
         packageFilter.addAction(Intent.ACTION_PACKAGE_REMOVED);
@@ -562,7 +340,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // A previous release persisted false when the alternate desktop was chosen.
         // Drop only that retired preference. The wallpaper, per-art layout and app order are independent.
         android.content.SharedPreferences options=getSharedPreferences(Config.SETTINGS_NAME,MODE_PRIVATE);
-        if(options.contains("illustrated_home")) options.edit().remove("illustrated_home").apply();
+        if(options.contains("illustrated_home") || options.contains("remote_menu_short_press"))
+            options.edit().remove("illustrated_home").remove("remote_menu_short_press").apply();
         posterHome = new PosterHome(this, adapter);
         root.addView(posterHome, new FrameLayout.LayoutParams(-1, -1));
         posterHome.bind(wallpaperPlayer);
@@ -611,32 +390,31 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         PageMotion.gallery(this,true);
     }
 
-    void showPosterMenu() {
+    private DesktopSettings desktopSettings;
+
+    void refreshDesktopSettings() {
+        if (desktopSettings!=null) desktopSettings.refresh();
+    }
+
+    void showPosterMenu() { showPosterMenu(false); }
+
+    private void showPosterMenu(boolean desktop) {
         if (settingsControls!=null || isFinishing() || isDestroyed()) return;
         root.removeCallbacks(showIdleClock);
         WallpaperSheet sheet=new WallpaperSheet(this,posterHome==null ? null : posterHome.menuStyle());
+        DesktopSettings page=new DesktopSettings(this,sheet);
         settingsControls=sheet;
+        desktopSettings=page;
         float alpha=panelMotion.homeAlpha(posterHome);
         sheet.setOnDismissListener(d -> {
             if(settingsControls!=sheet) return;
             settingsControls=null;
+            desktopSettings=null;
             if(posterHome!=null) panelMotion.reveal(posterHome, alpha);
             restartIdleClock();
+            if(page.changed() && !isFinishing() && !isDestroyed()) recreate();
         });
-        sheet.page(WallpaperMenus.gear(),null,index -> {
-            if (index==2) {
-                startActivityForResult(new Intent(this,LauncherSettingsActivity.class),LAUNCHER_SETTINGS_REQUEST);
-                return;
-            }
-            sheet.dismiss();
-            root.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                if (index == 0) showInputs();
-                if (index == 1) openWallpaperManager();
-                if (index == 3) open(systemIntent(Settings.ACTION_WIFI_SETTINGS));
-                if (index == 4) open(systemIntent(Settings.ACTION_SETTINGS));
-            });
-        });
+        page.show(desktop);
         sheet.show();
         if(posterHome!=null) posterHome.setAlpha(0f);
     }
@@ -647,11 +425,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private int galleryNumber=NO_GALLERY_RETURN;
     private String galleryPath;
 
-    void openPosterChannels() { openPosterChannels(-1,false); }
-    private void openWallpaperManager() { openPosterChannels(0,true); }
-
-    private void openPosterChannels(int studioSlot,boolean direct) {
-        if (isFinishing() || isDestroyed() || reordering || wallpaperOnly || posterPicker!=null
+    void openPosterChannels() {
+        if (isFinishing() || isDestroyed() || wallpaperOnly || posterPicker!=null
                 || posterChannels!=null || settingsControls!=null) return;
         root.removeCallbacks(showIdleClock);
         WallpaperPlayer previous=wallpaperPlayer;
@@ -676,8 +451,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             restartIdleClock();
         });
         previous.setEditing(true,true);
-        if (studioSlot>=0) channel.enterStudio(studioSlot,direct);
-        else if(galleryNumber!=NO_GALLERY_RETURN) channel.returnToGallery(galleryNumber,galleryPath);
+        if(galleryNumber!=NO_GALLERY_RETURN) channel.returnToGallery(galleryNumber,galleryPath);
         galleryNumber=NO_GALLERY_RETURN;
         galleryPath=null;
         channel.show();
@@ -752,7 +526,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     void choosePosterLayout() {
-        if (posterHome == null || posterPicker != null || wallpaperOnly || reordering) return;
+        if (posterHome == null || posterPicker != null || wallpaperOnly) return;
         if (!posterHome.canChoose()) {
             Toast.makeText(this,"请先选一张壁纸",Toast.LENGTH_SHORT).show();
             return;
@@ -824,7 +598,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean openLauncherSettingsIfAsked(Intent intent) {
         if (intent == null || !ACTION_LAUNCHER_SETTINGS.equals(intent.getAction())) return false;
         setIntent(new Intent(Intent.ACTION_MAIN));
-        startActivityForResult(new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST);
+        root.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (wallpaperOnly) exitWallpaperOnly();
+            showPosterMenu(true);
+        });
         return true;
     }
 
@@ -844,21 +622,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         backToWallpaperSidebar=false;
         galleryNumber=NO_GALLERY_RETURN;
         galleryPath=null;
-        if (reordering) endReorder();
         if (posterChannels!=null) posterChannels.dismiss();
         closePosterPicker();
         if (wallpaperOnly) exitWallpaperOnly();
         // A HOME intent that brought us back from HDMI or an app must not erase its launch target.
         if (stopped || returningFromApp || !hasWindowFocus()) {
-            tileRefresh.onHomeAgain();
             return;
         }
         if (posterHome != null) posterHome.first();
-        grid.scrollToPosition(0);
-        lastFocused = 0;
-        lastFocusedKey = adapter.getItemCount() > 0 ? adapter.keyAt(0) : null;
-        // Home pressed while already here still returns to the first tile.
-        grid.post(() -> focusTile(0));
     }
 
     @Override
@@ -882,30 +653,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         cancelWallpaperPress();
         returningFromApp = false;
         restartIdleClock();
-        if (grid.getAdapter() == null) grid.setAdapter(adapter);   // dropped by onTrimMemory
-        TileRefresh.Action refresh = tileRefresh.onResume(packagesChangedSinceRebuild());
-        if (dockRevision != DockHistory.revision(this)) {
-            // A launch or a pin change can reorder the four dock apps while Home is covered.
-            reloadApps(true);
-        } else switch (refresh) {
-            case REBUILD:
-                reloadApps(true);
-                break;
-            case REFOCUS:
-                // The same tiles: only the focus goes back, as after a rebuild, without replaying the entrance.
-                reloadApps(true, false, false);
-                break;
-            default:
-                break;
-        }
+        if (tileRefresh.onResume(packagesChangedSinceRebuild()) || dockRevision!=DockHistory.revision(this))
+            reloadApps();
         wallpaperPlayer.start();
         SidebarService.homeResumed(this);
+        refreshDesktopSettings();
         if (posterHome != null) {
             posterHome.updateTime();
             posterHome.refreshDesign();
             posterHome.refreshIcons();
-            if (posterPicker == null && !reordering && !wallpaperOnly && settingsControls == null
-                    && posterChannels == null && homeQuickPanel == null && !SidebarService.openForMenu()) {
+            if (posterPicker == null && !wallpaperOnly && settingsControls == null
+                    && posterChannels == null && homeQuickPanel == null) {
                 panelMotion.clear();
                 posterHome.resumeControls();
             }
@@ -939,59 +697,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             refreshWallpaper();
             return;
         }
-        if (requestCode == LAUNCHER_SETTINGS_REQUEST && resultCode == RESULT_OK) {
-            recreate();
-        }
-    }
-
-    /** Rebuilds the tiles, then puts focus back where it was. */
-    private void reloadApps(boolean animate) {
-        reloadApps(animate, true);
-    }
-
-    /** @param rebuild false keeps the tiles as they are and only puts focus back (TileRefresh.Action.REFOCUS). */
-    private void reloadApps(boolean animate, boolean rebuild) {
-        reloadApps(animate, rebuild, true);
-    }
-
-    /**
-     * @param entrance false puts focus back as an animated reload would, without replaying the tiles' entrance:
-     *                 on a return to the same tiles it would only mark a change that didn't happen.
-     */
-    private void reloadApps(boolean animate, boolean rebuild, boolean entrance) {
-        cancelPendingFocusScroll();
-        RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(adapter.appCount());
-        final boolean restoreLibrary = adapter.isLibraryAt(adapter.appCount()) && footer != null
-                && footer.itemView.findViewById(R.id.btnLibrary) != null
-                && footer.itemView.findViewById(R.id.btnLibrary).hasFocus();
-        // Capture the app before rebinding can move focus and overwrite its key.
-        final String returnKey = lastFocusedKey;
-        final int returnSlot = lastFocused;
-        final boolean restoreFocus = appLibrary == null && (animate || grid.hasFocus());
-        if (restoreFocus) {
-            glassShown = false;
-            glass.setAlpha(0f);
-            glowingDockLabel = null;
-            ambient.setAlpha(0f);
-        }
-        if (rebuild) reloadTiles();
-        if (animate && entrance && animations && !reducedMotion) {
-            grid.scheduleLayoutAnimation();
-            // A rebuild redraws the grid anyway; without one the entrance needs a draw to start.
-            if (!rebuild) grid.invalidate();
-        }
-
-        if (restoreFocus) {
-            // Keep a focused footer at the end even when the app count changes.
-            if (restoreLibrary) grid.post(this::focusLibrary);
-            else restoreFocus();
-        } else {
-            // A package change must not steal focus from a top button or the Inputs popup.
-            int pos = adapter.positionOf(returnKey);
-            lastFocused = Math.max(0, Math.min(pos >= 0 ? pos : returnSlot, adapter.appCount() - 1));
-            lastFocusedKey = adapter.keyAt(lastFocused);
-            if (pos < 0) hideDockGlow();
-        }
     }
 
     /** True when PackageManager reports apps changed since the last rebuild (one binder call). */
@@ -1005,35 +710,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return changed != null ? changed.getSequenceNumber() : since;
     }
 
-    private void reloadTiles() {
-        if (reordering) endReorder();   // an app installed or removed while reordering: keep the order so far
-        // Read these before reload(): rebinding can move focus to the first tile and overwrite them.
-        final String returnKey = lastFocusedKey;
-        final int returnSlot = lastFocused;
+    private void reloadApps() {
         adapter.reload();
         dockRevision = DockHistory.revision(this);
         if (posterHome != null) posterHome.reload();
-        lastFocusedKey = returnKey;
-        lastFocused = returnSlot;
         packageSequence = currentPackageSequence(packageSequence);
     }
 
-    /**
-     * Return to the app we left from, or the same slot if that app is gone. Always refocus: after
-     * reload() the view that holds focus may no longer show the app it had.
-     */
-    private void restoreFocus() {
-        final boolean returnToLibrary = libraryFocusPending;
-        final String returnKey = lastFocusedKey;
-        final int returnSlot = lastFocused;
-        grid.post(() -> {
-            int pos = adapter.positionOf(returnKey);
-            if (returnToLibrary || libraryFocusPending) focusLibrary();
-            else focusTile(pos >= 0 ? pos : returnSlot);
-        });
-    }
-
-    /** Any key on Home restarts the countdown to the idle clock. */
     @Override
     public void onUserInteraction() {
         super.onUserInteraction();
@@ -1052,7 +735,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         agentPlaybackResumed=false;
         super.onPause();
         cancelWallpaperPress();
-        if (posterHome != null && !reordering) posterHome.rememberControls();
+        if (posterHome != null) posterHome.rememberControls();
         panelMotion.clear();
         cancelLocalMenu();
         if (homeQuickPanel != null) homeQuickPanel.dismiss();
@@ -1063,13 +746,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         closePosterPicker();
         exitWallpaperOnly();
         root.removeCallbacks(showIdleClock);
-        endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
-        stopAmbientAnimation();
-        ambient.animate().cancel();
         handler.removeCallbacks(minuteTick);
-        cancelPendingFocusScroll();
-        if (appLibrary != null) appLibrary.close();
         if (openPopup != null) openPopup.dismiss();
         root.removeCallbacks(showIdleClock);
     }
@@ -1084,11 +762,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         tileRefresh.onStop();
     }
 
-    /**
-     * Another app needs the memory while Home is in the background: let go of every tile's artwork, and
-     * rebuild it when Home comes back. Not at UI_HIDDEN, the ordinary trip to an app, where keeping the
-     * tiles is what makes the return instant.
-     */
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
@@ -1102,10 +775,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (!due || started) return;
         adapter.clear();
-        // Detach the adapter too: with Home stopped no layout pass runs, so the tile views (and the bitmaps
-        // they hold) would stay attached until Home comes back. setAdapter(null) recycles them now.
-        grid.setAdapter(null);
-        grid.getRecycledViewPool().clear();
         tileRefresh.invalidate();
     }
 
@@ -1115,9 +784,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!hasFocus) {
             cancelWallpaperPress();
             cancelLocalMenu();
-        }
-        if (hasFocus) {
-            if (libraryFocusPending && appLibrary == null) focusLibrary();
         }
     }
 
@@ -1137,6 +803,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             posterChannels=null;
         }
         if (settingsControls != null) {
+            desktopSettings=null;
             settingsControls.setOnDismissListener(null);
             settingsControls.dismiss();
             settingsControls = null;
@@ -1151,8 +818,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean handleSettingsKey(KeyEvent event) {
         if (!isSettingsKey(event.getKeyCode())) return false;
         if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
-            open(settingsKeyPanel ? new Intent(this, QuickSettingsActivity.class)
-                    : systemIntent(Settings.ACTION_SETTINGS));
+            if (settingsKeyPanel) open(new Intent(this, QuickSettingsActivity.class));
+            else {
+                SystemSettings destination=SystemSettings.main(this);
+                if (destination!=null) open(destination.intent);
+                else showPosterMenu();
+            }
         }
         return true;
     }
@@ -1164,7 +835,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void showHomeQuickPanel() {
-        if (isFinishing() || isDestroyed() || homeQuickPanel != null || SidebarService.openForMenu()) return;
+        if (isFinishing() || isDestroyed() || homeQuickPanel != null) return;
         root.removeCallbacks(showIdleClock);
         homeQuickPanel = QuickSidebar.showOnHome(this,() -> {
             homeQuickPanel = null;
@@ -1173,10 +844,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (homeQuickPanel == null) restartIdleClock();
     }
 
-    // Only the topmost window can own a pending tap. The global service may intercept
-    // the second press before it reaches this window, so it owns that timer when bound.
+    // Only the topmost Home window owns the pending single tap.
     private void cancelPendingMenuTap() {
-        SidebarService.cancelHomeMenuTap();
         if(localSingleTap!=null) handler.removeCallbacks(localSingleTap);
         localSingleTap=null;
     }
@@ -1188,7 +857,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void onHomeMenuTap(Runnable action) {
-        if(SidebarService.running()) { SidebarService.onHomeTap(action); return; }
         if(localSingleTap!=null) handler.removeCallbacks(localSingleTap);
         localSingleTap=()->{ localSingleTap=null; action.run(); };
         handler.postDelayed(localSingleTap,SideKeys.DOUBLE_TAP_MS+25);
@@ -1208,9 +876,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             PosterChannelDialog bar=(PosterChannelDialog)owner;
             if(bar.canDismissFromMenu()) onHomeMenuTap(bar::dismissFromMenu);
         } else if(owner==null && !wallpaperOnly) {
-            int action=menuShortPressAction();
             onHomeMenuTap(()->{
-                if(canCustomizeMenuShortPress()) runMenuShortPressAction(action);
+                if(homeControlsReady()) openPosterChannels();
             });
         }
     }
@@ -1226,7 +893,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             cancelLocalMenu();
         }
         if(event.getAction()==KeyEvent.ACTION_MULTIPLE || !window.isShowing()
-                || !window.getWindow().getDecorView().hasWindowFocus() || SidebarService.openForMenu()) {
+                || !window.getWindow().getDecorView().hasWindowFocus()) {
             cancelLocalMenu();
             return true;
         }
@@ -1239,55 +906,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if(event.getAction()==KeyEvent.ACTION_DOWN && localMenuKeys.pendingTap()) cancelLocalMenu();
             return false;
         }
-        if(SidebarService.openForMenu()) return true;
-        if(!hasWindowFocus() || !allowsQuickPanel() || !wallpaperOnly && !canCustomizeMenuShortPress()
+        if(!hasWindowFocus() || !allowsQuickPanel() || !wallpaperOnly && !homeControlsReady()
                 || event.getAction()==KeyEvent.ACTION_MULTIPLE) return false;
         menuGesture(event,localMenuKeys,null);
         return true;
     }
 
-    private boolean canCustomizeMenuShortPress() {
-        return hasWindowFocus() && !isFinishing() && !reordering
+    private boolean homeControlsReady() {
+        return hasWindowFocus() && !isFinishing()
                 && settingsControls == null && posterChannels == null && homeQuickPanel == null
-                && !wallpaperOnly && appLibrary == null
+                && !wallpaperOnly
                 && (openPopup == null || !openPopup.isShowing());
     }
 
-    private int menuShortPressAction() {
-        return LauncherSettingsActivity.menuAction(getSharedPreferences(Config.SETTINGS_NAME,MODE_PRIVATE));
-    }
-
-    private void runMenuShortPressAction(int action) {
-        switch (action) {
-            case LauncherSettingsActivity.MENU_DEFAULT:
-                openPosterChannels();
-                break;
-            case LauncherSettingsActivity.MENU_GEAR:
-                showPosterMenu();
-                break;
-            case LauncherSettingsActivity.MENU_WALLPAPER_ONLY:
-                enterWallpaperOnly();
-                break;
-            case LauncherSettingsActivity.MENU_LAUNCHER_SETTINGS:
-                startActivityForResult(new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST);
-                break;
-            default:
-                break;
-        }
-    }
-
-    // ---- reorder ---------------------------------------------------------------------------------
-
-    /** Blue the glass turns while reorder mode is on. */
-    private static final int REORDER_ACCENT = 0xFF6EC1FF;
-
-    /**
-     * Reorder mode (top-bar button). While it is on, every key comes here first:
-     * - nothing carried: arrows move focus as usual; OK on a tile picks it up instead of opening the app;
-     *   Back ends the mode and saves the order.
-     * - a tile carried: arrows move it; Back (or OK) puts it down and the mode stays on for the next one.
-     * Other keys (volume, Home) pass through; leaving the launcher ends the mode and saves.
-     */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int wallpaperKey = event.getKeyCode();
@@ -1309,7 +940,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (wallpaperRelease(event)) exitWallpaperOnly();
                 return true; // Never launch the focused app with the same OK key.
             }
-        } else if (canCustomizeMenuShortPress() && wallpaperKey == KeyEvent.KEYCODE_BACK) {
+        } else if (homeControlsReady() && wallpaperKey == KeyEvent.KEYCODE_BACK) {
             if (wallpaperRelease(event)) enterWallpaperOnly();
             return true;
         }
@@ -1318,43 +949,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return true;
         }
         if (handleSettingsKey(event)) return true;
-        if (posterHome != null && !reordering && !wallpaperOnly && posterPicker == null) {
+        if (posterHome != null && !wallpaperOnly && posterPicker == null) {
             if (!posterHome.hasFocus()) posterHome.restore();
         }
-        if (!reordering) return super.dispatchKeyEvent(event);
-        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
-        int code = event.getKeyCode();
-        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
-                || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
-        boolean back = code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE;
-        if (movingKey != null) {
-            switch (code) {
-                case KeyEvent.KEYCODE_DPAD_LEFT:
-                case KeyEvent.KEYCODE_DPAD_RIGHT:
-                case KeyEvent.KEYCODE_DPAD_UP:
-                case KeyEvent.KEYCODE_DPAD_DOWN:
-                    if (down) moveBy(code);
-                    return true;
-                default:
-                    if (ok || back) {
-                        if (!down) drop();
-                        return true;
-                    }
-                    return super.dispatchKeyEvent(event);
-            }
-        }
-        if (back) {
-            if (!down) endReorder();
-            return true;
-        }
-        int pos = focusedTilePosition();
-        if (ok && grid.hasFocus()) {
-            // RecyclerView can briefly report NO_POSITION during a move or rebind. Still consume
-            // OK on the grid: falling through would let the focused card open its app in reorder mode.
-            if (!down && pos >= 0) pickUp(pos);
-            return true;
-        }
-        return super.dispatchKeyEvent(event);   // Arrows navigate the order grid.
+        return super.dispatchKeyEvent(event);
     }
 
     private boolean isInputKey(int code) {
@@ -1363,566 +961,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return false;
     }
 
-    /** Adapter position of the focused tile, or -1 when focus is not on a tile. */
-    private int focusedTilePosition() {
-        View f = getCurrentFocus();
-        if (f == null || f.getId() != R.id.card || !(f.getParent() instanceof View)) return -1;
-        return grid.getChildAdapterPosition((View) f.getParent());
-    }
-
-    private void pickUp(int pos) {
-        if (pos >= adapter.movableCount()) return;   // the "Default home" tile stays put
-        movingKey = adapter.keyAt(pos);
-        dimOthers();
-    }
-
-    /** Puts the carried tile down where it is; the mode stays on. */
-    private void drop() {
-        movingKey = null;
-        dimOthers();
-    }
-
-    /** While a tile is carried, every other tile is dimmed so the carried one stands out; otherwise all are full. */
-    private void dimOthers() {
-        for (int i = 0; i < grid.getChildCount(); i++) {
-            View item = grid.getChildAt(i);
-            item.setAlpha(tileAlpha(grid.getChildAdapterPosition(item)));
-        }
-    }
-
-    /** A tile's alpha: dim unless it is the carried one. */
-    private float tileAlpha(int pos) {
-        if (movingKey != null) {
-            return pos != RecyclerView.NO_POSITION && movingKey.equals(adapter.keyAt(pos)) ? 1f : 0.45f;
-        }
-        return 1f;
-    }
-
-    /** Ends the mode and saves the order if it changed since the mode started. */
-    private void endReorder() {
-        if (!reordering) return;
-        drop();
-        reordering = false;
-        adapter.setReordering(false);
-        glass.setAccent(0);
-        List<String> keys = adapter.movableKeys();
-        List<String> before = orderAtStart;
-        orderAtStart = null;
-        // fill_dock false: the dock is what the owner put there, saved with its size, so the empty slots that
-        // come back after the mode go after it (#499). With fill_dock true every dock slot holds an app anyway.
-        int limit = adapter.dockSlotCount();
-        int docked = Math.min(limit, keys.size());
-        if (fillDockLeavesSlots) {
-            docked = DockSlots.dockCount(keys, limit, dockInSession);
-            keys = DockSlots.dockFirst(keys, limit, dockInSession);
-        }
-        boolean changedDock = !dockAtStart.equals(new HashSet<>(keys.subList(0, docked)));
-        int savedDockSize = changedDock ? docked : Math.min(adapter.savedDockSize(), keys.size());
-        dockInSession = null;
-        dockAtStart = null;
-        if (!keys.equals(before) || changedDock) {
-            Order order = new Order(Order.dockKey(dockApps), keys, savedDockSize);
-            if (Order.save(Order.file(this), order)) {
-                adapter.setSavedOrder(Order.ranks(order, dockApps), Order.docked(order, dockApps));
-            } else {
-                Toast.makeText(this, R.string.reorder_not_saved, Toast.LENGTH_SHORT).show();
-            }
-        }
-        reloadTiles();
-        if (posterHome != null) {
-            findViewById(R.id.appOrderPanel).setVisibility(View.INVISIBLE);
-            posterHome.setVisibility(View.VISIBLE);
-            posterHome.restore();
-        }
-    }
-
-    /**
-     * Moves the carried tile one step. Left and Right wrap across rows, like a list; Up and Down move a whole row,
-     * and Down into a short last row lands on its last tile. Nothing moves past either end or up into the top bar.
-     */
-    private void moveBy(int keyCode) {
-        int from = adapter.positionOf(movingKey);
-        int n = adapter.movableCount();
-        if (from < 0 || from >= n) {
-            drop();
-            return;
-        }
-        int to;
-        // rtl_app_grid (Hebrew) mirrors the grid: position 0 is on the right, so Left moves towards the end.
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) to = rtlAppGrid ? from + 1 : from - 1;
-        else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) to = rtlAppGrid ? from - 1 : from + 1;
-        else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) to = from - COLUMNS;
-        else if (from + COLUMNS < n) to = from + COLUMNS;
-        else to = from / COLUMNS < (n - 1) / COLUMNS ? n - 1 : from;
-        if (to < 0 || to >= n || to == from) return;
-        keepScroll(() -> adapter.move(from, to));
-        // The owner carries this tile: where it lands decides whether it is in the dock, not dock_apps (#499).
-        if (to < adapter.dockSlotCount()) dockInSession.add(movingKey);
-        else dockInSession.remove(movingKey);
-        refocusAfterLayout(to);
-    }
-
-    /**
-     * Applies an adapter change without the grid jumping. After a move the layout manager anchors on the focused
-     * tile, keeping it at its old place on screen and shifting every other row; pinning the first visible row at its
-     * current offset as the next layout's anchor keeps the scroll where it was. onTileFocused still scrolls
-     * afterwards if the moved tile itself ends up off screen.
-     */
-    private void keepScroll(Runnable change) {
-        GridLayoutManager lm = (GridLayoutManager) grid.getLayoutManager();
-        int first = lm.findFirstVisibleItemPosition();
-        View firstView = first != RecyclerView.NO_POSITION ? lm.findViewByPosition(first) : null;
-        int offset = firstView != null ? lm.getDecoratedTop(firstView) - grid.getPaddingTop() : 0;
-        change.run();
-        if (firstView != null) lm.scrollToPositionWithOffset(first, offset);
-    }
-
-    /**
-     * Once the grid has applied the change, put the glass (and focus, if the move dropped it) on the tile at pos.
-     * The grid has a fixed size, so it applies adapter changes on the next animation frame rather than in a layout
-     * pass; until then it cannot find the tile by position. Wait frame by frame (at most 10) for that. No focus
-     * change fires for a moved tile, so focusTile's already-focused path calls onTileFocused itself.
-     */
-    private void refocusAfterLayout(int pos) {
-        grid.postOnAnimation(new Runnable() {
-            int frames;
-
-            @Override
-            public void run() {
-                if ((grid.hasPendingAdapterUpdates() || grid.isLayoutRequested()) && ++frames < 10) {
-                    grid.postOnAnimation(this);
-                    return;
-                }
-                focusTile(pos);
-                dimOthers();   // views that came into view or were rebound during the move
-            }
-        });
-    }
-
     @Override
     public void onBackPressed() {
         if (posterPicker != null) closePosterPicker();
-        else if (canCustomizeMenuShortPress()) enterWallpaperOnly();
-    }
-
-    // ---- glass highlight -------------------------------------------------------------------------
-
-    @Override
-    public void onLibraryRequested() {
-        if (appLibrary != null) appLibrary.close();
-        if (openPopup != null) openPopup.dismiss();
-        libraryFocusPending = false;
-        appLibrary = new AppLibraryDialog(this, animations, reducedMotion, adapter::containsPackage, () -> reloadApps(false), () -> {
-            appLibrary = null;
-            openPopup = null;
-            libraryFocusPending = true;
-            grid.post(() -> {
-                if (libraryFocusPending && appLibrary == null && hasWindowFocus() && !isFinishing()) focusLibrary();
-            });
-        });
-        openPopup = appLibrary.popup;
-        appLibrary.show();
-    }
-
-    @Override
-    public void onTileFocused(int position, View card) {
-        if (!reordering) return;
-        lastFocused = position;
-        lastFocusedKey = adapter.keyAt(position);
-        // Focus restored before the first layout (cold start): the tile has no size yet, and the glass
-        // would be sized to 2*pad. Run again once the tile is laid out.
-        if (card.getWidth() == 0) {
-            card.post(() -> {
-                if (card.isFocused() && card.getWidth() > 0) onTileFocused(position, card);
-            });
-            return;
-        }
-        // Tile rect in root coordinates, using layout positions (ignores the scale animation).
-        Rect r = tileRect;
-        r.set(0, 0, card.getWidth(), card.getHeight());
-        root.offsetDescendantRectToMyCoords(card, r);
-        float pad = 6f * density;        // matches GlassView's glow inset
-        float scale = adapter.focusScale();
-        float w = card.getWidth() * scale + 2 * pad;
-        float h = card.getHeight() * scale + 2 * pad;
-        float x = r.exactCenterX() - w / 2f;
-        float y = r.exactCenterY() - h / 2f - (advancedEffects ? 4f * density : 0f);
-
-        ViewGroup.LayoutParams lp = glass.getLayoutParams();
-        if (lp.width != (int) w || lp.height != (int) h || card.getWidth() != glassCardW) {
-            lp.width = (int) w;
-            lp.height = (int) h;
-            glass.setLayoutParams(lp);
-            // GlassView draws its slab inset by pad, i.e. exactly over the zoomed tile: same corners as the tile.
-            glass.setRadius(AppAdapter.cornerRadius(card.getWidth(), density) * scale);
-        }
-        glassCardW = card.getWidth();
-        glassTargetX = x;
-        glassTargetY = y;
-        boolean coloured = appGlow;
-        int accent = coloured ? adapter.ambientColorAt(position) : 0;
-        if (coloured && accent != glassAccent) {
-            glassAccent = accent;
-            glass.setAccent(accent);
-        }
-        if (!glassShown) {
-            springX.cancel();
-            springY.cancel();
-            glass.setTranslationX(x);
-            glass.setTranslationY(y);
-            if (animations && !reducedMotion) glass.animate().alpha(1f).setDuration(180).start();
-            else glass.setAlpha(1f);
-            glassShown = true;
-        } else if (!animations) {
-            springX.cancel();
-            springY.cancel();
-            glass.setTranslationX(x);
-            glass.setTranslationY(y);
-        } else {
-            springX.animateToFinalPosition(x);
-            springY.animateToFinalPosition(y - glassScrollShift);
-        }
-        View item = (View) card.getParent();
-        if (dockRow && position < COLUMNS) {
-            // Dock: park it at the bottom of the screen.
-            int decoratedTop = item.getTop() - (int) (6 * density);
-            int dy = decoratedTop - grid.getPaddingTop();
-            // A 1px mismatch used to start a scroll on every dock move. Only scroll when the row is
-            // actually off; reduced motion does it in one jump so it does not fight the highlight.
-            boolean scroll = Math.abs(dy) > (int) (8 * density);
-            if (scroll) {
-                if (!animations || reducedMotion) grid.scrollBy(0, dy);
-                else grid.smoothScrollBy(0, dy);
-            }
-            showDockGlow(position);
-        } else {
-            // Below the dock (or in a plain grid) the glow follows the tile without the big name; letting it
-            // fade out left the grid on plain black.
-            showGlowOnly(position);
-            // Scroll just enough so the whole glass (not only the tile) is visible.
-            revealRect.set(0, -(int) pad * 2, item.getWidth(), item.getHeight() + (int) pad);
-            grid.requestChildRectangleOnScreen(item, revealRect, reducedMotion);
-        }
-    }
-
-    /** Refits the glass to the focused holder once the grid layout and tile dimensions settle. */
-    private void refitGlass() {
-        if (!reordering || isDestroyed() || adapter.appCount() == 0 || libraryFocusPending) return;
-        int pos = Math.max(0, Math.min(lastFocused, adapter.appCount() - 1));
-        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
-        View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
-        if (card == null || card.getWidth() <= 0 || !card.isFocused()) return;
-        float pad = 6f * density;
-        float scale = adapter.focusScale();
-        int w = (int) (card.getWidth() * scale + 2 * pad);
-        int h = (int) (card.getHeight() * scale + 2 * pad);
-        Rect box = tileRect;
-        box.set(0, 0, card.getWidth(), card.getHeight());
-        root.offsetDescendantRectToMyCoords(card, box);
-        boolean moved = Math.abs(box.exactCenterX() - w / 2f - glassTargetX) > 2 * density
-                || Math.abs(box.exactCenterY() - h / 2f - (advancedEffects ? 4 * density : 0) - glassTargetY) > 2 * density;
-        if (!glassShown || moved || card.getWidth() != glassCardW || glass.getWidth() != w || glass.getHeight() != h) {
-            if (moved) glassShown = false;
-            onTileFocused(pos, card);
-        }
-    }
-
-    // The order panel still uses the focus glow. Its retired title and artwork never appear.
-    private void showDockGlow(int position) {
-        if (!ambientGlow) return;
-        String label = adapter.labelAt(position);
-        int color = adapter.ambientColorAt(position);
-        if (!animations || reducedMotion) {
-            ambient.animate().cancel();
-            setAmbient(color);
-            ambient.setAlpha(1f);
-        } else if (glowingDockLabel == null) {
-            stopAmbientAnimation();
-            ambient.animate().cancel();
-            setAmbient(color);
-            ambient.animate().alpha(1f).setDuration(600).start();
-        } else if (!label.equals(glowingDockLabel)) {
-            if (advancedEffects) transitionAmbient(color);
-            else if (color != ambientColor) {
-                ambient.animate().alpha(0.35f).setDuration(200).withEndAction(() -> {
-                    setAmbient(color);
-                    ambient.animate().alpha(1f).setDuration(500).start();
-                }).start();
-            }
-        }
-        glowingDockLabel = label;
-    }
-
-    private Drawable homeEdges() {
-        Bitmap edge = Bitmap.createBitmap(8, 256, Bitmap.Config.ARGB_8888);
-        Paint paint = new Paint();
-        paint.setShader(new LinearGradient(0, 0, 0, 256,
-                new int[]{0xa0101927, 0x00101927, 0x00101927, 0x89101927, 0xcb101927},
-                new float[]{0f, .22f, .50f, .775f, 1f}, Shader.TileMode.CLAMP));
-        new Canvas(edge).drawRect(0, 0, 8, 256, paint);
-        BitmapDrawable drawable = new BitmapDrawable(getResources(), edge);
-        drawable.setGravity(Gravity.FILL);
-        return drawable;
-    }
-
-    /**
-     * The glow used to be a full-screen radial GradientDrawable. On Android 10 that drawable is
-     * drawn on the CPU, so fading it for half a second redrew 1920×1080 every frame and the
-     * highlight looked like it was running at a few frames per second. A small bitmap stretched
-     * over the screen is one texture. It is painted once in white and tinted with the app's colour,
-     * so changing apps neither repaints it on the CPU (about 11 ms) nor uploads it again.
-     */
-    private void setAmbient(int color) {
-        if (color == ambientColor && ambient.getBackground() != null) return;
-        ambientColor = color;
-        BitmapDrawable glow = (BitmapDrawable) ambient.getBackground();
-        if (glow == null) {
-            int w = 480;
-            int h = 270;
-            Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(bmp);
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            if (Config.GLOW_HORIZON.equals(glowStyle)) {
-                // The colour washes down from the top edge and fades out three quarters of the way down,
-                // with a brighter band along the top like light over a horizon.
-                paint.setShader(new LinearGradient(0, 0, 0, h * 0.75f,
-                        new int[]{0x66FFFFFF, 0x24FFFFFF, 0x00FFFFFF},
-                        new float[]{0f, 0.4f, 1f},
-                        Shader.TileMode.CLAMP));
-                canvas.drawRect(0, 0, w, h, paint);
-                paint.setShader(new RadialGradient(
-                        w * 0.5f, -h * 0.25f, w * 0.55f,
-                        new int[]{0x40FFFFFF, 0x00FFFFFF},
-                        null,
-                        Shader.TileMode.CLAMP));
-            } else {
-                paint.setShader(new RadialGradient(
-                        w * 0.32f, h * 0.42f, w * 0.62f,
-                        new int[]{0x5CFFFFFF, 0x26FFFFFF, 0x00FFFFFF},
-                        new float[]{0f, 0.45f, 1f},
-                        Shader.TileMode.CLAMP));
-            }
-            canvas.drawRect(0, 0, w, h, paint);
-            glow = new BitmapDrawable(getResources(), bmp);
-            glow.setGravity(Gravity.FILL);
-            ambient.setBackground(glow);
-        }
-        // The default tint mode, SRC_IN, keeps the mask's alpha and takes the colour from the tint.
-        glow.setTint(0xFF000000 | color);
-    }
-
-    private void transitionAmbient(int color) {
-        // A rapid focus change continues from the colour actually displayed on screen.
-        stopAmbientAnimation();
-        ambient.animate().cancel();
-        if (color == ambientColor) {
-            ambient.animate().alpha(1f).setDuration(180).start();
-            return;
-        }
-        ambient.animate().alpha(1f).setDuration(180).start();
-        ambientAnimator = ValueAnimator.ofObject(new ArgbEvaluator(), ambientColor, color);
-        ambientAnimator.setDuration(360);
-        ambientAnimator.addUpdateListener(animation -> setAmbient((int) animation.getAnimatedValue()));
-        ambientAnimator.start();
-    }
-
-    private void stopAmbientAnimation() {
-        if (ambientAnimator != null) {
-            ambientAnimator.cancel();
-            ambientAnimator = null;
-        }
-    }
-
-    /**
-     * Grid tiles (every tile with dock_row false): the glow behind the grid takes the focused tile's colour; the big
-     * name above the dock does not show (every grid tile has its name underneath).
-     */
-    private void showGlowOnly(int position) {
-        if (!ambientGlow) return;
-        int color = adapter.ambientColorAt(position);
-        stopAmbientAnimation();
-        ambient.animate().cancel();
-        glowingDockLabel = null;
-        if (!animations || reducedMotion) {
-            setAmbient(color);
-            ambient.setAlpha(1f);
-            return;
-        }
-        if (color == ambientColor && ambient.getBackground() != null) {
-            ambient.animate().alpha(1f).setDuration(300).start();
-            return;
-        }
-        // Match the dock's transition.
-        ambient.animate().alpha(0.35f).setDuration(ambient.getAlpha() > 0.35f ? 200 : 0).withEndAction(() -> {
-            setAmbient(color);
-            ambient.animate().alpha(1f).setDuration(500).start();
-        }).start();
-    }
-
-    private void hideDockGlow() {
-        if (glowingDockLabel == null) return;
-        stopAmbientAnimation();
-        ambient.animate().cancel();
-        glowingDockLabel = null;
-        if (animations && !reducedMotion) ambient.animate().alpha(0f).setDuration(300).start();
-        else ambient.setAlpha(0f);
-    }
-
-    private void hideGlass() {
-        if (!glassShown) return;
-        glassShown = false;
-        glass.animate().cancel();
-        if (animations && !reducedMotion) glass.animate().alpha(0f).setDuration(160).start();
-        else glass.setAlpha(0f);
-    }
-
-    // ---- navigation ------------------------------------------------------------------------------
-
-    @Override
-    public boolean onTileVerticalKey(int position, int keyCode) {
-        int count = adapter.appCount();
-        int target;
-        // Horizontal: swallow the key at a row's ends so focus never wraps to the next row or
-        // escapes up into the top bar. Mid-row moves fall through to the default focus search.
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            boolean forward = rtlAppGrid ? keyCode == KeyEvent.KEYCODE_DPAD_LEFT : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
-            if (forward && position == adapter.focusablePosition(count - 1) && adapter.isLibraryAt(count)) {
-                focusLibrary();
-                return true;
-            }
-            return GridNavigation.atHorizontalEdge(position, count, COLUMNS,
-                    rtlAppGrid, keyCode == KeyEvent.KEYCODE_DPAD_LEFT);
-        }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            if (position < COLUMNS) return true;
-            target = position - COLUMNS;
-        } else {
-            int lastRowStart = ((count - 1) / COLUMNS) * COLUMNS;
-            if (position >= lastRowStart) {
-                if (adapter.isLibraryAt(count)) focusLibrary();
-                return true;
-            }
-            target = Math.min(position + COLUMNS, count - 1);
-        }
-        focusTile(target);
-        // The default focus search clicks for Left/Right; Up/Down are handled here, so click for them too.
-        grid.playSoundEffect(keyCode == KeyEvent.KEYCODE_DPAD_UP
-                ? SoundEffectConstants.NAVIGATION_UP : SoundEffectConstants.NAVIGATION_DOWN);
-        return true;
-    }
-
-    @Override public void onLibraryFocused() {
-        libraryFocusPending = false;
-        hideGlass();
-        hideDockGlow();
-    }
-
-    @Override public void onLibraryUp() {
-        if (adapter.appCount() == 0) return;
-        int lastRow = ((adapter.appCount() - 1) / COLUMNS) * COLUMNS;
-        focusTile(Math.min(lastRow + lastFocused % COLUMNS, adapter.appCount() - 1));
-    }
-
-    private void focusLibrary() {
-        cancelPendingFocusScroll();
-        if (!reordering) {
-            libraryFocusPending = false;
-            return;
-        }
-        int position = adapter.appCount();
-        if (!adapter.isLibraryAt(position)) return;
-        RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
-        if (holder != null) {
-            View button = holder.itemView.findViewById(R.id.btnLibrary);
-            Rect visible = new Rect();
-            if (button.getGlobalVisibleRect(visible) && visible.height() >= button.getHeight()) {
-                if (button.requestFocus()) libraryFocusPending = false;
-                return;
-            }
-        }
-        if (!animations) {
-            grid.scrollToPosition(position);
-            grid.post(() -> {
-                if (appLibrary != null || !hasWindowFocus()) return;
-                RecyclerView.ViewHolder footer = grid.findViewHolderForAdapterPosition(adapter.appCount());
-                if (footer != null && adapter.isLibraryAt(adapter.appCount())
-                        && footer.itemView.findViewById(R.id.btnLibrary).requestFocus()) libraryFocusPending = false;
-            });
-            return;
-        }
-        pendingFocusScroll = new RecyclerView.OnScrollListener() {
-            @Override public void onScrollStateChanged(@NonNull RecyclerView rv, int state) {
-                if (state != RecyclerView.SCROLL_STATE_IDLE) return;
-                rv.removeOnScrollListener(this);
-                if (pendingFocusScroll != this) return;
-                pendingFocusScroll = null;
-                RecyclerView.ViewHolder footer = rv.findViewHolderForAdapterPosition(position);
-                if (footer != null && footer.itemView.findViewById(R.id.btnLibrary).requestFocus())
-                    libraryFocusPending = false;
-            }
-        };
-        grid.addOnScrollListener(pendingFocusScroll);
-        grid.smoothScrollToPosition(position);
-    }
-
-    private void cancelPendingFocusScroll() {
-        if (pendingFocusScroll != null) {
-            grid.removeOnScrollListener(pendingFocusScroll);
-            pendingFocusScroll = null;
-            grid.stopScroll();
-        }
-    }
-
-    private void focusTile(int position) {
-        if (posterHome != null && !reordering) {
-            if (posterPicker == null && !wallpaperOnly) posterHome.restore();
-            return;
-        }
-        libraryFocusPending = false;
-        cancelPendingFocusScroll();
-        if (adapter.appCount() == 0) {
-            if (adapter.isLibraryAt(0)) focusLibrary();
-            return;
-        }
-        final int pos = adapter.focusablePosition(Math.max(0, Math.min(position, adapter.appCount() - 1)));
-        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
-        if (vh != null) {
-            View card = vh.itemView.findViewById(R.id.card);
-            // Already focused (e.g. back from an app): no focus change fires, so restore the glass by hand.
-            if (card.isFocused()) onTileFocused(pos, card);
-            else card.requestFocus();
-            return;
-        }
-        // Not laid out yet: scroll there, then focus once the scroll settles.
-        if (!animations) {
-            grid.scrollToPosition(pos);
-            grid.post(() -> {
-                RecyclerView.ViewHolder h = grid.findViewHolderForAdapterPosition(pos);
-                if (h != null) h.itemView.findViewById(R.id.card).requestFocus();
-            });
-            return;
-        }
-        pendingFocusScroll = new RecyclerView.OnScrollListener() {
-            @Override
-            public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) {
-                if (newState != RecyclerView.SCROLL_STATE_IDLE) return;
-                rv.removeOnScrollListener(this);
-                if (pendingFocusScroll != this) return;
-                pendingFocusScroll = null;
-                RecyclerView.ViewHolder h = rv.findViewHolderForAdapterPosition(pos);
-                View target = h != null ? h.itemView.findViewById(R.id.card) : rv.getChildAt(0);
-                if (target != null) target.requestFocus();
-            }
-        };
-        grid.addOnScrollListener(pendingFocusScroll);
-        grid.smoothScrollToPosition(pos);
-    }
-
-    // ---- top bar ---------------------------------------------------------------------------------
-
-    /** Every settings entry shares the standard intent and the vendor fallback (SystemSettings). */
-    private Intent systemIntent(String standardAction) {
-        return SystemSettings.intent(this, standardAction);
+        else if (homeControlsReady()) enterWallpaperOnly();
     }
 
     private void open(Intent i) {
@@ -1941,7 +983,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /** Use the system chooser when one is available. */
-    private void showInputs() {
+    void showInputs() {
         if (!SidebarDestinations.openSystemInputs(this)) showAvailableInputs();
     }
 
@@ -2100,17 +1142,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return popup;
     }
 
-    /** Drop in: fade and unfold from the top edge, hanging under the anchor pill. */
-    private void dropIn(PopupWindow popup, View panel, View anchor, int gravity) {
-        panel.setAlpha(0f);
-        panel.setPivotY(0f);
-        panel.setScaleY(0.92f);
-        panel.setTranslationY(-8 * density);
-        popup.showAsDropDown(anchor, 0, (int) (10 * density), gravity);
-        panel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(reducedMotion ? Motion.REDUCED_MS : 220)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
-    }
-
     private void addSeparator(LinearLayout rows) {
         View line = new View(this);
         line.setBackgroundColor(0x1FFFFFFF);
@@ -2147,7 +1178,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- launcher settings and application menu ---------------------------------------------------
 
-    @Override public void onTileLongPress(int position, View card) {
+    void onTileLongPress(int position, View card) {
         if (settingsControls!=null || isFinishing() || isDestroyed()) return;
         String pkg=adapter.packageAt(position);
         if (pkg==null || getPackageName().equals(pkg)) return;
@@ -2155,7 +1186,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int accent=posterHome==null ? PosterRibbon.SKY : posterHome.menuStyle().marker;
         root.removeCallbacks(showIdleClock);
         settingsControls=AppActionMenu.open(this,card,pkg,label,accent,
-                () -> { if (dockRevision!=DockHistory.revision(this)) reloadApps(false); },
+                () -> { if (dockRevision!=DockHistory.revision(this)) reloadApps(); },
                 () -> {
                     settingsControls=null;
                     if (posterHome!=null && !wallpaperOnly) posterHome.restore();

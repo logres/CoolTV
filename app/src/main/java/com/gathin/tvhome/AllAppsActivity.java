@@ -334,7 +334,7 @@ public final class AllAppsActivity extends Activity {
             v.setBackground(focused ? new PosterRibbon(PosterRibbon.PAPER,accent) : null);
             label.setTextColor(focused ? PosterStyle.INK : Color.WHITE);
             focusIcon(icon.getDrawable(), focused);
-            icon.animate().scaleX(focused ? 1.055f : 1f).scaleY(focused ? 1.055f : 1f).setDuration(130).start();
+            EdgeMotion.focus(icon,focused ? 1.055f : 1f,130);
         });
         card.setOnClickListener(v -> launch(app));
         card.setOnLongClickListener(v -> { showMenu(app,v); return true; });

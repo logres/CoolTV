@@ -21,15 +21,24 @@ final class EdgeMotion {
     // Main and the key service share the same process. No Activity in static state and
     // no theme or media scans on the service's double tap.
     private static Boolean enabled;
-    static void configure(Config config) { enabled = config.animations && !config.reducedMotion; }
+    static void configure(Config config) { setEnabled(config.animations); }
+    static void setEnabled(boolean value) { enabled=value; }
 
     static boolean allowed(View view) {
         if (!ValueAnimator.areAnimatorsEnabled()) return false;
         if (enabled != null) return enabled;
         android.content.Context c = view.getContext();
-        return !c.getResources().getBoolean(R.bool.reduced_motion)
-                && c.getSharedPreferences(Config.SETTINGS_NAME, 0)
+        return c.getSharedPreferences(Config.SETTINGS_NAME, 0)
                 .getBoolean("animations", c.getResources().getBoolean(R.bool.animations));
+    }
+
+    static void focus(View view,float target,int ms) {
+        view.animate().cancel();
+        if(allowed(view)) view.animate().scaleX(target).scaleY(target).setDuration(ms).start();
+        else {
+            view.setScaleX(target);
+            view.setScaleY(target);
+        }
     }
 
     private View outgoing;

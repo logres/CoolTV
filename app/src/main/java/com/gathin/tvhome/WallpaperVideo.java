@@ -6,7 +6,7 @@ import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 
-/** All three surfaces need composited video. A silent thumbnail doesn't need an audio decoder. */
+/** Previews and Home start on a composited texture. Fullscreen can reuse this player on a SurfaceView. A silent thumbnail doesn't need an audio decoder. */
 final class WallpaperVideo {
     private WallpaperVideo() {}
 

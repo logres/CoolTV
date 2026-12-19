@@ -23,6 +23,13 @@ final class SidebarDestinations {
 
     private final EnumMap<SideTools, List<Target>> destinations = new EnumMap<>(SideTools.class);
 
+    private final EnumMap<SideTools, Integer> labels = new EnumMap<>(SideTools.class);
+
+    int title(SideTools tool) {
+        Integer label = labels.get(tool);
+        return label == null ? tool.title : label;
+    }
+
     SidebarDestinations(Context context) {
         List<Target> inputs = inputPickers(context);
         if (MainActivity.hasQuickPanelInputs(context)) {
@@ -30,19 +37,19 @@ final class SidebarDestinations {
             inputs.add(() -> openActivity(context, open));
         }
         destinations.put(SideTools.SOURCE, inputs);
-        set(SideTools.DISPLAY, context, Settings.ACTION_DISPLAY_SETTINGS, Settings.ACTION_SOUND_SETTINGS);
-        set(SideTools.NETWORK, context, Settings.ACTION_WIFI_SETTINGS);
-        set(SideTools.DEVICES, context, Settings.ACTION_BLUETOOTH_SETTINGS);
-        set(SideTools.SETTINGS, context, Settings.ACTION_SETTINGS);
+        route(SideTools.DISPLAY, context, SystemSettings.picture(context));
+        route(SideTools.NETWORK, context, SystemSettings.network(context));
+        destinations.put(SideTools.DEVICES, activityTargets(context, new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+        route(SideTools.SETTINGS, context, SystemSettings.main(context));
         destinations.put(SideTools.GAMEPAD, XiaomiSidebar.gamepad(context));
         put(SideTools.LAMP, XiaomiSidebar.lamp(context));
         put(SideTools.BRIGHTNESS, XiaomiSidebar.brightness(context));
     }
 
-    private void set(SideTools tool, Context context, String... actions) {
-        List<Target> targets = new ArrayList<>();
-        for (String action : actions) targets.addAll(activityTargets(context, new Intent(action)));
-        destinations.put(tool, targets);
+    private void route(SideTools tool, Context context, SystemSettings route) {
+        if (route == null) return;
+        labels.put(tool, route.title);
+        put(tool, () -> openActivity(context, route.intent));
     }
 
     private void put(SideTools tool, Target target) {
@@ -57,6 +64,10 @@ final class SidebarDestinations {
     boolean open(SideTools tool) {
         List<Target> targets = destinations.get(tool);
         return targets != null && openFirst(targets);
+    }
+
+    static boolean hasSystemInputs(Context context) {
+        return !inputPickers(context).isEmpty();
     }
 
     static boolean openSystemInputs(Context context) {

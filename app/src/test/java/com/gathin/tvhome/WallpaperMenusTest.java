@@ -17,7 +17,7 @@ public class WallpaperMenusTest {
 
     @Test public void filterMarksTheSavedValueSeparatelyFromTheCursor() {
         WallpaperMenu p=WallpaperMenus.filter(2,"山海风景","海报");
-        assertEquals(Arrays.asList("全部类型","静态图","视频","带音轨","作品集","来源"),names(p));
+        assertEquals(Arrays.asList("全部类型","静态图","视频","带音轨","系列","来源"),names(p));
         assertTrue(p.current().checked);
         assertEquals("视频",p.current().label);
         p.move(2);
@@ -38,29 +38,30 @@ public class WallpaperMenusTest {
         assertNotEquals(GallerySources.key(kit),GallerySources.key(oss));
     }
 
-    @Test public void gearKeepsInputsFirstAndOneDesktop() {
-        WallpaperMenu menu=WallpaperMenus.gear();
-        assertEquals(Arrays.asList("输入源","壁纸预设","桌面设置","网络","电视设置"),names(menu));
-        assertTrue(menu.current().opens);
-        WallpaperMenu home=WallpaperMenus.desktop("壁纸预设",true);
-        assertEquals(Arrays.asList("菜单键","快捷侧栏","高级"),names(home));
-        assertEquals("壁纸预设",home.rows.get(0).value);
-        assertEquals("跨应用",home.rows.get(1).value);
-        assertEquals(Arrays.asList("菜单键","快捷侧栏","高级"),names(WallpaperMenus.desktop("默认",false)));
-        WallpaperMenu extra=WallpaperMenus.advanced(true,false);
-        assertEquals(Arrays.asList("动画","增强效果","默认桌面","电视设置","恢复主题"),names(extra));
-        assertEquals("开",extra.rows.get(0).value);
-        assertEquals("关",extra.rows.get(1).value);
-        assertTrue(extra.rows.get(1).toggle);
-        assertEquals(2,extra.separator);
-        assertEquals(1,WallpaperMenus.advanced(false,false).separator);
+    @Test public void gearSeparatesDesktopAndSystem() {
+        WallpaperMenus.Gear gear=new WallpaperMenus.Gear(true,"小米电视设置");
+        assertEquals(Arrays.asList("输入源","小米电视设置","桌面设置"),names(gear.page));
+        assertEquals(WallpaperMenus.Setting.DESKTOP,gear.action(2));
+        assertEquals(WallpaperMenus.Setting.DESKTOP,new WallpaperMenus.Gear(false,null).action(0));
+        WallpaperMenus.Gear desktop=new WallpaperMenus.Gear(true,"CoolTV","主题壁纸","已开启");
+        assertTrue(desktop.page.rows.get(0).toggle);
+        assertFalse(desktop.page.rows.get(0).opens);
+        assertEquals("开",desktop.page.rows.get(0).value);
+        assertEquals(Arrays.asList("界面动效","默认桌面","存储空间","恢复主题壁纸","跨应用侧栏"),names(desktop.page));
+        assertEquals("扩展",desktop.page.lower);
+        assertEquals(WallpaperMenus.Setting.SIDEBAR,desktop.action(desktop.page.separator));
+        assertEquals("已开启",desktop.page.rows.get(desktop.page.separator).value);
+        assertTrue(desktop.page.center(4)+55<1020);
+        WallpaperMenu minimal=new WallpaperMenus.Gear(false,null,null,null).page;
+        assertEquals("关",minimal.rows.get(0).value);
+        assertEquals(Arrays.asList("界面动效","存储空间"),names(minimal));
     }
 
-    @Test public void longCollectionSelectionCanScroll() {
-        WallpaperMenu longList=WallpaperMenus.choose("作品集","folder",
-                new String[]{"全部","a","b","c","d","e","f","g"},7);
-        assertEquals("g",longList.current().label);
-        assertTrue(longList.current().checked);
-        assertEquals(8,longList.end());
+    @Test public void extensionRequiresAnExplicitChoice() {
+        WallpaperMenu local=WallpaperMenus.sidebar(false);
+        assertEquals("返回",local.current().label);
+        assertEquals("前往无障碍设置",local.rows.get(1).label);
+        assertFalse(local.rows.get(1).opens);
+        assertEquals(Arrays.asList("返回","停用扩展"),names(WallpaperMenus.sidebar(true)));
     }
 }

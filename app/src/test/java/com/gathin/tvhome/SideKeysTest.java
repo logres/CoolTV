@@ -93,4 +93,21 @@ public class SideKeysTest {
         assertFalse(k.event(ok,false,74,0,false,false).consume);
     }
 
+
+    @Test public void extensionLeavesHomeGesturesAloneAndFinishesAnOwnedRelease() {
+        SideKeys service=new SideKeys(400);
+        SideKeys home=new SideKeys(400);
+        for(int i=0;i<4;i++) {
+            boolean down=i%2==0;
+            assertFalse(service.finishOwnedPress(SideKeys.MENU,down,0));
+            SideKeys.Reply result=home.event(SideKeys.MENU,down,100+i*60,0,false,false);
+            assertEquals(i==3,result==SideKeys.Reply.OPEN);
+        }
+        assertFalse(service.event(SideKeys.MENU,true,400,0,false,false).consume);
+        assertFalse(service.event(SideKeys.MENU,false,470,0,false,false).consume);
+        assertTrue(service.event(SideKeys.MENU,true,510,0,false,false).consume);
+        assertTrue(service.finishOwnedPress(SideKeys.MENU,false,0));
+        assertFalse(service.finishOwnedPress(SideKeys.MENU,true,0));
+        assertFalse(service.finishOwnedPress(SideKeys.MENU,false,0));
+    }
 }

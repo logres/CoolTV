@@ -33,7 +33,7 @@ final class ClockScene {
         @Override
         public void run() {
             moveClock();
-            shiftGlow();
+            if(EdgeMotion.allowed(content)) shiftGlow();
             handler.postDelayed(this, MOVE_MS);
         }
     };
@@ -55,7 +55,8 @@ final class ClockScene {
         content.setAlpha(0f);
         content.post(() -> {
             placeClock();
-            content.animate().alpha(1f).setDuration(1200).start();
+            if(EdgeMotion.allowed(content)) content.animate().alpha(1f).setDuration(1200).start();
+            else content.setAlpha(1f);
         });
         handler.removeCallbacks(tick);
         handler.postDelayed(tick, MOVE_MS);
@@ -67,6 +68,7 @@ final class ClockScene {
     }
 
     private void moveClock() {
+        if(!EdgeMotion.allowed(content)) { placeClock(); return; }
         content.animate().alpha(0f).setDuration(900).withLayer().withEndAction(() -> {
             placeClock();
             content.animate().alpha(1f).setDuration(1200).withLayer().start();

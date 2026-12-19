@@ -93,7 +93,7 @@ java tools/PairTv.java add --serial TV_SERIAL --bucket another-private-bucket --
 
 ## 6. 更换密钥或解绑
 
-在阿里云 RAM 停用该电视专用的 AccessKey，然后在电视选择「壁纸 → 图库 → 来源 → OSS → 管理 → 断开」。这会停止该桶的壁纸和图标同步，移除访问凭证，保留已下载的壁纸、预设与独立本地图标库。需要保留该桶中的图标时，先到「图标」打开这套库并选择「存到本地」。轮换密钥时只解绑对应仓库，再用 `add` 重新配对。新增其他桶可直接用 `add`。电视遗失时，可直接在 RAM 停用对应密钥。[停用 RAM AccessKey](https://www.alibabacloud.com/help/en/ram/user-guide/disable-an-accesskey-pair-of-a-ram-user)
+在阿里云 RAM 停用该电视专用的 AccessKey，然后在电视选择「壁纸 → 图库 → 来源 → OSS → 管理 → 断开」。这会停止该桶的壁纸和图标同步，移除访问凭证，保留预设与独立本地图标库。未被引用的订阅壁纸进入 7 天回收期。需要保留该桶中的图标时，先到「图标」打开这套库并选择「存到本地」。轮换密钥时只解绑对应仓库，再用 `add` 重新配对。新增其他桶可直接用 `add`。电视遗失时，可直接在 RAM 停用对应密钥。[停用 RAM AccessKey](https://www.alibabacloud.com/help/en/ram/user-guide/disable-an-accesskey-pair-of-a-ram-user)
 
 ## 离线测试配对工具
 

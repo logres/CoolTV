@@ -22,25 +22,25 @@ public final class WallpaperRetirementTest {
 
     @Rule public TemporaryFolder disk = new TemporaryFolder();
 
-    @Test public void oldImportGetsGraceAndStaysWhileReferencedByAPreset() throws Exception {
+    @Test public void oldSubscriptionGetsGraceAndStaysWhileReferencedByAPreset() throws Exception {
         File cache = disk.newFolder("cache");
-        WallpaperFeed.Item before = item("one", true);
-        WallpaperFeed.Item after = item("two", true);
+        WallpaperFeed.Item before = item("one", false);
+        WallpaperFeed.Item after = item("two", false);
         Path oldFile = Files.write(before.local(cache).toPath(), CONTENT);
         Path current = Files.write(after.local(cache).toPath(), CONTENT);
         List<WallpaperFeed.Item> active = List.of(after);
 
-        JSONObject retired = WallpaperRetirement.remove(cache, List.of(before), active, "", new JSONObject(), FIRST);
+        JSONObject retired = remove(cache, List.of(before), active, "", new JSONObject(), FIRST);
         assertEquals(FIRST, retired.getLong(before.name()));
-        retired = WallpaperRetirement.remove(cache, active, active, "", retired, FIRST + WEEK - 1);
+        retired = remove(cache, active, active, "", retired, FIRST + WEEK - 1);
         assertEquals(FIRST, retired.getLong(before.name()));
         assertTrue(Files.exists(oldFile));
-        retired = WallpaperRetirement.remove(cache, active, active, oldFile.toAbsolutePath().toString(),
+        retired = remove(cache, active, active, oldFile.toAbsolutePath().toString(),
                 retired, FIRST + WEEK);
         assertTrue(Files.exists(oldFile));
         assertTrue(retired.has(before.name()));
 
-        retired = WallpaperRetirement.remove(cache, active, active, "", retired, FIRST + WEEK);
+        retired = remove(cache, active, active, "", retired, FIRST + WEEK);
         assertFalse(Files.exists(oldFile));
         assertFalse(retired.has(before.name()));
         assertArrayEquals(CONTENT, Files.readAllBytes(current));
@@ -57,12 +57,54 @@ public final class WallpaperRetirementTest {
         String outside = "../wallpapers/" + userFile.getFileName();
         JSONObject prior = new JSONObject().put(outside, FIRST);
 
-        JSONObject remaining = WallpaperRetirement.remove(cache, List.of(original), List.of(), "", prior,
+        JSONObject remaining = remove(cache, List.of(original), List.of(), "", prior,
                 FIRST + WEEK);
         assertEquals(originals.toPath().resolve(original.original), userFile);
         assertArrayEquals(CONTENT, Files.readAllBytes(userFile));
         assertArrayEquals(CONTENT, Files.readAllBytes(untrackedFile));
         assertFalse(remaining.has(outside));
+    }
+
+    private JSONObject remove(File cache,List<WallpaperFeed.Item> before,List<WallpaperFeed.Item> after,
+                              String pin,JSONObject old,long now) throws Exception {
+        WallpaperRetirement plan=new WallpaperRetirement(cache,before,after,
+                java.util.Set.of(new File(pin).getName()),old,now);
+        plan.clear(now,false);
+        return plan.history;
+    }
+
+    @Test public void optOutAgesFromFirstObservationAndResubscribeResetsIt() throws Exception {
+        File dir=disk.newFolder("cache");
+        WallpaperFeed.Item remote=item("r",false);
+        Path path=Files.write(remote.local(dir).toPath(),CONTENT);
+        remote.subscribed=false;
+        List<WallpaperFeed.Item> list=List.of(remote);
+        JSONObject first=remove(dir,list,list,"",new JSONObject(),FIRST);
+        assertEquals(FIRST,first.getLong(remote.name()));
+        remote.subscribed=true;
+        JSONObject active=remove(dir,list,list,"",first,FIRST+WEEK);
+        assertEquals(0,active.length());
+        remote.subscribed=false;
+        JSONObject second=remove(dir,list,list,"",active,FIRST+WEEK+1);
+        assertTrue(Files.exists(path));
+        remove(dir,list,list,"",second,FIRST+WEEK*2+1);
+        assertFalse(Files.exists(path));
+    }
+
+    @Test public void manualReclaimNeverTouchesImportsLiveSharedFilesOrPins() throws Exception {
+        File dir=disk.newFolder("cache");
+        WallpaperFeed.Item a=item("a",true),b=item("b",false),c=item("c",false),d=item("d",false);
+        List<WallpaperFeed.Item> all=List.of(a,b,c,d);
+        for(WallpaperFeed.Item entry:all) Files.write(entry.local(dir).toPath(),CONTENT);
+        c.subscribed=false;
+        d.subscribed=false;
+        JSONObject stale=new JSONObject().put(a.name(),FIRST).put(b.name(),FIRST);
+        WallpaperRetirement plan=new WallpaperRetirement(dir,all,List.of(b,c,d),
+                java.util.Set.of(c.name()),stale,FIRST+WEEK);
+        assertEquals(CONTENT.length,plan.bytes);
+        assertEquals(CONTENT.length,plan.clear(FIRST+WEEK,true));
+        for(WallpaperFeed.Item entry:List.of(a,b,c)) assertTrue(entry.local(dir).exists());
+        assertFalse(d.local(dir).exists());
     }
 
     private static WallpaperFeed.Item item(String revision, boolean imported) {

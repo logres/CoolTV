@@ -2,9 +2,9 @@
 
 <p align="center"><strong>换张壁纸，Android TV 桌面跟着换布局和配色。</strong></p>
 
-<p align="center"><a href="https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Intro.mp4">▶ 36 秒操作视频</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-1.14.0.apk">下载 CoolTV 1.14.0</a>　<a href="#用-agent-接入">用 Agent 接入</a></p>
+<p align="center"><a href="https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-Intro.mp4">▶ 36 秒操作视频</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-1.20.0.apk">下载 CoolTV 1.20.0</a>　<a href="#用-agent-接入">用 Agent 接入</a></p>
 
-<a href="https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Intro.mp4">
+<a href="https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-Intro.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/home.jpg">
     <img src="docs/media/desktop.webp" alt="海岸微光的应用栏在灯塔左侧。换成星环天文台后，时钟和应用移到底部。按返回键收起菜单。" width="100%">
@@ -18,6 +18,8 @@ CoolTV 会比较画面四个区域的明暗和细节，优先把菜单放在留�
 ## 拿起遥控器
 
 在桌面按一次**菜单键**打开壁纸栏，双击打开快捷侧栏。如果遥控器没有菜单键，可以直接选桌面上的「壁纸」。
+
+桌面快捷侧栏无需额外权限。想在其他应用里也能双击唤出它，可以到「桌面设置」的「扩展」分组开启[跨应用侧栏](docs/device-adapters.md)。
 
 | 选一张壁纸 | 挪一挪应用栏 |
 | :--- | :--- |
@@ -34,7 +36,7 @@ CoolTV 会比较画面四个区域的明暗和细节，优先把菜单放在留�
 
 ## 用 Agent 接入
 
-在 Android TV 8.0 及以上设备安装 [CoolTV](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-1.14.0.apk)，打开一次。新装时图库为空，图标使用应用原图。
+在 Android TV 8.0 及以上设备安装 [CoolTV](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-1.20.0.apk)，打开一次。新装时图库为空，图标使用应用原图。
 
 1. **连接电视**　电脑装好 Node.js 22+ 和 [ADB](https://developer.android.com/tools/releases/platform-tools)，在电视上允许这台电脑调试。
 2. **打开仓库**　让 Agent 在本仓库里工作。[Skill 操作指南](.agents/skills/cooltv/SKILL.md)、[命令行工具](tools/cooltv.mjs)和[样例素材](examples/)都在里面。
@@ -49,12 +51,12 @@ CoolTV 会比较画面四个区域的明暗和细节，优先把菜单放在留�
 
 导入后，在「壁纸 → 图库」选《海岸微光》或《星环天文台》，就能试试视频里的两种桌面。电脑可以关掉。
 
-也可以[只下载独立 Skill](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Skill-1.14.0.zip)。把解压出的 `cooltv` 目录放进工作区的 `.agents/skills/`，里面已包含 CLI 和样例。
+也可以[只下载独立 Skill](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-Skill-1.20.0.zip)。把解压出的 `cooltv` 目录放进工作区的 `.agents/skills/`，里面已包含 CLI 和样例。
 
 <details>
 <summary>自己动手导入两套样例</summary>
 
-下载 [CLI](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-CLI-1.14.0.zip)，把[远行壁纸包](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Samples.cooltv)和[像素图标包](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Icons.coolicons)放进解压后的 `CoolTV` 目录。在该目录运行第一条命令，再用目标电视的序列号替换 `TV_SERIAL`。
+下载 [CLI](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-CLI-1.20.0.zip)，把[远行壁纸包](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-Samples.cooltv)和[像素图标包](https://github.com/logres/CoolTV/releases/download/v1.20.0/CoolTV-Icons.coolicons)放进解压后的 `CoolTV` 目录。在该目录运行第一条命令，再用目标电视的序列号替换 `TV_SERIAL`。
 
 ```sh
 node tools/cooltv.mjs tv devices --json

@@ -114,7 +114,7 @@ final class GallerySources {
         List<Group> groups=groups(activity);
         if (category<0) {
             Group total=total(groups,-1);
-            Page page=new Page("来源",total.stats(),"",null);
+            Page page=new Page("壁纸来源",total.stats(),"",null);
             for (int i=0;i<NAMES.length;i++) {
                 final int type=i;
                 Group sum=total(groups,i);
@@ -130,10 +130,10 @@ final class GallerySources {
                 type==LOCAL?"用电脑通过 CoolTV CLI 导入图集":"尚未添加地址",
                 ()->{ category=-1; draw(NAMES[type],-1); });
         if (type==LOCAL) {
-            page.tools.add(new Action("电脑导入","input",()->SourceForm.computer(activity,false)));
+            page.tools.add(new Action("电脑导入方法","input",()->SourceForm.computer(activity,false)));
             if (WallpaperLibraryActivity.realPicker(activity,new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")))
-                page.tools.add(new Action("文件导入","folder",this::pickFiles));
+                page.tools.add(new Action("选择文件","folder",this::pickFiles));
         } else {
             page.tools.add(new Action(type==OSS?"添加 OSS":"添加链接","plus",
                     ()->SourceForm.add(activity,type==OSS,false,()->{
@@ -156,7 +156,7 @@ final class GallerySources {
                 String meta=hint.isEmpty()?g.stats():hint+"    "+g.stats();
                 page.rows.add(new Item(g.id,g.title,meta,false,sample(g,true),open,
                         new Action("更新","refresh",()->update(g)),
-                        new Action("自动更新",auto,()->{
+                        new Action("此来源自动更新",auto,()->{
                             if (updating) return;
                             if (g.repo!=null) OssRepositories.setAutomatic(activity,g.repo,!auto);
                             else HttpsSubscription.automatic(activity,g.feed,!auto);
@@ -239,7 +239,7 @@ final class GallerySources {
         TvStyle.dialog(activity).setTitle(g.title).setMessage(g.address()+"\n\n"+g.stats())
                 .setNegativeButton("返回",null)
                 .setNeutralButton("改名",(d,i)->rename(g))
-                .setPositiveButton(g.repo!=null?"断开":"退订",(d,i)->remove(g)).show();
+                .setPositiveButton(g.repo!=null?"断开共享连接":"停止订阅",(d,i)->remove(g)).show();
     }
 
     private void pickFiles() {
@@ -251,7 +251,7 @@ final class GallerySources {
     private void remove(Group group) {
         if (group.repo!=null) { SourceForm.disconnect(activity,group.repo,this::refresh); return; }
         TvStyle.dialog(activity).setTitle("停止订阅？")
-                .setMessage(group.address()+"\n\n保留本地壁纸和预设。")
+                .setMessage(group.address()+"\n\n7 天后清理未使用的订阅壁纸。保留本地导入和预设。")
                 .setNegativeButton("取消",null).setPositiveButton("停止订阅",(d,i)->{
                     if (!HttpsSubscription.stop(activity,group.feed.id)) toast("正在更新，请稍后重试");
                     else refresh();

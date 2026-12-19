@@ -46,7 +46,7 @@ final class LibraryImport {
                     throw new java.io.IOException();
             }
             opened.committed();
-            WallpaperSubscription.retire(context, folder, before, result.entries);
+            WallpaperSubscription.retire(context,before);
             return result;
         }
     }
