@@ -35,6 +35,13 @@
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/id" }
         },
+        "replacements": {
+          "type": "object",
+          "description": "Optional private OSS mappings from retired variant IDs to active variants in the same work.",
+          "maxProperties": 500,
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/id" }
+        },
         "variants": {
           "type": "object",
           "maxProperties": 500,

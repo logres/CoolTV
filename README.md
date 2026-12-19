@@ -2,9 +2,9 @@
 
 <p align="center"><strong>换张壁纸，Android TV 桌面跟着换布局和配色。</strong></p>
 
-<p align="center"><a href="https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Intro.mp4">▶ 36 秒操作视频</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-1.8.0.apk">下载 CoolTV 1.8.0</a>　<a href="#用-agent-接入">用 Agent 接入</a></p>
+<p align="center"><a href="https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Intro.mp4">▶ 36 秒操作视频</a>　<a href="https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-1.14.0.apk">下载 CoolTV 1.14.0</a>　<a href="#用-agent-接入">用 Agent 接入</a></p>
 
-<a href="https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Intro.mp4">
+<a href="https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Intro.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/home.jpg">
     <img src="docs/media/desktop.webp" alt="海岸微光的应用栏在灯塔左侧。换成星环天文台后，时钟和应用移到底部。按返回键收起菜单。" width="100%">
@@ -17,19 +17,24 @@ CoolTV 会比较画面四个区域的明暗和细节，优先把菜单放在留�
 
 ## 拿起遥控器
 
+在桌面按一次**菜单键**打开壁纸栏，双击打开快捷侧栏。如果遥控器没有菜单键，可以直接选桌面上的「壁纸」。
+
 | 选一张壁纸 | 挪一挪应用栏 |
 | :--- | :--- |
 | ![星环天文台的图片和视频放在同一件作品里](docs/media/versions.jpg) | ![在侧边栏预览左侧、右侧、左下和右下四种布局](docs/media/layout.jpg) |
 | 在「壁纸 → 图库」按**确定**预览，按 **↓** 展开操作。可以切换图片和视频，再选「用作壁纸」。 | 打开「布局」，用方向键预览四个位置。图片和视频可以各用一套布局，也能随时恢复推荐。 |
 | **排一组轮换** | **换一套图标** |
 | ![预设左侧选图，右侧同步预览](docs/media/presets.jpg) | ![像素图标库，预览整套图标后可设为主用](docs/media/pixel.jpg) |
-| 在「壁纸 → 预设」选一个编号，按**确定**加图。在「已选」长按**确定**拿起，方向键排序，按**确定**放下。改动自动保存。 | 在「图标」里打开一套图标，按**确定**看深浅底预览。选「设为主用」整套切换，缺少的图标沿用应用原图。 |
+| 在「壁纸 → 轮换 → 编辑预设」里选一个编号，按**确定**加图。到「已选」按**确定**拿起，上下排序，再按**确定**放下。 | 在「图标」里打开一套图标，按**确定**看深浅底预览。选「设为主用」整套切换，缺少的图标沿用应用原图。 |
+| **切换静态图和视频** | **从轮换中移出** |
+| ![星环天文台的大图预览，绿勾表示已选版本，白框表示当前预览](docs/media/version-rail.jpg) | ![在已选中按左，整行滑开，下方显示再按左移出或按右取消](docs/media/slide-out.jpg) |
+| 编辑预设时，在「图库」或「已选」长按**确定**。左右翻作品，上下看版本，按**确定**选用。换版不改变播放顺序。 | 在「已选」按 **←** 滑开，再按 **←** 移出。按 **→** 或返回收回。移错了可以在顶部[撤销](docs/local.md#在电视上编辑预设)，图库原件保留。 |
 
 常用的应用可以长按**确定**，选「固定到桌面」。剩余位置优先显示最近打开的应用。
 
 ## 用 Agent 接入
 
-在 Android TV 8.0 及以上设备安装 [CoolTV](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-1.8.0.apk)，打开一次。新装时图库为空，图标使用应用原图。
+在 Android TV 8.0 及以上设备安装 [CoolTV](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-1.14.0.apk)，打开一次。新装时图库为空，图标使用应用原图。
 
 1. **连接电视**　电脑装好 Node.js 22+ 和 [ADB](https://developer.android.com/tools/releases/platform-tools)，在电视上允许这台电脑调试。
 2. **打开仓库**　让 Agent 在本仓库里工作。[Skill 操作指南](.agents/skills/cooltv/SKILL.md)、[命令行工具](tools/cooltv.mjs)和[样例素材](examples/)都在里面。
@@ -44,12 +49,12 @@ CoolTV 会比较画面四个区域的明暗和细节，优先把菜单放在留�
 
 导入后，在「壁纸 → 图库」选《海岸微光》或《星环天文台》，就能试试视频里的两种桌面。电脑可以关掉。
 
-也可以[只下载独立 Skill](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Skill-1.8.0.zip)。把解压出的 `cooltv` 目录放进工作区的 `.agents/skills/`，里面已包含 CLI 和样例。
+也可以[只下载独立 Skill](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Skill-1.14.0.zip)。把解压出的 `cooltv` 目录放进工作区的 `.agents/skills/`，里面已包含 CLI 和样例。
 
 <details>
 <summary>自己动手导入两套样例</summary>
 
-下载 [CLI](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-CLI-1.8.0.zip)，把[远行壁纸包](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Samples.cooltv)和[像素图标包](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-Icons.coolicons)放进解压后的 `CoolTV` 目录。在该目录运行第一条命令，再用目标电视的序列号替换 `TV_SERIAL`。
+下载 [CLI](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-CLI-1.14.0.zip)，把[远行壁纸包](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Samples.cooltv)和[像素图标包](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-Icons.coolicons)放进解压后的 `CoolTV` 目录。在该目录运行第一条命令，再用目标电视的序列号替换 `TV_SERIAL`。
 
 ```sh
 node tools/cooltv.mjs tv devices --json
@@ -67,7 +72,7 @@ node tools/cooltv.mjs tv push CoolTV-Icons.coolicons --name 像素 --serial TV_S
 - **长期订阅**　用[自己的 HTTPS 站点](docs/sharing.md)或[私有 OSS](docs/oss.md)。电视会主动检查更新，复用已缓存的文件。
 - **精调桌面**　[用 CLI 编辑](docs/cli.md) · [壁纸与图标格式](docs/formats.md) · [同步机制](docs/sync.md)
 
-「远行」含四幅 4K 插画，《星环天文台》另有 1080p 有声循环版。「像素」含十枚图标。演示用这两套样例在 Android TV 14 模拟器上录制并剪辑，桌面只保留「设置」和「应用」。实际显示的应用取决于电视上安装的软件。
+「远行」含四幅 4K 插画，《星环天文台》另有 1080p 有声循环版。「像素」含十枚图标。视频用这两套样例在 Android TV 14 模拟器上录制并剪辑。壁纸栏和预设编辑器来自 1.14.0，桌面、布局和图标沿用原有演示片段。演示桌面只保留「设置」和「应用」，实际显示的应用取决于设备。
 
 ## 开发与适配
 

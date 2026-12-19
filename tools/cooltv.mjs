@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
 
-const version = '1.8.0';
+const version = '1.14.0';
 const help = `CoolTV ${version}    node tools/cooltv.mjs <命令> [参数]
 
 电视

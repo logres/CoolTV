@@ -49,6 +49,7 @@ library/
 | `preferred` | 作品的首选版本。指向同一作品的有效版本 |
 | `preferenceRevision` | 调整首选时写入的修订标识，手工创建时可省略 |
 | `subscribed`、`excludedVariants` | `subscribed: false` 退订整件作品。也可用 `excludedVariants: ["motion"]` 退订单个版本，至少保留首选版 |
+| `replacements` | 可选。私有 OSS 同步时，将同一作品中已退订的旧版本 ID 映射到新版本 ID，例如 `{"wide":"clean"}`。仅当本地能唯一识别两份文件、新版已经下载、媒体类型一致且均未在电视上隐藏时，才会按原位置替换预设、固定槽位和已记住的选择。省略此字段时，退订保留原有本地引用。 |
 | `featured` | 保留旧版星标字段。电视按订阅及本机预设播放 |
 | `metadata` | 以版本 ID 为键的可选文件信息和构图。其他常见的说明字段包括 `source`、`page`、`original` 和 `alias` |
 

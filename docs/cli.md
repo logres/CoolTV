@@ -1,6 +1,6 @@
 # 从电脑管理 CoolTV
 
-下载 [CoolTV CLI 1.8.0](https://github.com/logres/CoolTV/releases/download/v1.8.0/CoolTV-CLI-1.8.0.zip)，在解压后的 `CoolTV` 根目录运行 `node tools/cooltv.mjs --help`。需要 Node.js 22+。命令只使用 Node 自带模块。媒体分析另需 FFmpeg 和 FFprobe。操作电视需要 ADB，首次配对 OSS 还需 JDK 17+。只用本地文件时无需阿里云账号。
+下载 [CoolTV CLI 1.14.0](https://github.com/logres/CoolTV/releases/download/v1.14.0/CoolTV-CLI-1.14.0.zip)，在解压后的 `CoolTV` 根目录运行 `node tools/cooltv.mjs --help`。需要 Node.js 22+。命令只使用 Node 自带模块。媒体分析另需 FFmpeg 和 FFprobe。操作电视需要 ADB，首次配对 OSS 还需 JDK 17+。只用本地文件时无需阿里云账号。
 
 `cooltv.mjs` 的写操作有两步。先预演，看清目标、作品和版本，再在相同参数后加 `--apply`。Agent 可加 `--json`，根据退出码、标准输出以及错误时的标准错误判断结果。预演的 `mode` 是 `dry-run`。图库目录指包含 `tv` 子目录的文件夹。以下命令中的 `./library` 是你的工作目录。
 
